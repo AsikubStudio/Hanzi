@@ -4,7 +4,7 @@ import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallSta
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
-import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge } from './store.js';
+import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
@@ -349,30 +349,60 @@ function challengeCardHTML() {
   if (!peers.length) return '';
   const pend = pendingChallenge();
   if (pend) {
-    return `<section class="chal-card"><div class="chal-ic">${hongbao('wiggle')}</div>
-      <div class="chal-t"><b>Wyzwanie od: ${nameOf(pend.from)}</b><span>Czeka na Twoją odpowiedź</span></div>
+    return `<section class="chal-card${pend.hard ? ' gold' : ''}"><div class="chal-ic">${hongbao(`wiggle${pend.hard ? ' gold' : ''}`)}</div>
+      <div class="chal-t"><b>${pend.hard ? 'Trudne wyzwanie' : 'Wyzwanie'} od: ${nameOf(pend.from)}</b><span>Czeka na Twoją odpowiedź</span></div>
       <button class="btn primary chal-go" type="button" data-act="challenge-open">Otwórz</button></section>`;
   }
   const last = lastSent();
   if (sentToday() && last) {
     const st = !last.done ? `<span>Wysłane <b lang="zh">${esc(last.h)}</b> · czeka na odpowiedź</span>`
-      : `<span class="${last.ok ? 'chal-ok' : 'chal-bad'}">${nameOf(last.to)}: <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : 'źle ✗'}</span>`;
+      : `<span class="${last.ok ? 'chal-ok' : 'chal-bad'}">${nameOf(last.to)}: <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : last.ok === null ? 'pominięte' : 'źle ✗'}</span>`;
     return `<section class="chal-card done"><div class="chal-ic">${hongbao()}</div>
       <div class="chal-t"><b>Wyzwanie dnia: ${nameOf(last.to)}</b>${st}<small>Kolejne jutro</small></div></section>`;
   }
   const to = peers[0];
   const n = Object.keys(peerState(to).known || {}).length;
-  const prev = last?.done ? `<small class="${last.ok ? 'chal-ok' : 'chal-bad'}">Ostatnio ${nameOf(last.to)}: <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : 'źle ✗'}</small>` : '';
+  const prev = last?.done ? `<small class="${last.ok ? 'chal-ok' : 'chal-bad'}">Ostatnio ${nameOf(last.to)}: <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : last.ok === null ? 'pominięte' : 'źle ✗'}</small>` : '';
   return `<section class="chal-card"><div class="chal-ic">${hongbao(n ? 'wiggle' : '')}</div>
     <div class="chal-t"><b>Wyzwanie dnia</b><span>${n ? `Sprawdź, czy ${nameOf(to)} pamięta jeden znak` : `${nameOf(to)} nie ma jeszcze znanych znaków`}</span>${prev}</div>
     ${n ? `<button class="btn primary chal-go" type="button" data-act="challenge-pick" data-to="${to}">Wyślij</button>` : ''}</section>`;
 }
 
-// Arkusz wyboru: znane znaki odbiorcy (bardzo trudne na karmazynowo, opanowane na złoto), tryb odpytania.
-export function challengeSheetView(to, sel, mode) {
+// ——— Trudne wyzwanie: złota koperta z obrysem postępu (ładunek dobrych odpowiedzi) ———
+// Mała złota koperta: obrys = postęp, w pieczęci jedna kłódka (po odblokowaniu 難).
+const goldEnvelope = (pct, ready, cls = '') => `<span class="genv${ready ? ' ready' : ''} ${cls}" aria-hidden="true">
+    <i class="genv-flap"></i>
+    <svg viewBox="-4 -4 46 58"><rect class="genv-track" x="0" y="0" width="38" height="50" rx="6"/><rect class="genv-perim" x="0" y="0" width="38" height="50" rx="6" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - pct).toFixed(1)}"/></svg>
+    <b class="genv-seal">${ready ? '難' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</b></span>`;
+
+export function hardChallengeCardHTML(animate = false) {
+  const me = currentId();
+  const to = PROFILE_IDS.find((id) => id !== me);
+  if (!to) return '';
+  const n = charge();
+  const ready = hardReady();
+  const pct = Math.min(100, (n / HARD_COST) * 100);
+  const last = lastSent(true);
+  const prev = last ? (!last.done ? `<small>Ostatnie: <b lang="zh">${esc(last.h)}</b> · czeka na odpowiedź</small>`
+    : `<small class="${last.ok ? 'chal-ok' : 'chal-bad'}">Ostatnie: ${nameOf(last.to)} <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : last.ok === null ? 'pominięte' : 'źle ✗'}</small>`) : '';
+  const hardN = (peerState(to).hard || []).filter((h) => BY_HANZI.has(h)).length;
+  if (!ready) {
+    return `<section class="chal-card gold locked"><div class="chal-ic">${goldEnvelope(pct, false)}</div>
+      <div class="chal-t"><b>Trudne wyzwanie</b><span><b class="num">${Math.min(n, HARD_COST)}</b> / ${HARD_COST} dobrych odpowiedzi w quizach</span>
+      <span class="gbar" role="progressbar" aria-label="Postęp do trudnego wyzwania" aria-valuemin="0" aria-valuemax="${HARD_COST}" aria-valuenow="${Math.min(n, HARD_COST)}"><i style="width:${pct.toFixed(1)}%"></i></span>${prev}</div></section>`;
+  }
+  return `<section class="chal-card gold ready${animate ? ' unlocking' : ''}"><div class="chal-ic">${goldEnvelope(100, true, animate ? 'pop' : '')}</div>
+    <div class="chal-t"><b>Trudne wyzwanie odblokowane</b><span>${hardN ? `Wybierz znak z trudnych: ${nameOf(to)}` : `${nameOf(to)} nie ma trudnych znaków`}</span>${prev}</div>
+    ${hardN ? `<button class="btn primary chal-go gold-btn" type="button" data-act="challenge-pick" data-to="${to}" data-hard="1">Wyślij</button>` : ''}
+    ${animate ? `<span class="unlock-burst" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg"></i>`).join('')}</span>` : ''}</section>`;
+}
+
+// Arkusz wyboru: znane (albo trudne — przy trudnym wyzwaniu) znaki odbiorcy; bardzo trudne na karmazynowo, opanowane na złoto.
+export function challengeSheetView(to, sel, mode, hard = false) {
   const p = peerState(to) || {};
   const vh = new Set(p.vhard || []);
-  const list = CHARS.filter((c) => p.known?.[c.hanzi]);
+  const hs = new Set(p.hard || []);
+  const list = CHARS.filter((c) => (hard ? hs.has(c.hanzi) : p.known?.[c.hanzi]));
   const tiles = list.map((c) => {
     const m = (p.okRun?.[c.hanzi] || 0) >= MASTER_RUN;
     const cls = vh.has(c.hanzi) ? ' c-vhard' : m ? ' c-master' : '';
@@ -380,10 +410,10 @@ export function challengeSheetView(to, sel, mode) {
       aria-label="${esc(c.hanzi)} ${esc(c.pinyin)}${vh.has(c.hanzi) ? ', bardzo trudny' : m ? ', opanowany' : ''}"><span class="hz" lang="zh">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span></button>`;
   }).join('');
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>
-    <section class="sheet sheet-chal" role="dialog" aria-modal="true" aria-label="Wyzwanie dla: ${nameOf(to)}">
+    <section class="sheet sheet-chal${hard ? ' gold' : ''}" role="dialog" aria-modal="true" aria-label="${hard ? 'Trudne wyzwanie' : 'Wyzwanie'} dla: ${nameOf(to)}">
       <div class="grab" aria-hidden="true"></div>
-      <h2>${hongbao()}Wyzwanie dla: ${nameOf(to)}</h2>
-      <p class="muted">Wybierz jeden z jej/jego znanych znaków i sposób odpytania. Dobra odpowiedź przybliża opanowanie, zła je zeruje, a znak wraca w najbliższym ćwiczeniu.</p>
+      <h2>${hard ? goldEnvelope(100, true) : hongbao()}${hard ? 'Trudne wyzwanie' : 'Wyzwanie'} dla: ${nameOf(to)}</h2>
+      <p class="muted">${hard ? 'Wybierz jeden z jej/jego trudnych znaków' : 'Wybierz jeden z jej/jego znanych znaków'} i sposób odpytania. Dobra odpowiedź przybliża opanowanie, zła je zeruje, a znak wraca w najbliższym ćwiczeniu.</p>
       <div class="chips" role="group" aria-label="Sposób odpytania">${CHALLENGE_MODES.map(([m, l]) => chip(l, mode === m, 'challenge-mode', `data-m="${m}"`)).join('')}</div>
       <p class="chal-legend"><i class="lg-vh"></i>bardzo trudne <i class="lg-m"></i>opanowane</p>
       <div class="grid chal-grid">${tiles}</div>
@@ -396,23 +426,31 @@ export function challengeSheetView(to, sel, mode) {
 
 // Ekran otwarcia koperty (pełny ekran, nie do zamknięcia). Znaku nie pokazujemy (byłby podpowiedzią przy słuchu i pisaniu).
 export function challengeIntroView(c) {
-  return `<div class="chal-intro">
-      <p class="chal-from">Wyzwanie od: ${nameOf(c.from)}</p>
+  return `<div class="chal-intro${c.hard ? ' gold' : ''}">
+      <p class="chal-from">${c.hard ? 'Trudne wyzwanie' : 'Wyzwanie'} od: ${nameOf(c.from)}</p>
       <div class="chal-stage run">
         <div class="chal-card-in"><span class="q">?</span><small>${MODE_NAME[c.mode] || ''}</small></div>
-        <div class="chal-env"></div><div class="chal-flap"></div><b class="chal-seal">福</b>
+        <div class="chal-env"></div><div class="chal-flap"></div><b class="chal-seal">${c.hard ? '難' : '福'}</b>
         ${[[-90, -70], [85, -80], [-110, 10], [105, 0], [0, -115], [-50, -110], [55, -108], [-120, -40], [118, -45]].map(([x, y]) => `<i class="chal-sp" style="--x:${x}px;--y:${y}px"></i>`).join('')}
       </div>
       <div class="chal-start"><button class="btn primary" type="button" data-act="challenge-start">Odpowiedz</button></div>
     </div>`;
 }
 
+// Wynik: złota karta, która po chwili sama odlatuje z podmuchem wiatru (z płatkami / złotym pyłem); dotknięcie zamyka od razu.
 export function challengeDoneView(c, ok) {
-  return `<div class="chal-intro">
-      <p class="chal-from">Wyzwanie od: ${nameOf(c.from)}</p>
-      <div class="chal-result ${ok ? 'ok' : 'bad'}"><span class="hz" lang="zh">${esc(c.h)}</span><b>${ok ? 'Dobrze!' : 'Tym razem nie'}</b>
-        <small>${ok ? 'Znak przybliża się do opanowania.' : 'Opanowanie wyzerowane. Znak wróci w najbliższym ćwiczeniu.'}</small></div>
-      <div class="chal-start"><button class="btn primary" type="button" data-act="challenge-close">Zamknij</button></div>
+  const x = BY_HANZI.get(c.h);
+  const bits = Array.from({ length: 16 }, () => `<i class="blow-bit" style="left:${(30 + Math.random() * 40).toFixed(0)}%;top:${(30 + Math.random() * 40).toFixed(0)}%;--x:${(120 + Math.random() * 200).toFixed(0)}px;--y:${(Math.random() * 160 - 80).toFixed(0)}px;--d:${(Math.random() * 0.25).toFixed(2)}s"></i>`).join('');
+  return `<div class="chal-intro chal-done${c.hard ? ' gold' : ''}" data-act="challenge-close" role="status" aria-live="polite">
+      <p class="chal-from">${c.hard ? 'Trudne wyzwanie' : 'Wyzwanie'} od: ${nameOf(c.from)}</p>
+      <div class="chal-blow">
+        <div class="chal-result ${ok ? 'ok' : 'bad'}"><span class="hz" lang="zh">${esc(c.h)}</span>
+          ${x ? `<span class="res-py">${esc(x.pinyin)} · ${esc(x.pl.split(/[;,]/)[0])}</span>` : ''}
+          <b>${ok ? 'Dobrze!' : 'Tym razem nie'}</b>
+          <small>${ok ? 'Znak przybliża się do opanowania.' : 'Opanowanie wyzerowane. Znak wróci w najbliższym ćwiczeniu.'}</small></div>
+        ${bits}
+      </div>
+      <span></span>
     </div>`;
 }
 
@@ -462,6 +500,7 @@ export function homeView(ui) {
     </section>
     ${streakTile(st, Boolean(state.activity[dayStamp()]))}
     ${challengeCardHTML()}
+    <div id="hard-chal">${hardChallengeCardHTML()}</div>
     <section>
       <h2>Poziomy HSK</h2>
       <div class="levels">${levels}</div>

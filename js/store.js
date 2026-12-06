@@ -11,6 +11,8 @@
 //            (zapisuje je nadawca w profilu odbiorcy; odbiorca uzupełnia wynik; nadawca czyta wynik stąd)
 // seenRes:  [id]                                  wyniki wysłanych wyzwań, które nadawca już widział (komunikat raz)
 // priority: [hanzi]                               znaki po błędzie w wyzwaniu: trafiają do najbliższego ćwiczenia
+// charge:   liczba dobrych odpowiedzi w quizach (też wyzwaniach); HARD_COST odblokowuje trudne wyzwanie, wysłanie je zużywa
+// hardSeen: czy animacja odblokowania trudnego wyzwania już się pokazała (zerowane po wysłaniu)
 // custom:   [{ id, hanzi, pinyin, en, pl, note }] własne fiszki
 // srs:      { [key]: { box, due } }              powtórki (key = hanzi lub „c:<id>”)
 // activity: { 'YYYY-MM-DD': liczba ocenionych kart }
@@ -37,7 +39,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -259,26 +261,38 @@ export const isWordMastered = (w) => wordMastery(w) >= MASTER_RUN;
 // ——— Wyzwanie dnia (wysyłane drugiemu profilowi raz dziennie) ———
 const challengeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-// Czy dziś już wysłałem wyzwanie (do kogokolwiek)?
+// Czy dziś już wysłałem zwykłe wyzwanie (do kogokolwiek)? Trudne wyzwania mają osobny limit (ładunek).
 export function sentToday() {
   const today = dayStamp();
-  return PROFILE_IDS.some((id) => id !== me && (db.profiles[id].state.challenges || []).some((c) => c.from === me && c.day === today));
+  return PROFILE_IDS.some((id) => id !== me && (db.profiles[id].state.challenges || []).some((c) => c.from === me && c.day === today && !c.hard));
 }
-// Moje ostatnio wysłane wyzwanie (do pokazania statusu na Starcie).
-export function lastSent() {
+// Moje ostatnio wysłane wyzwanie danego rodzaju (do pokazania statusu na Starcie).
+export function lastSent(hard = false) {
   let best = null;
   for (const id of PROFILE_IDS) {
     if (id === me) continue;
-    for (const c of db.profiles[id].state.challenges || []) if (c.from === me && (!best || c.at > best.at)) best = { ...c, to: id };
+    for (const c of db.profiles[id].state.challenges || []) if (c.from === me && Boolean(c.hard) === hard && (!best || c.at > best.at)) best = { ...c, to: id };
   }
   return best;
 }
+// ——— Trudne wyzwanie: odblokowywane ładunkiem dobrych odpowiedzi ———
+export const HARD_COST = 350;
+export const charge = () => state.charge || 0;
+export const hardReady = () => charge() >= HARD_COST;
+export function addCharge() { state.charge = charge() + 1; save(); }
+export function markHardSeen() { if (!state.hardSeen) { state.hardSeen = true; save(); } }
 // Zapis wyzwania w profilu odbiorcy. ts podbijamy tylko o 1 ponad wersję z chmury: przy scalaniu prawdziwe zmiany
 // odbiorcy (ts = czas) wygrywają w polach pojedynczych, a wyzwanie dochodzi przez sumę list.
-export function sendChallenge(to, h, mode) {
+export function sendChallenge(to, h, mode, hard = false) {
   const r = db.profiles[to];
   if (!r || to === me) return null;
-  const c = { id: challengeId(), from: me, h, mode, day: dayStamp(), at: Date.now(), done: false };
+  if (hard) {
+    if (!hardReady()) return null;
+    state.charge = charge() - HARD_COST; // nadwyżka przechodzi na kolejne
+    state.hardSeen = false;
+    save();
+  }
+  const c = { id: challengeId(), from: me, h, mode, day: dayStamp(), at: Date.now(), done: false, ...(hard ? { hard: true } : {}) };
   r.state.challenges = [...(r.state.challenges || []), c].slice(-40);
   r.ts = Math.max(r.ts, r.base + 1);
   persist();
@@ -290,8 +304,8 @@ export const pendingChallenge = () => (state.challenges || []).find((c) => !c.do
 export function finishChallenge(id, ok) {
   const c = (state.challenges || []).find((x) => x.id === id);
   if (!c || c.done) return;
-  Object.assign(c, { done: true, ok, doneAt: Date.now() });
-  if (!ok) state.priority = [...new Set([...(state.priority || []), c.h])];
+  Object.assign(c, { done: true, ok, doneAt: Date.now() }); // ok = null: pominięte (błąd techniczny, bez kary)
+  if (ok === false) state.priority = [...new Set([...(state.priority || []), c.h])];
   save();
 }
 // Nowe wyniki moich wyzwań, których jeszcze nie widziałem (oznacza je jako widziane).

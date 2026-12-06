@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -17,7 +17,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -70,7 +70,30 @@ function render({ keepScroll = false } = {}) {
   view.innerHTML = VIEWS[ui.tab](ui);
   tabbar.innerHTML = tabbarHTML(ui.tab);
   if (keepScroll) window.scrollTo(0, y);
+  watchUnlock();
 }
+
+// Animacja odblokowania trudnego wyzwania gra raz i dopiero wtedy, gdy użytkownik naprawdę widzi kartę na Starcie:
+// zakładka Start, aplikacja na wierzchu, bez otwartej sesji ani arkusza, karta w co najmniej 60% na ekranie.
+let unlockObs = null;
+function watchUnlock() {
+  unlockObs?.disconnect();
+  unlockObs = null;
+  if (ui.tab !== 'home' || !currentId() || !hardReady() || state.hardSeen) return;
+  const box = $('#hard-chal');
+  if (!box || !('IntersectionObserver' in window)) return;
+  unlockObs = new IntersectionObserver((entries) => {
+    const e = entries[0];
+    if (!e?.isIntersecting || e.intersectionRatio < 0.6) return;
+    if (document.hidden || S || Q || CHAL || !sheetEl.hidden || ui.tab !== 'home' || state.hardSeen) return;
+    unlockObs.disconnect();
+    unlockObs = null;
+    box.innerHTML = hardChallengeCardHTML(true);
+    markHardSeen();
+  }, { threshold: [0.6, 1] });
+  unlockObs.observe(box);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watchUnlock(); });
 
 window.addEventListener('hashchange', () => {
   if (!sheetEl.hidden) closeSheet();
@@ -159,6 +182,7 @@ function grade(key, ok, quiz = false) {
   if (!quiz) return;
   const word = key.startsWith('w:');
   const name = word ? key.slice(2) : key;
+  if (ok) addCharge(); // ładunek trudnego wyzwania: każda dobra odpowiedź w quizie (znaki, słowa, wyzwania)
   const m = word ? wordQuizResult(key, ok) : quizResult(key, ok);
   if (m === 'mastered') toast(`${name} ${word ? 'opanowane' : 'opanowany'}`);
   else if (m === 'lost') toast(`${name} ${word ? 'traci' : 'traci'} opanowanie`);
@@ -214,9 +238,50 @@ let IMP = null; // { pid, off: Set } otwartego arkusza importu
 
 function redrawPick() {
   const sc = sheetEl.querySelector('.sheet')?.scrollTop || 0;
-  sheetEl.innerHTML = challengeSheetView(PICK.to, PICK.sel, PICK.mode);
+  sheetEl.innerHTML = challengeSheetView(PICK.to, PICK.sel, PICK.mode, PICK.hard);
   const s = sheetEl.querySelector('.sheet');
   if (s) s.scrollTop = sc;
+}
+
+// Wysłanie trudnego wyzwania: złota koperta na środku, klapka się zamyka, pieczęć 難 uderza (fala),
+// koperta kurczy się w złotą kometę, która łukiem przelatuje przez ekran z iskrzącym śladem i wybucha fajerwerkiem.
+function goldSend(h) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const root = document.createElement('div');
+  root.className = 'gsend';
+  root.setAttribute('aria-hidden', 'true');
+  root.innerHTML = `<div class="gs-env"><i class="gs-body"></i><i class="gs-card" lang="zh">${h.replace(/[<>&"]/g, '')}</i><i class="gs-flap"></i><b class="gs-seal">難</b><i class="gs-wave"></i></div><i class="gs-comet"></i>`;
+  document.body.append(root);
+  const comet = root.querySelector('.gs-comet');
+  const spark = (x, y, cls = 'gs-trail') => {
+    const s = document.createElement('i');
+    s.className = cls;
+    s.style.left = `${x}px`; s.style.top = `${y}px`;
+    root.append(s);
+    setTimeout(() => s.remove(), 1200);
+    return s;
+  };
+  // Ślad komety: iskry w miejscu, gdzie właśnie jest.
+  const t0 = performance.now();
+  const trail = () => {
+    const t = performance.now() - t0;
+    if (t > 1350 && t < 2350) {
+      const r = comet.getBoundingClientRect();
+      const s = spark(r.left + r.width / 2 + (Math.random() * 10 - 5), r.top + r.height / 2 + (Math.random() * 10 - 5));
+      s.style.setProperty('--dx', `${Math.random() * 30 - 15}px`);
+    }
+    if (t < 2400) requestAnimationFrame(trail);
+    else {
+      const r = comet.getBoundingClientRect();
+      for (let i = 0; i < 18; i++) {
+        const s = spark(r.left + r.width / 2, r.top + r.height / 2, 'gs-burst');
+        const a = (Math.PI * 2 * i) / 18, d = 60 + Math.random() * 50;
+        s.style.setProperty('--x', `${Math.cos(a) * d}px`); s.style.setProperty('--y', `${Math.sin(a) * d}px`);
+      }
+    }
+  };
+  requestAnimationFrame(trail);
+  setTimeout(() => root.remove(), 3500);
 }
 
 // Animacja wysłania: koperta odlatuje w górę.
@@ -243,7 +308,7 @@ function redrawImport() {
 
 function closeSheet() {
   sheetEl.classList.remove('open');
-  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; } }, 180);
+  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); } }, 180);
   lastFocus?.focus?.({ preventScroll: true });
 }
 
@@ -453,15 +518,22 @@ function drawSession() {
 let CHAL = null;   // otwarte wyzwanie
 let PICK = null;   // { to, sel, mode } arkusza wysyłania
 
-function challengeBg(on) {
+function challengeBg(on, gold = false) {
   let bg = document.getElementById('chal-bg');
   if (!on) { bg?.remove(); sessionEl.classList.remove('is-challenge'); return; }
+  if (bg) bg.classList.toggle('gold', gold);
   if (!bg) {
     bg = document.createElement('div');
     bg.id = 'chal-bg';
     bg.setAttribute('aria-hidden', 'true');
-    // Płatki śliwy fruwają ZA treścią (warstwa pod ekranem sesji).
-    bg.innerHTML = Array.from({ length: 18 }, () => `<i class="petal" style="left:${(Math.random() * 100).toFixed(1)}%;animation-duration:${(7 + Math.random() * 6).toFixed(1)}s;animation-delay:${(-Math.random() * 12).toFixed(1)}s;--s:${(0.7 + Math.random() * 0.7).toFixed(2)}"></i>`).join('');
+    // Za treścią (warstwa pod ekranem sesji): zwykłe wyzwanie — płatki śliwy; trudne — złote liście miłorzębu 银杏.
+    const leaf = () => {
+      const size = (11 + Math.random() * 8).toFixed(0);
+      return `<i class="ginkgo" style="left:${(Math.random() * 96).toFixed(1)}%;width:${size}px;height:${size}px;animation-duration:${(8 + Math.random() * 6).toFixed(1)}s;animation-delay:${(-Math.random() * 13).toFixed(1)}s"><svg viewBox="0 0 24 24" style="animation-duration:${(1.4 + Math.random() * 1.4).toFixed(2)}s"><path d="M12 22V14M12 14C4 13 2 7 4 3c3 3 6 2 8-1 2 3 5 4 8 1 2 4 0 10-8 11z"/></svg></i>`;
+    };
+    const petal = () => `<i class="petal" style="left:${(Math.random() * 100).toFixed(1)}%;animation-duration:${(7 + Math.random() * 6).toFixed(1)}s;animation-delay:${(-Math.random() * 12).toFixed(1)}s;--s:${(0.7 + Math.random() * 0.7).toFixed(2)}"></i>`;
+    bg.innerHTML = gold ? Array.from({ length: 16 }, leaf).join('') : Array.from({ length: 18 }, petal).join('');
+    bg.classList.toggle('gold', gold);
     document.body.append(bg);
   }
   sessionEl.classList.add('is-challenge');
@@ -472,32 +544,59 @@ function openChallenge() {
   if (!c || S || Q || CHAL || !currentId()) return;
   if (!BY_HANZI.has(c.h)) { finishChallenge(c.id, true); return; } // znak spoza bazy: nie da się odpytać
   CHAL = c;
-  closeSheet();
-  challengeBg(true);
-  clockStart();
-  sessionEl.hidden = false;
-  document.body.classList.add('in-session');
-  sessionEl.innerHTML = challengeIntroView(c);
+  try {
+    closeSheet();
+    challengeBg(true, Boolean(c.hard));
+    clockStart();
+    sessionEl.hidden = false;
+    document.body.classList.add('in-session');
+    sessionEl.innerHTML = challengeIntroView(c);
+  } catch { skipChallenge(); }
 }
 
-function startChallenge() {
+async function startChallenge() {
   if (!CHAL || Q) return;
-  let mode = CHAL.mode;
-  if (mode === 'listen' && !canSpeak) mode = 'text'; // bez głosu: pisemnie
-  startQuiz([charItem(CHAL.h)], mode);
+  try {
+    let mode = CHAL.mode;
+    if (mode === 'listen' && !canSpeak) mode = 'text'; // bez głosu: pisemnie
+    if (mode === 'write') { try { await loadStrokes(CHAL.h); } catch { mode = 'text'; } } // bez danych kresek: pisemnie
+    if (!CHAL || Q) return;
+    startQuiz([charItem(CHAL.h)], mode);
+    if (!Q) throw new Error('quiz');
+  } catch { skipChallenge(); }
 }
 
-function closeChallenge() {
-  if (!CHAL || (Q && !Q.done)) return;
+// Awaryjne wyjście: wyzwanie, którego nie da się pokazać, jest pomijane bez kary (nikt nie zostaje zablokowany).
+function skipChallenge() {
+  if (!CHAL) return;
+  finishChallenge(CHAL.id, null);
   CHAL = null;
+  Q = null;
   challengeBg(false);
   endSession();
+  toast('Nie udało się otworzyć wyzwania. Pominięto je bez kary.');
+}
+
+let closing = false;
+function closeChallenge() {
+  if (!CHAL || (Q && !Q.done) || closing) return;
+  closing = true;
+  // Płynne wygaszenie tła i ekranu, potem powrót do aplikacji.
+  document.getElementById('chal-bg')?.classList.add('leaving');
+  sessionEl.classList.add('fading');
+  setTimeout(() => {
+    closing = false;
+    sessionEl.classList.remove('fading');
+    CHAL = null;
+    challengeBg(false);
+    endSession();
+  }, 420);
 }
 
 // Wyniki moich wyzwań (nadawca) i oczekujące wyzwanie (odbiorca): po wejściu do profilu, po synchronizacji, po sesji.
 function checkChallenges() {
   if (!currentId()) return;
-  for (const r of takeNewResults()) toast(`${profileInfo(r.to).name}: ${r.h} ${r.ok ? 'dobrze ✓' : 'źle ✗'}`);
+  for (const r of takeNewResults()) toast(`${profileInfo(r.to).name}: ${r.h} ${r.ok ? 'dobrze ✓' : r.ok === null ? 'pominięte' : 'źle ✗'}`);
   setTimeout(openChallenge, 400);
 }
 
@@ -609,6 +708,10 @@ function drawQuiz() {
     const ok = Q.full === 1;
     finishChallenge(Q.challenge, ok);
     sessionEl.innerHTML = challengeDoneView(CHAL, ok);
+    // Karta sama odlatuje z wiatrem i ekran się zamyka (bez czekania na przycisk).
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const id = Q.challenge;
+    setTimeout(() => { if (CHAL?.id === id) closeChallenge(); }, still ? 2600 : 3200);
     return;
   }
   if (Q.done) { sessionEl.innerHTML = quizSummaryView(Q); return; }
@@ -1004,18 +1107,19 @@ const ACTIONS = {
   },
   'new-card': () => openSheet(formView()),
   // ——— Wyzwanie dnia ———
-  'challenge-pick': (el) => { PICK = { to: el.dataset.to, sel: null, mode: 'text' }; openSheet(challengeSheetView(PICK.to, PICK.sel, PICK.mode)); },
+  'challenge-pick': (el) => { PICK = { to: el.dataset.to, sel: null, mode: 'text', hard: el.dataset.hard === '1' }; openSheet(challengeSheetView(PICK.to, PICK.sel, PICK.mode, PICK.hard)); },
   'challenge-sel': (el) => { if (!PICK) return; PICK.sel = el.dataset.h; redrawPick(); },
   'challenge-mode': (el) => { if (!PICK) return; PICK.mode = el.dataset.m; redrawPick(); },
   'challenge-send': () => {
     if (!PICK?.sel) return;
-    const c = sendChallenge(PICK.to, PICK.sel, PICK.mode);
+    const hard = PICK.hard;
+    const c = sendChallenge(PICK.to, PICK.sel, PICK.mode, hard);
     const name = profileInfo(PICK.to).name;
     PICK = null;
     closeSheet();
     if (!c) return;
-    flyEnvelope();
-    toast(`Wysłano wyzwanie: ${c.h} → ${name}`);
+    if (hard) goldSend(c.h); else flyEnvelope();
+    setTimeout(() => toast(`Wysłano ${hard ? 'trudne ' : ''}wyzwanie: ${c.h} → ${name}`), hard ? 2300 : 0);
     render({ keepScroll: true });
     syncNow();
   },
