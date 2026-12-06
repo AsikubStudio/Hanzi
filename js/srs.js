@@ -32,7 +32,7 @@ function fromChar(c) {
 }
 
 function fromCustom(c) {
-  return { key: 'c:' + c.id, hanzi: c.hanzi, pinyin: c.pinyin, en: c.en, pl: c.pl, hsk: 0, note: c.note || '' };
+  return { key: 'c:' + c.id, hanzi: c.hanzi, pinyin: c.pinyin || '', en: c.en || '', pl: c.pl || '', hsk: 0, note: c.note || '' };
 }
 
 export function shuffle(arr) {
@@ -65,6 +65,11 @@ export function knownCount(level = null) {
 export function hardDeck() {
   const own = state.hard.map((h) => BY_HANZI.get(h)).filter(Boolean).map(fromChar);
   return shuffle([...own, ...state.custom.map(fromCustom)]);
+}
+
+// Trudne do quizu pisemnego: znaki z bazy + własne fiszki, które mają pinyin i znaczenie (bez nich nie da się ocenić odpowiedzi).
+export function hardTextDeck() {
+  return hardDeck().filter((c) => c.pinyin.trim() && (c.pl.trim() || c.en.trim()));
 }
 
 // Trudne do quizu ze słuchu i pisania: tylko znaki z bazy (potrzebny głos, dystraktory i kreski).

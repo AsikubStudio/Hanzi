@@ -3,7 +3,7 @@ import { CHARS, LEVELS, BY_HANZI } from './data.js';
 import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS } from './store.js';
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
-import { dueDeck, knownCount, hardCount, hardCharDeck, vhardDeck, customAsItems } from './srs.js';
+import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems } from './srs.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
@@ -452,7 +452,7 @@ export function hardGridHTML(ui) {
   return `<div class="grid">${list.map((c) => tile(c)).join('')}</div>`;
 }
 
-export const HARD_MODES = [['cards', 'Fiszki'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
+export const HARD_MODES = [['cards', 'Fiszki'], ['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
 // Liczba kart w ćwiczeniu trudnych: Wszystkie / 10 / 30 / 50 / Własna (jak w „Odpytaj się”).
 export const HARD_SIZES = ['all', '10', '30', '50', 'custom'];
 export function hardCap(ui, n) {
@@ -461,14 +461,15 @@ export function hardCap(ui, n) {
   return Math.min(n, k);
 }
 export const hardLabel = (ui, vh, n) => `${vh ? 'Ćwicz b. trudne' : 'Ćwicz trudne'} (${hardCap(ui, n)})`;
-const VHARD_START = { cards: 'Ćwicz b. trudne', listen: 'Ćwicz b. trudne', write: 'Ćwicz b. trudne' };
-const HARD_START = { cards: 'Ćwicz trudne', listen: 'Ćwicz trudne', write: 'Ćwicz trudne' }; // tryb widać na chipie
+const VHARD_START = { cards: 'Ćwicz b. trudne', text: 'Ćwicz b. trudne', listen: 'Ćwicz b. trudne', write: 'Ćwicz b. trudne' };
+const HARD_START = { cards: 'Ćwicz trudne', text: 'Ćwicz trudne', listen: 'Ćwicz trudne', write: 'Ćwicz trudne' }; // tryb widać na chipie
 
 export function hardView(ui) {
   const hardChars = CHARS.filter((c) => isHard(c.hanzi));
   const custom = customAsItems();
   const mode = ui.hardMode || 'cards';
-  const total = mode === 'cards' ? hardCount() : hardCharDeck().length; // fiszki: trudne + własne; słuch/pisanie: tylko znaki z bazy
+  // fiszki: trudne + własne; pisemny: trudne + własne z pinyinem i znaczeniem; słuch/pisanie: tylko znaki z bazy
+  const total = mode === 'cards' ? hardCount() : mode === 'text' ? hardTextDeck().length : hardCharDeck().length;
   const levels = LEVELS.filter((l) => hardChars.some((c) => c.hsk === l.n));
   const chips = [chip('Wszystkie', !ui.hardLevel, 'hard-level', 'data-lv="0"'),
     ...levels.map((l) => chip(l.label, ui.hardLevel === l.n, 'hard-level', `data-lv="${l.n}"`))].join('');
@@ -952,7 +953,7 @@ export function quizSummaryView(Q) {
       ${text ? `<p class="summary-line">Punkty: ${Q.pts} z ${max}</p>` : ''}
       ${Q.miss.length ? `<ul class="miss-list" aria-label="Znaki do powtórki">${Q.miss.map((c) => `<li><span class="hz-sm" lang="zh">${esc(c.hanzi)}</span><span>${esc(c.pinyin)}</span></li>`).join('')}</ul>` : ''}
       <div class="btn-col">
-        ${Q.miss.length ? `<button class="btn primary" data-act="quiz-retry">Powtórz błędne</button>${Q.miss.some((c) => !isHard(c.hanzi)) ? '<button class="btn" data-act="quiz-to-hard">Dodaj błędne do trudnych</button>' : ''}` : ''}
+        ${Q.miss.length ? `<button class="btn primary" data-act="quiz-retry">Powtórz błędne</button>${Q.miss.some((c) => !c.key.startsWith('c:') && !isHard(c.hanzi)) ? '<button class="btn" data-act="quiz-to-hard">Dodaj błędne do trudnych</button>' : ''}` : ''}
         <button class="btn ${Q.miss.length ? '' : 'primary'}" data-act="end-session">Zamknij</button>
       </div>
     </div>`;

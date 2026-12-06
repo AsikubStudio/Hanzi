@@ -6,7 +6,7 @@ import {
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
-import { grade as gradeRaw, shuffle, dueDeck, hardDeck, hardCharDeck, vhardDeck, learnDeck, quizDeck } from './srs.js';
+import { grade as gradeRaw, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer } from './quiz.js';
 import { BY_WORD } from './words.js';
@@ -731,7 +731,7 @@ const ACTIONS = {
   'quiz-next': quizNext,
   'quiz-retry': () => startQuiz(Q.miss, Q.mode),
   'quiz-to-hard': () => {
-    Q.miss.forEach((c) => { if (!isHard(c.hanzi)) toggleHard(c.hanzi); });
+    Q.miss.forEach((c) => { if (!c.key.startsWith('c:') && !isHard(c.hanzi)) toggleHard(c.hanzi); }); // własne fiszki już są w trudnych
     toast('Dodano błędne znaki do trudnych');
   },
   'hard-level': (el) => { ui.hardLevel = Number(el.dataset.lv); render({ keepScroll: true }); },
@@ -744,7 +744,7 @@ const ACTIONS = {
   'study-due': () => startSession(dueDeck(), 'Nic do powtórki na dziś.'),
   'study-hard': () => {
     const mode = ui.hardMode || 'cards';
-    const deck = capHard(mode === 'cards' ? hardDeck() : hardCharDeck());
+    const deck = capHard(mode === 'cards' ? hardDeck() : mode === 'text' ? hardTextDeck() : hardCharDeck());
     if (mode === 'cards') return startSession(deck, 'Dodaj najpierw trudne fiszki.');
     startQuiz(deck, mode, 'Dodaj najpierw trudne znaki z bazy.');
   },
