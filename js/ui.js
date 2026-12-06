@@ -1256,7 +1256,7 @@ export function writeView(Q) {
     const pct = Math.round(r.score * 100);
     const good = r.score >= PASS;
     body = `<p class="write-verdict ${good ? 'ok' : 'bad'}">${good ? 'Wygląda dobrze' : 'Kształt odbiega od wzoru'} <b>${pct}%</b></p>
-      <p class="write-note">Kreski: wzór ${r.strokes}, Ty ${r.drawn}. Zielony to wzór, różowy to Twój rysunek.</p>
+      <p class="write-note">Kreski: wzór ${r.strokes}, Ty ${r.drawn}. Zielony to wzór, różowy to Twój rysunek. Wielkość i położenie nie wpływają na ocenę.</p>
       <div class="quiz-form">
         <button class="btn primary" type="button" data-act="write-verdict" data-ok="${good ? 1 : 0}" id="qz-next">${good ? 'Zaliczone' : 'Do powtórki'}</button>
         <button class="btn ghost" type="button" data-act="write-verdict" data-ok="${good ? 0 : 1}">${good ? 'Jednak do powtórki' : 'Jednak zaliczone'}</button>

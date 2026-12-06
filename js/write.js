@@ -127,17 +127,33 @@ function bbox(m) {
   return x1 < 0 ? null : { x0, y0, x1, y1 };
 }
 
-// Przesunięcie i skala rysunku (współrzędne 0–1) do ramki wzoru; zwraca kreski w pikselach maski.
-export function align(strokes, ref) {
+// Dopasowanie rysunku (współrzędne 0–1) do wzoru, tylko na potrzeby oceny (wynik pokazuje rysunek bez zmian).
+// Punkt wyjścia: środek i skala z prostokątów obejmujących (skala 0,4–2,5×). Potem sprawdzamy kilka
+// wariantów skali i przesunięcia wokół niego i bierzemy najlepiej pasujący, żeby jedna wysunięta kreska
+// nie przestawiała całego znaku.
+const SCALE_MIN = 0.4, SCALE_MAX = 2.5; // szeroko: mały, ale poprawny znak nie może tracić punktów
+const SCALE_STEPS = [0.85, 0.93, 1, 1.08, 1.17];
+const SHIFT_STEPS = [-6, 0, 6]; // px maski (ok. 5% pola)
+
+function bboxBase(strokes, ref) {
   const rb = bbox(ref);
   const pts = strokes.flat();
   if (!rb || !pts.length) return null;
   const xs = pts.map((p) => p[0] * N), ys = pts.map((p) => p[1] * N);
   const ub = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   const rw = rb.x1 - rb.x0, rh = rb.y1 - rb.y0, uw = ub.x1 - ub.x0, uh = ub.y1 - ub.y0;
-  const f = Math.min(2.5, Math.max(0.4, (rw + rh) / Math.max(1, uw + uh)));
-  const rcx = (rb.x0 + rb.x1) / 2, rcy = (rb.y0 + rb.y1) / 2, ucx = (ub.x0 + ub.x1) / 2, ucy = (ub.y0 + ub.y1) / 2;
-  return strokes.map((s) => s.map(([x, y]) => [rcx + (x * N - ucx) * f, rcy + (y * N - ucy) * f]));
+  return {
+    f: Math.min(SCALE_MAX, Math.max(SCALE_MIN, (rw + rh) / Math.max(1, uw + uh))),
+    rcx: (rb.x0 + rb.x1) / 2, rcy: (rb.y0 + rb.y1) / 2, ucx: (ub.x0 + ub.x1) / 2, ucy: (ub.y0 + ub.y1) / 2,
+  };
+}
+
+const place = (strokes, b, f, dx, dy) => strokes.map((s) => s.map(([x, y]) => [b.rcx + dx + (x * N - b.ucx) * f, b.rcy + dy + (y * N - b.ucy) * f]));
+
+// Prosta wersja (bez szukania) — zostaje dla zgodności.
+export function align(strokes, ref) {
+  const b = bboxBase(strokes, ref);
+  return b ? place(strokes, b, b.f, 0, 0) : null;
 }
 
 function inkMask(strokesPx) {
@@ -188,18 +204,31 @@ function soft(a, distB) {
 export async function scoreWriting(strokes, hanzi) {
   const { s: outlines, m: medians } = await loadStrokes(hanzi);
   const ref = refMask(outlines);
-  const aligned = align(strokes, ref);
-  if (!aligned) return { score: 0, cov: 0, prec: 0, aligned: [], strokes: outlines.length, outlines };
+  const b = bboxBase(strokes, ref);
+  if (!b) return { score: 0, cov: 0, prec: 0, aligned: [], raw: strokes, strokes: outlines.length, outlines };
   const skel = skelMask(medians);
-  const user = inkMask(aligned);
-  const cov = soft(skel, distance(user));
-  const prec = soft(user, distance(skel));
-  const score = cov + prec ? (2 * cov * prec) / (cov + prec) : 0;
-  return { score, cov, prec, aligned, strokes: outlines.length, outlines };
+  const distSkel = distance(skel);
+  const rate = (aligned) => {
+    const user = inkMask(aligned);
+    const cov = soft(skel, distance(user));
+    const prec = soft(user, distSkel);
+    return { score: cov + prec ? (2 * cov * prec) / (cov + prec) : 0, cov, prec, aligned };
+  };
+  let best = null;
+  for (const k of SCALE_STEPS) {
+    const f = Math.min(SCALE_MAX, Math.max(SCALE_MIN, b.f * k));
+    for (const dx of SHIFT_STEPS) for (const dy of SHIFT_STEPS) {
+      const r = rate(place(strokes, b, f, dx, dy));
+      if (!best || r.score > best.score) best = r;
+    }
+  }
+  return { ...best, raw: strokes, strokes: outlines.length, outlines };
 }
 
-// Rysuje wzór (zielony) pod Twoimi kreskami w płótnie wyniku.
-export function overlayDrawer(outlines, alignedPx) {
+// Rysuje wzór (zielony) pod Twoimi kreskami w płótnie wyniku. alignedPx: kreski w px maski (0–N);
+// raw (0–1) ma pierwszeństwo — wtedy rysunek jest dokładnie tam i taki, jak go napisałeś.
+export function overlayDrawer(outlines, alignedPx, raw = null) {
+  if (raw) alignedPx = raw.map((st) => st.map(([x, y]) => [x * N, y * N]));
   return (ctx, w) => {
     const s = w / 1024;
     ctx.save();
@@ -229,7 +258,7 @@ export function paintResult(canvas, res) {
   canvas.height = Math.round(r.height * dpr);
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  overlayDrawer(res.outlines, res.aligned)(ctx, canvas.width);
+  overlayDrawer(res.outlines, res.aligned, res.raw || null)(ctx, canvas.width);
 }
 
 // Tylko wzór (gdy ktoś nie pamięta znaku).
