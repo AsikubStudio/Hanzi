@@ -1259,3 +1259,12 @@ body.in-story { overflow: hidden; }
 .hint-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 -4px; }
 .hint-row:empty { display: none; }
 .hint-row .mhint-btn { margin: 0; }
+
+/* ——— v0.39: opanowane znaki — złota ramka z oddychającą poświatą (kafelki, poziomy HSK, fiszki) ——— */
+.tile.mastered, .tile.mastered.is-known { --gold: #d9ae55; position: relative; overflow: hidden; border: 2px solid var(--gold); padding: 11px 3px 9px;
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface)); animation: gold-breathe 4.5s ease-in-out infinite; animation-delay: var(--gd, 0s); }
+:root[data-theme$="-light"] .tile.mastered { --gold: #b88a2a; }
+.tile.mastered .hz { color: color-mix(in srgb, var(--gold) 70%, var(--ink)); }
+@keyframes gold-breathe { 0%, 100% { box-shadow: 0 0 6px 0 color-mix(in srgb, var(--gold) 25%, transparent); } 50% { box-shadow: 0 0 16px 3px color-mix(in srgb, var(--gold) 45%, transparent); } }
+.card.mastered { border: 2px solid #d9ae55; animation: gold-breathe 4.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .tile.mastered, .card.mastered { animation: none; } }

@@ -151,12 +151,14 @@ export function glowOf(h, n) {
   const vh = isVHard(h);
   if (MYTHIC.has(h)) return { cls: ' mythic', html: sparks(n) + (vh ? '<i class="vh-badge" aria-hidden="true"></i>' : '') };
   if (vh) return { cls: ' vhard', html: embers(n + 1) };
+  // Opanowane (znane, nie trudne): złota ramka z oddychającą poświatą (opóźnienie zależne od znaku, żeby nie pulsowały naraz).
+  if (isKnown(h) && !isHard(h) && isMastered(h)) return { cls: ' mastered', html: '', delay: ((h.codePointAt(0) * 37) % 45) / 10 };
   return { cls: '', html: '' };
 }
 
 const tile = (c, locked = false) => {
   const g = glowOf(c.hanzi, 2);
-  return `<button class="tile${isHard(c.hanzi) ? ' is-hard' : isKnown(c.hanzi) ? ` is-known${isMastered(c.hanzi) ? ' is-mastered' : ''}` : ''}${locked ? ' is-locked' : ''}${g.cls}" type="button" data-act="open" data-h="${esc(c.hanzi)}"${isVHard(c.hanzi) ? ' aria-description="bardzo trudny"' : ''}>
+  return `<button class="tile${isHard(c.hanzi) ? ' is-hard' : isKnown(c.hanzi) ? ` is-known${isMastered(c.hanzi) ? ' is-mastered' : ''}` : ''}${locked ? ' is-locked' : ''}${g.cls}"${g.delay != null ? ` style="--gd:-${g.delay}s"` : ''} type="button" data-act="open" data-h="${esc(c.hanzi)}"${isVHard(c.hanzi) ? ' aria-description="bardzo trudny"' : ''}>
     <span class="hz">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span>${g.html}
   </button>`;
 };
