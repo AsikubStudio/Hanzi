@@ -31,6 +31,7 @@ export const ICONS = {
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  bulb: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>'),
   translate: svg('<path d="M3.5 5.5h9M8 3.5v2M5.2 5.5c.6 3.2 2.8 5.6 5.8 7M11 5.5c-.6 3-3 5.8-7 7.5"/><path d="M12.5 20.5l3.6-9 3.6 9M13.9 17.4h4.4"/>'),
   chevron: svg('<path d="M7 10l5 5 5-5"/>'),
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
@@ -1097,6 +1098,18 @@ const toneRow = (cur, s = 0) => [1, 2, 3, 4, 5].map((t) =>
     `<button class="tone" type="button" data-act="quiz-tone" data-t="${t}" data-s="${s}" role="radio" aria-checked="${cur === t}" aria-label="${TONE_LABEL[t]}">
       <span class="tone-g">${TONE_GLYPH[t]}</span><span class="tone-n">${t === 5 ? 'lekki' : t}</span></button>`).join('');
 
+// Podpowiedź do znaczenia: zdanie z tym znakiem/słowem, same znaki (bez pinyinu, tłumaczenia i czytania).
+function hintSentence(c) {
+  if (c.key?.startsWith('c:')) return '';
+  const st = c.word ? wordSentence(c.hanzi) : bestSentence(c.hanzi);
+  if (!st) return '';
+  const chars = [...st.zh], tl = [...c.hanzi].length, hit = new Array(chars.length).fill(false);
+  for (let i = 0; i + tl <= chars.length; i++) if (chars.slice(i, i + tl).join('') === c.hanzi) for (let k = 0; k < tl; k++) hit[i + k] = true;
+  return chars.map((ch, i) => (hit[i] ? `<mark>${esc(ch)}</mark>` : esc(ch))).join('');
+}
+const meaningHint = (c) => (hintSentence(c)
+  ? `<button class="mhint-btn" type="button" data-act="meaning-hint" id="mhint-btn" aria-controls="mhint-s">${ICONS.bulb}Podpowiedź: zdanie</button>` : '');
+
 export function quizAskView(Q) {
   const c = Q.deck[Q.i];
   const pct = (Q.i / Q.deck.length) * 100;
@@ -1119,9 +1132,11 @@ export function quizAskView(Q) {
       <div class="field"><span id="tone-label">2. ${word ? 'Tony sylab' : 'Ton'}</span>
         ${tones}
       </div>
+      ${meaningHint(c)}
       <label>3. Znaczenie (po polsku lub angielsku)
         <input id="qz-mean" name="meaning" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="np. koń">
       </label>
+      <p class="mhint-s" id="mhint-s" lang="zh" hidden>${hintSentence(c)}</p>
       <button class="btn primary" type="submit">Sprawdź</button>
     </form>`;
 }
@@ -1209,6 +1224,8 @@ export function listenView(Q) {
 }
 
 // ——— Napisz znak ———
+export const WRITE_HINTS = 2; // ile pierwszych kresek można podejrzeć w trybie Pisanie
+
 export function writeView(Q) {
   const c = Q.deck[Q.i];
   const r = Q.step === 'result' ? Q.last : null;
@@ -1217,7 +1234,9 @@ export function writeView(Q) {
     return `${sessionTop(Q, Q.i, 'Zakończ quiz')}
       <div class="stage write-stage">
         ${head}
-        <div class="wpad"><canvas id="wpad" aria-label="Pole do pisania znaku palcem"></canvas></div>
+        <div class="wpad"><svg class="hint-svg" id="hint-svg" viewBox="0 0 1024 1024" aria-hidden="true"></svg><canvas id="wpad" aria-label="Pole do pisania znaku palcem"></canvas>
+          <button class="hint-btn" type="button" data-act="write-hint" id="w-hint" ${(Q.hints || 0) >= WRITE_HINTS ? 'disabled' : ''}
+            aria-label="Podpowiedź: pokaż kolejną kreskę (zostało ${WRITE_HINTS - (Q.hints || 0)})">${ICONS.bulb}<span class="hint-n">${WRITE_HINTS - (Q.hints || 0)}</span></button></div>
         <div class="write-tools">
           <button class="btn ghost" type="button" data-act="write-undo" id="w-undo" disabled>Cofnij kreskę</button>
           <button class="btn ghost" type="button" data-act="write-clear" id="w-clear" disabled>Wyczyść</button>

@@ -17,7 +17,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -589,6 +589,38 @@ async function writeCheck() {
   maybeEgg();
 }
 
+// Podpowiedź w Pisaniu: rysuje kolejną kreskę wzoru (najwyżej WRITE_HINTS, potem przycisk jest wyszarzony).
+async function writeHint() {
+  if (!Q || Q.mode !== 'write' || Q.step !== 'ask') return;
+  const c = Q.deck[Q.i];
+  const i = Q.hints || 0;
+  let d;
+  try { d = await loadStrokes(c.hanzi); } catch { return toast('Brak danych kresek tego znaku.'); }
+  if (!Q || Q.deck[Q.i] !== c || Q.step !== 'ask' || (Q.hints || 0) !== i || i >= Math.min(WRITE_HINTS, d.s.length)) return;
+  Q.hints = i + 1;
+  const svg = $('#hint-svg');
+  if (svg) {
+    const NS = 'http://www.w3.org/2000/svg';
+    let g = svg.querySelector('g');
+    if (!g) { g = document.createElementNS(NS, 'g'); g.setAttribute('transform', 'translate(0 900) scale(1 -1)'); svg.append(g); }
+    const id = `hc${Q.i}_${i}`;
+    g.insertAdjacentHTML('beforeend', `<clipPath id="${id}"><path d="${d.s[i]}"/></clipPath>
+      <g clip-path="url(#${id})"><path class="hint-line" d="M${d.m[i].map(([x, y]) => `${x} ${y}`).join(' L')}"/></g>`);
+    const line = g.querySelector(`[clip-path="url(#${id})"] .hint-line`);
+    const len = line.getTotalLength() || 1;
+    line.style.strokeDasharray = `${len} ${len}`;
+    line.style.strokeDashoffset = String(len);
+    requestAnimationFrame(() => requestAnimationFrame(() => { line.style.strokeDashoffset = '0'; }));
+  }
+  const btn = $('#w-hint');
+  const left = Math.min(WRITE_HINTS, d.s.length) - Q.hints;
+  if (btn) {
+    btn.querySelector('.hint-n').textContent = String(Math.max(0, left));
+    btn.setAttribute('aria-label', `Podpowiedź: pokaż kolejną kreskę (zostało ${Math.max(0, left)})`);
+    if (left <= 0) btn.disabled = true;
+  }
+}
+
 function writeGiveUp() {
   if (Q.mode !== 'write' || Q.step !== 'ask') return;
   Q.last = { item: Q.deck[Q.i], gaveUp: true };
@@ -654,6 +686,7 @@ function quizNext() {
   Q.i++;
   Q.tone = null;
   Q.tones = [];
+  Q.hints = 0;
   Q.q = null;
   Q.step = 'ask';
   if (Q.i >= Q.deck.length) Q.done = true;
@@ -818,6 +851,14 @@ const ACTIONS = {
   'write-clear': () => Q.pad?.clear(),
   'write-check': writeCheck,
   'write-giveup': writeGiveUp,
+  'write-hint': writeHint,
+  'meaning-hint': (el) => {
+    const p = $('#mhint-s');
+    if (!p) return;
+    p.hidden = false;
+    el.disabled = true;
+    $('#qz-mean')?.focus({ preventScroll: true });
+  },
   'write-verdict': (el) => writeVerdict(el.dataset.ok === '1'),
   'quiz-tone': (el) => setTone(Number(el.dataset.t), Number(el.dataset.s) || 0),
   'quiz-next': quizNext,

@@ -936,3 +936,23 @@ body.in-picker { overflow: hidden; }
 .card-hz.is-word { font-size: min(6rem, 26vw); white-space: nowrap; }
 .card-hz.is-word.len-3 { font-size: min(4.6rem, 21vw); }
 .card-hz.is-word.len-4 { font-size: min(3.8rem, 17vw); }
+
+/* ——— v0.32: podpowiedzi — kreski w Pisaniu (2 na znak), zdanie przy znaczeniu w quizie pisemnym ——— */
+.hint-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.hint-line { fill: none; stroke: color-mix(in srgb, var(--pink-bright) 45%, transparent); stroke-width: 150; stroke-linecap: round; stroke-linejoin: round; transition: stroke-dashoffset .7s ease-in-out; }
+.hint-btn {
+  position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 2px;
+  height: 32px; padding: 0 8px 0 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(0, 0, 0, .25); color: var(--pink-bright); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer;
+}
+.hint-btn .ico { width: 17px; height: 17px; }
+.hint-btn:disabled { color: var(--st-ink-2); opacity: .4; cursor: default; }
+.mhint-btn {
+  justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin: 2px 0 -4px; padding: 4px 10px 4px 7px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: transparent; color: var(--st-ink-2);
+  font: inherit; font-size: .8rem; cursor: pointer;
+}
+.mhint-btn .ico { width: 15px; height: 15px; }
+.mhint-btn:disabled { opacity: .45; cursor: default; }
+.mhint-s { margin: -4px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .06); font: 400 1.35rem/1.5 var(--hanzi); color: var(--st-ink); text-align: center; letter-spacing: .04em; }
+.mhint-s mark { background: none; color: var(--pink-bright); }
