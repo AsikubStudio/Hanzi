@@ -259,10 +259,16 @@ export function buildSlides(r) {
 
   if (x.tone.n >= 8) {
     const lab = { 1: 'ā', 2: 'á', 3: 'ǎ', 4: 'à', 5: 'a' };
-    const cells = [1, 2, 3, 4].map((t) => { const b = x.tone.by[t]; const p = b && b[0] ? Math.round((b[1] / b[0]) * 100) : null; return `<div class="${p != null && p < 75 ? 'bad' : ''}"><b>${lab[t]}</b>${p == null ? '–' : `${p}%`}</div>`; }).join('');
+    // Każda kolumna: ile razy dany ton był dobrze rozpoznany (procent i liczby). Poniżej 75% na czerwono.
+    const cells = [1, 2, 3, 4].map((t) => {
+      const b = x.tone.by[t];
+      const p = b && b[0] ? Math.round((b[1] / b[0]) * 100) : null;
+      return `<div class="${p != null && p < 75 ? 'bad' : ''}"><b>${lab[t]}</b><span>${t}. ton</span><strong>${p == null ? '–' : `${p}%`}</strong><small>${b && b[0] ? `${b[1]} z ${b[0]}` : 'brak'}</small></div>`;
+    }).join('');
     const conf = x.toneConf ? x.toneConf[0].split('>') : null;
     add('rc13', `<span class="rc-k">Tony</span><span class="rc-big rc-mid">${conf ? `Mylisz tony ${Math.min(conf[0], conf[1])} i ${Math.max(conf[0], conf[1])}` : 'Tony pod kontrolą'}</span><div class="rc-tones">${cells}</div>
-      <span class="rc-foot">${conf ? `najczęściej: ${conf[0]} zamiast ${conf[1]} (${x.toneConf[1]}×)` : ''}${x.pair ? `<br>para mylona ze słuchu: <span lang="zh">${esc(x.pair[0].replace('/', ' / '))}</span>` : ''}</span>`);
+      <span class="rc-tnote">Procent = ile razy dobrze rozpoznany ton w quizie pisemnym. ${Math.round((x.tone.ok / x.tone.n) * 100)}% wszystkich tonów dobrze (${x.tone.ok} z ${x.tone.n}).</span>
+      <span class="rc-foot">${conf ? `najczęściej dajesz ${conf[0]}. ton zamiast ${conf[1]}. (${x.toneConf[1]}×)` : ''}${x.pair ? `<br>para mylona ze słuchu: <span lang="zh">${esc(x.pair[0].replace('/', ' / '))}</span>` : ''}</span>`);
   }
 
   const peer = PROFILE_IDS.find((id) => id !== me);
