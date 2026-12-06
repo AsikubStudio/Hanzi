@@ -1,12 +1,12 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, setNote, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, setNote, cel, setCel, MILESTONES, sendBrag, takeBrag, streak, dayStamp, dayStats, PROFILE_IDS, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
-import { grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
+import { knownCount, grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer, toneOf } from './quiz.js';
 import { availableRecaps, buildSlides, markRecapSeen, recapImage } from './recap.js';
@@ -17,8 +17,9 @@ import { mountPad, scoreWriting, paintResult, paintReference } from './write.js'
 import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
+import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen } from './fx.js';
 import {
-  notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -73,6 +74,50 @@ function render({ keepScroll = false } = {}) {
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
   armIgnite();
+  celebrate();
+}
+
+// ——— Świętowanie: Nowy Rok i urodziny (tylko Asia, raz), pochwała od drugiej osoby, kamień milowy znanych znaków ———
+function celebrate() {
+  const me = currentId();
+  if (!me || S || Q || CHAL || STORY || !sheetEl.hidden || fxOpen()) return;
+  const c = cel();
+  const now = new Date();
+  if (me === 'asia' && !c.ny2027 && now >= new Date(2027, 0, 1)) { setCel({ ny2027: true }); return showNewYear(celebrateLater); }
+  if (me === 'asia' && !c.bd2027 && now >= new Date(2027, 5, 2) && now < new Date(2027, 6, 1)) { setCel({ bd2027: true }); return showBirthday(celebrateLater); }
+  const b = takeBrag();
+  if (b && PROFILE_IDS.includes(b.from)) return showBrag(profileInfo(b.from).name, avatarHTML(b.from, 'md'), b.n, celebrateLater);
+  const n = knownCount();
+  const passed = MILESTONES.filter((m) => m <= n).pop() || 0;
+  if (c.ms == null) { setCel({ ms: passed }); return; } // pierwsze uruchomienie: bez świętowania progów z przeszłości
+  if (passed > c.ms) {
+    setCel({ ms: passed });
+    const peer = PROFILE_IDS.find((id) => id !== me);
+    showMilestone(passed, peer ? profileInfo(peer).name : '', { onBrag: () => sendBrag(passed), onClose: celebrateLater });
+  }
+}
+function celebrateLater() { setTimeout(() => { celebrate(); if (!fxOpen()) openChallenge(); }, 300); }
+
+// Rekordy po sesji: najwięcej kart w dniu, najdłuższa sesja, okrągłe serie (małe okienka u góry).
+function checkRecords(ms) {
+  if (!currentId()) return;
+  const c = cel();
+  const patch = {};
+  const today = dayStamp();
+  const prevLong = Math.max(0, ...Object.values(state.stats || {}).map((d) => d.longest || 0));
+  if (ms >= 10 * 60000 && prevLong > 0 && ms > prevLong) recordToast('长', 'Najdłuższa sesja', `<span class="up">${fmtTime(ms)}</span> · poprzednio ${fmtTime(prevLong)}`);
+  const keys = new Set([...Object.keys(state.log || {}), ...Object.keys(state.activity || {})]);
+  keys.delete(today);
+  const prevMax = Math.max(0, ...[...keys].map((k) => dayStats(k).r));
+  const r = dayStats(today).r;
+  if (prevMax >= 20 && r > prevMax && c.dayRec !== today) { patch.dayRec = today; recordToast('纪', 'Rekord dnia!', `<span class="up">${cardsWord(r)}</span> · poprzedni ${prevMax}`); }
+  const st = streak();
+  let sm = c.streakMs;
+  const reached = [14, 30, 50, 100].filter((v) => v <= st).pop() || 0;
+  if (sm == null || st < sm) sm = sm == null ? reached : 0;
+  if (reached > sm) { recordToast('火', `Seria ${reached} dni!`, 'Lampiony płoną bez przerwy'); sm = reached; }
+  if (sm !== c.streakMs) patch.streakMs = sm;
+  if (Object.keys(patch).length) setCel(patch);
 }
 
 // Dzisiejsze lampiony (.ign) zapalają się raz dziennie, ale tylko gdy Start jest naprawdę widoczny (bez sesji i arkusza).
@@ -486,7 +531,7 @@ function redrawImport() {
 
 function closeSheet() {
   sheetEl.classList.remove('open');
-  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); armIgnite(); } }, 180);
+  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); armIgnite(); celebrate(); } }, 180);
   lastFocus?.focus?.({ preventScroll: true });
 }
 
@@ -725,7 +770,7 @@ function challengeBg(on, gold = false) {
 
 function openChallenge() {
   const c = pendingChallenge();
-  if (!c || S || Q || CHAL || !currentId()) return;
+  if (!c || S || Q || CHAL || !currentId() || fxOpen()) return;
   if (!BY_HANZI.has(c.h)) { finishChallenge(c.id, true); return; } // znak spoza bazy: nie da się odpytać
   CHAL = c;
   try {
@@ -795,6 +840,7 @@ function endSession() {
   if (CHAL && !Q) return;
   if (Q) commitText(); // wynik pisemny czekający na „Dalej”
   clockTick(false);
+  if (!CHAL) checkRecords(sessAcc);
   if (sessAcc > 0) { statLongest(sessAcc); sessAcc = 0; }
   S = null;
   Q = null;

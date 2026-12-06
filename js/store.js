@@ -45,7 +45,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], notes: {}, badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], notes: {}, brags: [], cel: null, badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -199,6 +199,10 @@ export function mergeState(a, b, tsA, tsB) {
   const sm = new Map();
   for (const x of [...(a.saved || []), ...(b.saved || [])]) { const o = sm.get(x.id); sm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown } : x); }
   out.saved = [...sm.values()].sort((x, y) => x.at - y.at);
+  // Pochwały kamieni milowych od drugiej osoby: suma po id; „pokazane” wygrywa.
+  const bm = new Map();
+  for (const x of [...(a.brags || []), ...(b.brags || [])]) { const o = bm.get(x.id); bm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown } : x); }
+  out.brags = [...bm.values()].sort((x, y) => x.at - y.at).slice(-30);
   // Notatki do znaków: nowsza wersja wygrywa (pusty tekst = usunięta, zostaje jako znacznik).
   out.notes = { ...(b.notes || {}), ...(a.notes || {}) };
   for (const k of Object.keys(out.notes)) { const x = a.notes?.[k], y = b.notes?.[k]; if (x && y) out.notes[k] = (y.at || 0) > (x.at || 0) ? y : x; }
@@ -598,6 +602,27 @@ export function sendRescue(to, off) {
   save();
   return x;
 }
+// ——— Świętowanie: progi znanych znaków, rekordy i niespodzianki (stan: co już pokazano) ———
+export const MILESTONES = [50, 100, 150, 200, 250, 500, 1000];
+export const cel = () => state.cel || {};
+export function setCel(p) { state.cel = { ...cel(), ...p }; save(); }
+// „Pochwal się”: zapis w profilu drugiej osoby (jak wyzwania), pokaże się jej przy wejściu do aplikacji lub zakładki.
+export function sendBrag(n) {
+  for (const id of PROFILE_IDS) {
+    if (id === me) continue;
+    const r = db.profiles[id];
+    r.state.brags = [...(r.state.brags || []), { id: challengeId(), from: me, n, at: Date.now(), shown: false }].slice(-30);
+    r.ts = Math.max(r.ts, r.base + 1);
+  }
+  persist();
+  emit('local');
+}
+export function takeBrag() {
+  const x = (state.brags || []).find((y) => !y.shown);
+  if (x) { x.shown = true; save(); }
+  return x || null;
+}
+
 // Ratunek od drugiej osoby, którego jeszcze nie widziałem (pokazuję go raz po wejściu do aplikacji).
 export function takeRescue() {
   const x = (state.saved || []).find((y) => !y.shown);
