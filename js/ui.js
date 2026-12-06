@@ -4,7 +4,8 @@ import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallSta
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
-import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN } from './store.js';
+import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered } from './store.js';
+import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
@@ -419,7 +420,94 @@ export function knownGridHTML(ui) {
   return `<div class="grid">${list.map((c) => tile(c)).join('')}</div>`;
 }
 
+// ——— Słowa (przełącznik Znaki / Słowa w Znanych i Trudnych) ———
+const segHTML = (tab, act, nChars, nWords) => `<div class="seg" role="tablist" aria-label="Znaki czy słowa">
+    <button type="button" role="tab" class="seg-b" data-act="${act}" data-t="chars" aria-selected="${tab !== 'words'}">Znaki <span>${nChars}</span></button>
+    <button type="button" role="tab" class="seg-b" data-act="${act}" data-t="words" aria-selected="${tab === 'words'}">Słowa <span>${nWords}</span></button></div>`;
+
+const meaning1 = (x) => x.pl.split(/[;,]/)[0].trim();
+// Kafelek słowa: złota ramka = opanowane, różowy = trudne.
+const wordTile = (x) => `<button class="tile wtile${isHardWord(x.w) ? ' is-hard' : ` is-known${isWordMastered(x.w) ? ' is-mastered' : ''}`}" type="button" data-act="open-word" data-w="${esc(x.w)}">
+    <span class="hz" lang="zh">${esc(x.w)}</span><span class="py">${esc(x.pinyin)}</span><span class="wm">${esc(meaning1(x))}</span></button>`;
+
+const WORD_QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu']];
+const WORD_QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie' };
+export function wQuizCount(ui) {
+  const n = unlockedWords().length;
+  if (!n) return 0;
+  const k = ui.wQuizSize === 'custom' ? Math.max(1, parseInt(ui.wQuizCustom, 10) || 1) : Number(ui.wQuizSize);
+  return Math.min(n, k);
+}
+
+function filterWords(list, ui) {
+  if (ui.wordQuery.trim()) { const hit = new Set(searchWords(ui.wordQuery, 2000).map((x) => x.w)); list = list.filter((x) => hit.has(x.w)); }
+  if (ui.wordLevel) list = list.filter((x) => x.hsk === ui.wordLevel);
+  return list;
+}
+
+export function knownWordsGridHTML(ui) {
+  let list = filterWords(unlockedWords(), ui);
+  if (ui.wordSort === 'new') list = [...list].sort((a, b) => unlockedAt(b) - unlockedAt(a));
+  if (!list.length) return `<div class="empty small"><p>${ui.wordQuery.trim() ? `Wśród Twoich słów nie ma wyników dla „${esc(ui.wordQuery)}”.` : 'Brak słów na tym poziomie.'}</p></div>`;
+  return `<div class="grid wgrid">${list.map(wordTile).join('')}</div>`;
+}
+
+export function hardWordsGridHTML(ui) {
+  let list = filterWords(hardWordList(), ui);
+  if (ui.wordSort === 'new') list = [...list].sort((a, b) => hardWordAt(b.w) - hardWordAt(a.w));
+  if (!list.length) return `<div class="empty small"><p>${ui.wordQuery.trim() ? `Wśród trudnych słów nie ma wyników dla „${esc(ui.wordQuery)}”.` : 'Brak trudnych słów na tym poziomie.'}</p></div>`;
+  return `<div class="grid wgrid">${list.map(wordTile).join('')}</div>`;
+}
+
+// „Prawie odblokowane”: brakujący znak na złoto; dotknięcie otwiera słowo.
+function almostHTML() {
+  const list = almostWords(12);
+  if (!list.length) return '';
+  return `<section class="almost" aria-label="Prawie odblokowane słowa"><h3 class="res-h">Prawie odblokowane</h3>
+    <p class="muted">Brakuje jednego znaku (na złoto). Naucz się go, a słowo trafi do listy.</p>
+    <div class="almost-list">${list.map((x) => `<button class="almost-w" type="button" data-act="open-word" data-w="${esc(x.w)}" aria-label="${esc(x.w)}, brakuje znaku ${esc(x.miss)}">
+      <span lang="zh">${[...x.w].map((ch) => (ch === x.miss ? `<b>${esc(ch)}</b>` : esc(ch))).join('')}</span><small>${esc(meaning1(x))}</small></button>`).join('')}</div></section>`;
+}
+
+const wordLevelChips = (list, ui) => {
+  const lv = [1, 2, 3].filter((n) => list.some((x) => x.hsk === n));
+  return `<div class="chips" role="group" aria-label="Filtr poziomu">${[chip('Wszystkie', !ui.wordLevel, 'word-level', 'data-lv="0"'),
+    ...lv.map((n) => chip(`HSK ${n}`, ui.wordLevel === n, 'word-level', `data-lv="${n}"`))].join('')}</div>`;
+};
+const wordTools = (ui, has) => (has ? `<button class="icon-btn${ui.wordSearchOpen ? ' on' : ''}" type="button" data-act="word-search" aria-pressed="${ui.wordSearchOpen}" aria-label="Szukaj wśród słów">${ICONS.search}</button>${sortBtn(ui.wordSort === 'new', 'word-sort')}` : '');
+const wordSearchBox = (ui) => (ui.wordSearchOpen ? `<div class="searchbox inline">${ICONS.search}
+      <input id="wq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+        placeholder="Szukaj wśród słów" value="${esc(ui.wordQuery)}" aria-label="Szukaj wśród słów"></div>` : '');
+
+function knownWordsView(ui) {
+  const list = unlockedWords();
+  const n = list.length;
+  const seg = segHTML('words', 'known-tab', knownCount(), n);
+  if (!n) {
+    return `${header('Znane słowa')}${seg}
+      <div class="empty small"><p>Żadne słowo HSK 1–3 nie składa się jeszcze wyłącznie z Twoich znanych znaków. Poznawaj kolejne znaki, a słowa odblokują się same.</p></div>
+      ${almostHTML()}`;
+  }
+  const sizeChips = (ui.wNewest ? NEWEST_SIZES : QUIZ_SIZES).map((k) => chip(k === 'custom' ? 'Własna' : k, ui.wQuizSize === k, 'wquiz-size', `data-n="${k}"`)).join('');
+  return `${header('Znane słowa', `<span class="count">${n}</span>${wordTools(ui, true)}`)}
+    ${seg}
+    ${wordSearchBox(ui)}
+    <section class="panel quiz-setup">
+      <h2>Odpytaj się</h2>${newestBtn(Boolean(ui.wNewest), 'wquiz-newest', 'słów')}
+      <div class="chips" role="group" aria-label="Rodzaj quizu">${WORD_QUIZ_MODES.map(([m, l]) => chip(l, ui.wQuizMode === m, 'wquiz-mode', `data-m="${m}"`)).join('')}</div>
+      ${ui.wQuizMode === 'listen' ? `<div class="chips" role="group" aria-label="Rodzaj pytań">${LISTEN_CHIPS.map(([m, l]) => chip(m === 'hz' ? 'Słowo' : l, ui.listenType === m, 'listen-type', `data-m="${m}"`)).join('')}</div>` : ''}
+      <div class="chips" role="group" aria-label="Liczba słów w quizie">${sizeChips}</div>
+      ${ui.wQuizSize === 'custom' ? `<label class="num">Liczba słów (1–${n})
+        <input id="wquiz-n" type="number" inputmode="numeric" min="1" max="${n}" value="${esc(ui.wQuizCustom)}"></label>` : ''}
+      <div class="btn-row"><button class="btn primary" type="button" data-act="start-wquiz">${WORD_QUIZ_START[ui.wQuizMode] || 'Zacznij quiz'} (${wQuizCount(ui)}${ui.wNewest ? ' najnowszych' : ''})</button></div>
+    </section>
+    ${wordLevelChips(list, ui)}
+    <div id="word-grid">${knownWordsGridHTML(ui)}</div>
+    ${almostHTML()}`;
+}
+
 export function knownView(ui) {
+  if (ui.knownTab === 'words' && knownCount()) return knownWordsView(ui);
   const kc = knownCount();
   const levels = LEVELS.filter((l) => knownCount(l.n) > 0);
   const chips = [chip('Wszystkie', !ui.knownLevel, 'known-level', 'data-lv="0"'),
@@ -436,6 +524,7 @@ export function knownView(ui) {
   const lupa = `<button class="icon-btn${ui.knownSearchOpen ? ' on' : ''}" type="button" data-act="known-search" aria-pressed="${ui.knownSearchOpen}" aria-label="Szukaj wśród znanych">${ICONS.search}</button>${sortBtn(ui.knownSort === 'new', 'known-sort')}`;
 
   return `${header('Znane znaki', `<span class="count">${kc}</span>${lupa}`)}
+    ${segHTML('chars', 'known-tab', kc, unlockedWords().length)}
     ${ui.knownSearchOpen ? `<div class="searchbox inline">${ICONS.search}
       <input id="kq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false"
         placeholder="Szukaj wśród znanych" value="${esc(ui.knownQuery)}" aria-label="Szukaj wśród znanych znaków"></div>` : ''}
@@ -521,7 +610,37 @@ export function importSheetView(pid, off) {
     </section>`;
 }
 
+const HARD_WORD_MODES = [['cards', 'Fiszki'], ['text', 'Pisemny'], ['listen', 'Ze słuchu']];
+export const whCap = (ui, n) => {
+  if (!n || ui.whSize === 'all') return n;
+  const k = ui.whSize === 'custom' ? Math.max(1, parseInt(ui.whCustom, 10) || 1) : Number(ui.whSize);
+  return Math.min(n, k);
+};
+
+function hardWordsView(ui) {
+  const list = hardWordList();
+  const n = list.length;
+  const seg = segHTML('words', 'hard-tab', CHARS.filter((c) => isHard(c.hanzi)).length, n);
+  const mode = ui.whMode || 'cards';
+  const sizes = (ui.whNewest ? HARD_NEWEST_SIZES : HARD_SIZES).map((k) => chip(k === 'all' ? 'Wszystkie' : k === 'custom' ? 'Własna' : k, ui.whSize === k, 'wh-size', `data-n="${k}"`)).join('');
+  return `${header('Trudne słowa', `<span class="count">${n}</span>${wordTools(ui, n > 0)}`)}
+    ${seg}
+    ${n ? wordSearchBox(ui) : ''}
+    <section class="panel quiz-setup">
+      <h2>Ćwicz trudne</h2>${newestBtn(Boolean(ui.whNewest), 'wh-newest', 'trudnych słów')}
+      <div class="chips" role="group" aria-label="Rodzaj ćwiczenia">${HARD_WORD_MODES.map(([m, l]) => chip(l, mode === m, 'wh-mode', `data-m="${m}"`)).join('')}</div>
+      ${mode === 'listen' ? `<div class="chips" role="group" aria-label="Rodzaj pytań">${LISTEN_CHIPS.map(([m, l]) => chip(m === 'hz' ? 'Słowo' : l, ui.listenType === m, 'listen-type', `data-m="${m}"`)).join('')}</div>` : ''}
+      <div class="chips" role="group" aria-label="Liczba słów">${sizes}</div>
+      ${ui.whSize === 'custom' ? `<label class="num">Liczba słów (1–${n})
+        <input id="wh-n" type="number" inputmode="numeric" min="1" max="${n}" value="${esc(ui.whCustom)}"></label>` : ''}
+      <div class="btn-row"><button class="btn primary" type="button" data-act="study-hard-words" ${n ? '' : 'disabled'}>${n ? `Ćwicz trudne (${whCap(ui, n)}${ui.whNewest ? ' najnowszych' : ''})` : 'Brak trudnych słów'}</button></div>
+    </section>
+    ${n ? `${wordLevelChips(list, ui)}<div id="word-grid">${hardWordsGridHTML(ui)}</div>`
+      : '<div class="empty small"><p>Tu pojawią się słowa, które sprawiają Ci kłopot. Otwórz słowo i wybierz „Dodaj do trudnych”.</p></div>'}`;
+}
+
 export function hardView(ui) {
+  if (ui.hardTab === 'words') return hardWordsView(ui);
   const hardChars = CHARS.filter((c) => isHard(c.hanzi));
   const custom = customAsItems();
   const mode = ui.hardMode || 'cards';
@@ -536,6 +655,7 @@ export function hardView(ui) {
       <button class="icon-btn" data-act="del-custom" data-id="${esc(c.key.slice(2))}" aria-label="Usuń fiszkę ${esc(c.hanzi)}">${ICONS.close}</button></li>`).join('');
 
   return `${header('Trudne znaki', `<span class="count">${hardChars.length}</span>${hardChars.length ? lupa : ''}`)}
+    ${segHTML('chars', 'hard-tab', hardChars.length, hardWordList().length)}
     ${ui.hardSearchOpen && hardChars.length ? `<div class="searchbox inline">${ICONS.search}
       <input id="hq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false"
         placeholder="Szukaj wśród trudnych" value="${esc(ui.hardQuery)}" aria-label="Szukaj wśród trudnych znaków"></div>` : ''}
@@ -630,21 +750,30 @@ export function wordSheetView(x) {
       <div class="grab" aria-hidden="true"></div>
       <p class="word-hz" lang="zh">${esc(x.w)}</p>
       <p class="sheet-py">${esc(x.pinyin)}${speakBtn(x.w)}</p>
-      <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p></div>
+      <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p>${isUnlocked(x) ? '<p class="pill pill-ok">odblokowane</p>' : ''}</div>
+      ${isUnlocked(x) ? wordMasteryHTML(x.w) : ''}
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(x.pl)}</dd></div><div><dt>English</dt><dd>${esc(x.en)}</dd></div></dl>
+      ${sentenceHTML(x.w)}
       <h3 class="res-h">Znaki w tym słowie</h3>
       <div class="grid word-chars">${chars.map((c) => tile(c)).join('')}</div>
-      <div class="btn-col"><button class="btn" type="button" data-act="close-sheet">Zamknij</button></div>
+      <div class="btn-col">
+        <button class="btn${isHardWord(x.w) ? '' : ' primary'}" type="button" data-act="toggle-hard-word" data-w="${esc(x.w)}">${isHardWord(x.w) ? 'Usuń z trudnych słów' : 'Dodaj do trudnych'}</button>
+        <button class="btn" type="button" data-act="close-sheet">Zamknij</button>
+      </div>
     </section>`;
 }
 
 // ——— Zdanie przykładowe: znak pogrubiony na różowo, nieznane znaki z bazy przyciemnione ———
-export function sentenceHTML(hanzi) {
-  const st = bestSentence(hanzi);
+// target = znak albo słowo (wtedy zdanie z wordSentence, a całe słowo jest wyróżnione).
+export function sentenceHTML(target, st = [...target].length > 1 ? wordSentence(target) : bestSentence(target)) {
   if (!st) return '';
   let hasUnknown = false;
-  const zh = [...st.zh].map((ch) => {
-    if (ch === hanzi) return `<mark class="s-t">${esc(ch)}</mark>`;
+  const chars = [...st.zh];
+  const tl = [...target].length;
+  const hit = new Array(chars.length).fill(false);
+  for (let i = 0; i + tl <= chars.length; i++) if (chars.slice(i, i + tl).join('') === target) for (let k = 0; k < tl; k++) hit[i + k] = true;
+  const zh = chars.map((ch, i) => {
+    if (hit[i]) return `<mark class="s-t">${esc(ch)}</mark>`;
     if (BY_HANZI.has(ch) && !isKnown(ch)) { hasUnknown = true; return `<span class="s-u">${esc(ch)}</span>`; }
     return esc(ch);
   }).join('');
@@ -706,9 +835,10 @@ export function avatarHTML(id, size = 'md') {
 export function whoHTML(hanzi, cls = '') {
   const list = whoHas(hanzi);
   if (!list.length) return '';
-  const label = list.map((p) => `${p.name}: ${p.hard ? 'trudny' : 'znany'}`).join(', ');
+  const word = (p) => (p.hard ? 'trudny' : p.mastered ? 'opanowany' : 'znany');
+  const label = list.map((p) => `${p.name}: ${word(p)}`).join(', ');
   return `<span class="who ${cls}" role="img" aria-label="${esc(label)}">${list.map((p) =>
-    `<span class="who-i ${p.hard ? 'is-hard' : 'is-known'}" title="${esc(p.name)}: ${p.hard ? 'trudny' : 'znany'}">${avatarHTML(p.id, 'sm')}</span>`).join('')}</span>`;
+    `<span class="who-i ${p.hard ? 'is-hard' : p.mastered ? 'is-mastered' : 'is-known'}" title="${esc(p.name)}: ${word(p)}">${avatarHTML(p.id, 'sm')}</span>`).join('')}</span>`;
 }
 
 // Mały lampion serii pod profilem: zapalony, gdy seria trwa (z poświatą, jeśli dziś już była nauka), zgaszony bez serii.
@@ -826,6 +956,12 @@ function masteryHTML(h) {
   return `<p class="mastery${n >= MASTER_RUN ? ' done' : ''}" title="${MASTER_RUN} dobre odpowiedzi z rzędu w quizie dają opanowanie; błąd zeruje"><span class="mastery-dots" aria-hidden="true">${dots}</span>${txt}</p>`;
 }
 
+function wordMasteryHTML(w) {
+  const n = wordMastery(w);
+  const dots = Array.from({ length: MASTER_RUN }, (_, i) => `<i${i < n ? ' class="f"' : ''}></i>`).join('');
+  return `<p class="mastery${n >= MASTER_RUN ? ' done' : ''}" title="${MASTER_RUN} dobre odpowiedzi z rzędu w quizie słów dają opanowanie; błąd zeruje"><span class="mastery-dots" aria-hidden="true">${dots}</span>${n >= MASTER_RUN ? 'Opanowane' : `Opanowanie ${n}/${MASTER_RUN}`}</p>`;
+}
+
 export function sheetView(c) {
   const lv = LEVELS.find((l) => l.n === c.hsk);
   const known = isKnown(c.hanzi);
@@ -913,7 +1049,7 @@ export function sessionView(S) {
     <div class="stage">
       <div class="card${S.flipped ? ' is-flipped' : ''}${glowOf(c.hanzi, 4).cls}" id="card" tabindex="0" aria-label="Fiszka. Dotknij, aby odkryć odpowiedź.">
         ${glowOf(c.hanzi, 4).html}
-        <div class="card-hz" lang="zh">${esc(c.hanzi)}</div>
+        <div class="card-hz${c.word ? ` is-word len-${Math.min(4, [...c.hanzi].length)}` : ''}" lang="zh">${esc(c.hanzi)}</div>
         <div class="card-back">
           <p class="card-py">${esc(c.pinyin)}${speakBtn(c.hanzi)}</p>
           <p class="card-pl">${esc(c.pl)}</p>
@@ -956,24 +1092,32 @@ export function summaryView(S) {
 // ——— Quiz: pinyin → ton → znaczenie ———
 const TONE_GLYPH = { 1: 'ā', 2: 'á', 3: 'ǎ', 4: 'à', 5: 'a' };
 
+// Rząd przycisków tonu; s = numer sylaby (słowa mają rząd na każdą sylabę), cur = wybrany ton.
+const toneRow = (cur, s = 0) => [1, 2, 3, 4, 5].map((t) =>
+    `<button class="tone" type="button" data-act="quiz-tone" data-t="${t}" data-s="${s}" role="radio" aria-checked="${cur === t}" aria-label="${TONE_LABEL[t]}">
+      <span class="tone-g">${TONE_GLYPH[t]}</span><span class="tone-n">${t === 5 ? 'lekki' : t}</span></button>`).join('');
+
 export function quizAskView(Q) {
   const c = Q.deck[Q.i];
   const pct = (Q.i / Q.deck.length) * 100;
-  const tones = [1, 2, 3, 4, 5].map((t) =>
-    `<button class="tone" type="button" data-act="quiz-tone" data-t="${t}" role="radio" aria-checked="${Q.tone === t}" aria-label="${TONE_LABEL[t]}">
-      <span class="tone-g">${TONE_GLYPH[t]}</span><span class="tone-n">${t === 5 ? 'lekki' : t}</span></button>`).join('');
+  const word = Boolean(c.word);
+  const chars = [...c.hanzi];
+  const tones = word
+    ? `<div class="tone-rows">${chars.map((ch, s) => `<div class="tone-line"><span class="tone-ch" lang="zh">${esc(ch)}</span>
+        <div class="tones" role="radiogroup" aria-label="Ton sylaby ${s + 1} (${esc(ch)})">${toneRow(Q.tones?.[s] ?? null, s)}</div></div>`).join('')}</div>`
+    : `<div class="tones" role="radiogroup" aria-labelledby="tone-label">${toneRow(Q.tone)}</div>`;
   return `<div class="session-top">
       <button class="icon-btn" data-act="end-session" aria-label="Zakończ quiz">${ICONS.close}</button>
       <div class="bar on-dark" role="progressbar" aria-valuemin="0" aria-valuemax="${Q.deck.length}" aria-valuenow="${Q.i}"><i style="width:${pct}%"></i></div>
       <span class="session-n">${Q.i + 1}/${Q.deck.length}</span>
     </div>
-    <div class="stage quiz-stage"><div class="quiz-hz" lang="zh">${esc(c.hanzi)}</div></div>
+    <div class="stage quiz-stage"><div class="quiz-hz${word ? ` is-word len-${Math.min(4, chars.length)}` : ''}" lang="zh">${esc(c.hanzi)}</div></div>
     <form class="quiz-form" id="qz-form" autocomplete="off">
-      <label>1. Pinyin bez tonu
-        <input id="qz-py" name="py" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="np. ma">
+      <label>1. Pinyin bez tonu${word ? ' (całe słowo)' : ''}
+        <input id="qz-py" name="py" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${word ? 'np. women albo wo3men5' : 'np. ma'}">
       </label>
-      <div class="field"><span id="tone-label">2. Ton</span>
-        <div class="tones" role="radiogroup" aria-labelledby="tone-label">${tones}</div>
+      <div class="field"><span id="tone-label">2. ${word ? 'Tony sylab' : 'Ton'}</span>
+        ${tones}
       </div>
       <label>3. Znaczenie (po polsku lub angielsku)
         <input id="qz-mean" name="meaning" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="np. koń">
@@ -987,6 +1131,8 @@ export function quizResultView(Q) {
   const c = r.item;
   const t = toneOf(c.pinyin);
   const plain = c.pinyin.normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
+  // Słowo: ton każdej sylaby, np. „3 · lekki”.
+  const toneTxt = (arr) => arr.map((x) => (x == null ? '?' : x === 5 ? 'lekki' : x)).join(' · ');
   const row = (label, part, yours, right, extra = '', tag = '') => `<li class="qrow ${part.ok ? 'ok' : 'bad'}">
       <span class="qmark">${part.ok ? ICONS.check : ICONS.close}<span class="sr-only">${part.ok ? 'Dobrze' : 'Błąd'}</span></span>
       <span class="qbody"><b>${label}${tag}</b><small>Twoja odpowiedź: ${yours ? esc(yours) : 'brak'}${part.ok ? '' : `<br>Poprawnie: ${esc(right)}`}</small></span>${extra}</li>`;
@@ -1002,13 +1148,13 @@ export function quizResultView(Q) {
       <span class="session-n">${Q.i + 1}/${Q.deck.length}</span>
     </div>
     <div class="stage quiz-stage">
-      <div class="quiz-hz small" lang="zh">${esc(c.hanzi)}</div>
+      <div class="quiz-hz small${c.word ? ' is-word' : ''}" lang="zh">${esc(c.hanzi)}</div>
       <p class="quiz-answer">${esc(c.pinyin)}${speakBtn(c.hanzi)}</p>
       <p class="quiz-meaning">${esc(c.pl)} · ${esc(c.en)}</p>
     </div>
     <ul class="qrows">
       ${row('Pinyin', r.py, r.py.val, plain)}
-      ${row('Ton', r.tone, r.tone.val ? TONE_LABEL[r.tone.val] : '', TONE_LABEL[t])}
+      ${c.word ? row('Tony', r.tone, r.tone.val.some((x) => x != null) ? toneTxt(r.tone.val) : '', toneTxt(r.tone.want)) : row('Ton', r.tone, r.tone.val ? TONE_LABEL[r.tone.val] : '', TONE_LABEL[t])}
       ${row('Znaczenie', r.meaning, r.meaning.val, `${c.pl}; ${c.en}`, overrideBtn, overrideTag)}
     </ul>
     <div class="quiz-form"><button class="btn primary" type="button" data-act="quiz-next" id="qz-next">${last ? 'Zobacz wynik' : 'Dalej'}</button></div>`;
@@ -1020,11 +1166,11 @@ export function quizSummaryView(Q) {
   return `<div class="session-top"><button class="icon-btn" data-act="end-session" aria-label="Zamknij">${ICONS.close}</button></div>
     <div class="summary">
       <p class="summary-score">${Q.full}<span>/${Q.deck.length}</span></p>
-      <p class="summary-line">${text ? 'znaków w pełni poprawnie' : 'znaków poprawnie'}</p>
+      <p class="summary-line">${Q.deck[0]?.word ? 'słów' : 'znaków'} ${text ? 'w pełni poprawnie' : 'poprawnie'}</p>
       ${text ? `<p class="summary-line">Punkty: ${Q.pts} z ${max}</p>` : ''}
       ${Q.miss.length ? `<ul class="miss-list" aria-label="Znaki do powtórki">${Q.miss.map((c) => `<li><span class="hz-sm" lang="zh">${esc(c.hanzi)}</span><span>${esc(c.pinyin)}</span></li>`).join('')}</ul>` : ''}
       <div class="btn-col">
-        ${Q.miss.length ? `<button class="btn primary" data-act="quiz-retry">Powtórz błędne</button>${Q.miss.some((c) => !c.key.startsWith('c:') && !isHard(c.hanzi)) ? '<button class="btn" data-act="quiz-to-hard">Dodaj błędne do trudnych</button>' : ''}` : ''}
+        ${Q.miss.length ? `<button class="btn primary" data-act="quiz-retry">Powtórz błędne</button>${Q.miss.some((c) => (c.word ? !isHardWord(c.hanzi) : !c.key.startsWith('c:') && !isHard(c.hanzi))) ? '<button class="btn" data-act="quiz-to-hard">Dodaj błędne do trudnych</button>' : ''}` : ''}
         <button class="btn ${Q.miss.length ? '' : 'primary'}" data-act="end-session">Zamknij</button>
       </div>
     </div>`;
@@ -1038,6 +1184,7 @@ const sessionTop = (Q, n, closeLabel) => `<div class="session-top">
     </div>`;
 
 const LISTEN_PROMPT = { py: 'Jak to się czyta?', hz: 'Który to znak?', pl: 'Co to znaczy?' };
+const LISTEN_PROMPT_W = { ...LISTEN_PROMPT, hz: 'Które to słowo?' };
 
 export function listenView(Q) {
   const c = Q.deck[Q.i];
@@ -1055,7 +1202,7 @@ export function listenView(Q) {
     <div class="stage listen-stage">
       <button class="listen-play" type="button" data-act="listen-play" aria-label="Odtwórz jeszcze raz">${ICONS.speaker}</button>
       <button class="listen-slow" type="button" data-act="listen-slow">wolniej</button>
-      <p class="listen-q">${LISTEN_PROMPT[q.type]}</p>
+      <p class="listen-q">${(c.word ? LISTEN_PROMPT_W : LISTEN_PROMPT)[q.type]}</p>
     </div>
     <div class="lopts" role="group" aria-label="Odpowiedzi">${opts}</div>
     ${reveal}`;

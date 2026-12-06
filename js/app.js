@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -9,6 +9,7 @@ import { speak, canSpeak } from './speak.js';
 import { grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer } from './quiz.js';
+import { wordQuizResult, wordQuizDeck, hardWordDeck, hardWordList, buildWordQuestion, randomWordType, gradeWordAnswer, unlockedWords } from './wordlearn.js';
 import { BY_WORD } from './words.js';
 import { buildQuestion, randomType } from './listen.js';
 import { mountPad, scoreWriting, paintResult, paintReference } from './write.js';
@@ -16,7 +17,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  importSheetView, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -43,6 +44,10 @@ const ui = {
   quizMode: 'text', hardMode: 'cards', hardSize: 'all', hardCustom: '10',
   quizNewest: false, hardNewest: false, // zegar „Najnowsze”: quiz z ostatnio dodanych
   knownSort: 'hsk', hardSort: 'hsk', // kolejność listy: 'hsk' | 'new'
+  // Przełącznik Znaki / Słowa i ustawienia sekcji słów (Znane: quiz ze słów; Trudne: ćwiczenie trudnych słów).
+  knownTab: 'chars', hardTab: 'chars', wordQuery: '', wordSearchOpen: false, wordLevel: 0, wordSort: 'hsk',
+  wQuizMode: 'text', wQuizSize: '10', wQuizCustom: '15', wNewest: false,
+  whMode: 'cards', whSize: 'all', whCustom: '10', whNewest: false,
   listenType: 'mix',
   openTiers: new Set(),
   hardLevel: 0,
@@ -152,9 +157,11 @@ function toast(msg) {
 function grade(key, ok, quiz = false) {
   if (gradeRaw(key, ok) === 'vhard') toast(`${key} jest teraz bardzo trudny`);
   if (!quiz) return;
-  const m = quizResult(key, ok);
-  if (m === 'mastered') toast(`${key} opanowany`);
-  else if (m === 'lost') toast(`${key} traci opanowanie`);
+  const word = key.startsWith('w:');
+  const name = word ? key.slice(2) : key;
+  const m = word ? wordQuizResult(key, ok) : quizResult(key, ok);
+  if (m === 'mastered') toast(`${name} ${word ? 'opanowane' : 'opanowany'}`);
+  else if (m === 'lost') toast(`${name} ${word ? 'traci' : 'traci'} opanowanie`);
 }
 
 // Przycięcie talii trudnych do wybranej liczby. Z zegarem „Najnowsze”: ostatnio dodane;
@@ -529,7 +536,7 @@ const speakMsg = (r) => {
 function drawListen() {
   const c = Q.deck[Q.i];
   const fresh = Q.step === 'ask' && !Q.q;
-  if (fresh) Q.q = buildQuestion(c, randomType(c, ui.listenType));
+  if (fresh) Q.q = c.word ? buildWordQuestion(c, randomWordType(ui.listenType)) : buildQuestion(c, randomType(c, ui.listenType));
   sessionEl.innerHTML = listenView(Q);
   if (fresh) speakMsg(speak(c.hanzi));
   if (Q.step === 'result') $('#qz-next')?.focus({ preventScroll: true });
@@ -601,18 +608,17 @@ function writeVerdict(ok) {
   quizNext();
 }
 
-function setTone(t) {
-  Q.tone = t;
-  sessionEl.querySelectorAll('.tone').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.t) === t)));
+// s = numer sylaby (słowa); znak ma jeden rząd tonów (s = 0).
+function setTone(t, s = 0) {
+  if (Q.deck[Q.i]?.word) { (Q.tones ||= [])[s] = t; } else Q.tone = t;
+  sessionEl.querySelectorAll(`.tone[data-s="${s}"]`).forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.t) === t)));
 }
 
 function quizCheck() {
   const c = Q.deck[Q.i];
-  const res = gradeAnswer({
-    py: $('#qz-py').value,
-    tone: Q.tone,
-    meaning: $('#qz-mean').value,
-  }, c);
+  const res = c.word
+    ? gradeWordAnswer({ py: $('#qz-py').value, tones: [...c.hanzi].map((_, i) => Q.tones?.[i] ?? null), meaning: $('#qz-mean').value }, c)
+    : gradeAnswer({ py: $('#qz-py').value, tone: Q.tone, meaning: $('#qz-mean').value }, c);
   // Ocena zapisuje się dopiero przy „Dalej” (commitText), żeby „Zalicz” przy znaczeniu mogło ją jeszcze zmienić.
   Q.last = { ...res, item: c, meaningRaw: res.meaning.ok, override: false, pending: true };
   Q.step = 'result';
@@ -647,6 +653,7 @@ function quizNext() {
   commitText();
   Q.i++;
   Q.tone = null;
+  Q.tones = [];
   Q.q = null;
   Q.step = 'ask';
   if (Q.i >= Q.deck.length) Q.done = true;
@@ -684,6 +691,37 @@ const afterToggle = (h, msg) => {
 const ACTIONS = {
   open: (el) => openChar(el.dataset.h, true),
   'open-word': (el) => { const x = BY_WORD.get(el.dataset.w); if (x) { openSheet(wordSheetView(x)); sayOnce(x.w); } },
+  'toggle-hard-word': (el) => {
+    const x = BY_WORD.get(el.dataset.w);
+    if (!x) return;
+    toggleHardWord(x.w);
+    toast(isHardWord(x.w) ? `Dodano ${x.w} do trudnych słów` : `Usunięto ${x.w} z trudnych słów`);
+    sheetEl.innerHTML = wordSheetView(x);
+    render({ keepScroll: true });
+  },
+  // ——— Słowa ———
+  'known-tab': (el) => { ui.knownTab = el.dataset.t; ui.wordLevel = 0; ui.wordQuery = ''; ui.wordSearchOpen = false; render(); },
+  'hard-tab': (el) => { ui.hardTab = el.dataset.t; ui.wordLevel = 0; ui.wordQuery = ''; ui.wordSearchOpen = false; render(); },
+  'word-level': (el) => { ui.wordLevel = Number(el.dataset.lv); render({ keepScroll: true }); },
+  'word-search': () => {
+    ui.wordSearchOpen = !ui.wordSearchOpen;
+    if (!ui.wordSearchOpen) ui.wordQuery = '';
+    render({ keepScroll: true });
+    if (ui.wordSearchOpen) $('#wq')?.focus({ preventScroll: true });
+  },
+  'word-sort': () => { ui.wordSort = ui.wordSort === 'new' ? 'hsk' : 'new'; render({ keepScroll: true }); toast(ui.wordSort === 'new' ? 'Od najnowszych' : 'Kolejność HSK'); },
+  'wquiz-mode': (el) => { ui.wQuizMode = el.dataset.m; render({ keepScroll: true }); },
+  'wquiz-size': (el) => { ui.wQuizSize = el.dataset.n; render({ keepScroll: true }); if (ui.wQuizSize === 'custom') $('#wquiz-n')?.focus({ preventScroll: true }); },
+  'wquiz-newest': () => { ui.wNewest = !ui.wNewest; if (ui.wNewest && !['10', 'custom'].includes(ui.wQuizSize)) ui.wQuizSize = '10'; render({ keepScroll: true }); },
+  'start-wquiz': () => startQuiz(wordQuizDeck(wQuizCount(ui), ui.wNewest), ui.wQuizMode, 'Najpierw odblokuj słowa, poznając ich znaki.'),
+  'wh-mode': (el) => { ui.whMode = el.dataset.m; render({ keepScroll: true }); },
+  'wh-size': (el) => { ui.whSize = el.dataset.n; render({ keepScroll: true }); if (ui.whSize === 'custom') $('#wh-n')?.focus({ preventScroll: true }); },
+  'wh-newest': () => { ui.whNewest = !ui.whNewest; if (ui.whNewest && !['10', 'custom'].includes(ui.whSize)) ui.whSize = '10'; render({ keepScroll: true }); },
+  'study-hard-words': () => {
+    const deck = hardWordDeck(whCap(ui, hardWordList().length), ui.whNewest);
+    if ((ui.whMode || 'cards') === 'cards') return startSession(deck, 'Dodaj najpierw trudne słowa.');
+    startQuiz(deck, ui.whMode, 'Dodaj najpierw trudne słowa.');
+  },
   'close-sheet': closeSheet,
   theme: openThemes,
   'set-theme': pickTheme,
@@ -781,12 +819,15 @@ const ACTIONS = {
   'write-check': writeCheck,
   'write-giveup': writeGiveUp,
   'write-verdict': (el) => writeVerdict(el.dataset.ok === '1'),
-  'quiz-tone': (el) => setTone(Number(el.dataset.t)),
+  'quiz-tone': (el) => setTone(Number(el.dataset.t), Number(el.dataset.s) || 0),
   'quiz-next': quizNext,
   'quiz-override': quizOverride,
   'quiz-retry': () => startQuiz(Q.miss, Q.mode),
   'quiz-to-hard': () => {
-    Q.miss.forEach((c) => { if (!c.key.startsWith('c:') && !isHard(c.hanzi)) toggleHard(c.hanzi); }); // własne fiszki już są w trudnych
+    Q.miss.forEach((c) => {
+      if (c.word) { if (!isHardWord(c.hanzi)) toggleHardWord(c.hanzi); } // słowa trafiają do trudnych słów
+      else if (!c.key.startsWith('c:') && !isHard(c.hanzi)) toggleHard(c.hanzi); // własne fiszki już są w trudnych
+    });
     toast('Dodano błędne znaki do trudnych');
   },
   'hard-level': (el) => { ui.hardLevel = Number(el.dataset.lv); render({ keepScroll: true }); },
@@ -941,14 +982,38 @@ document.addEventListener('input', (e) => {
     const a = $('[data-act="study-hard"]'), b = $('[data-act="study-vhard"]');
     if (a && !a.disabled) a.textContent = hardLabel(ui, false, Number(e.target.max));
     if (b) b.textContent = hardLabel(ui, true, vhardDeck().length);
+  } else if (id === 'wq') {
+    ui.wordQuery = e.target.value;
+    $('#word-grid').innerHTML = ui.tab === 'hard' ? hardWordsGridHTML(ui) : knownWordsGridHTML(ui);
+  } else if (id === 'wquiz-n') {
+    ui.wQuizCustom = e.target.value;
+    const btn = $('[data-act="start-wquiz"]');
+    if (btn) btn.textContent = btn.textContent.replace(/\(\d+/, `(${wQuizCount(ui)}`);
+  } else if (id === 'wh-n') {
+    ui.whCustom = e.target.value;
+    const btn = $('[data-act="study-hard-words"]');
+    if (btn) btn.textContent = btn.textContent.replace(/\(\d+/, `(${whCap(ui, hardWordList().length)}`);
   } else if (id === 'quiz-n') {
     ui.quizCustom = e.target.value;
     const btn = $('[data-act="start-quiz"]');
     if (btn) btn.textContent = btn.textContent.replace(/\(\d+/, `(${quizCount(ui)}`); // zostaje nazwa trybu i „najnowszych”
   } else if (id === 'qz-py') {
     // Cyfra na końcu (np. „ma3”) ustawia ton, a pole zostaje z samą sylabą.
-    const m = e.target.value.match(/^(.*?)([0-5])$/);
-    if (m && Q) { e.target.value = m[1]; setTone(m[2] === '0' ? 5 : Number(m[2])); }
+    // Słowo: cyfry po sylabach („wo3men5”) ustawiają tony kolejnych sylab.
+    if (Q && Q.deck[Q.i]?.word) {
+      const digits = e.target.value.match(/[0-5]/g);
+      if (digits) {
+        const n = [...Q.deck[Q.i].hanzi].length;
+        digits.forEach((d) => {
+          const s = Math.min(n - 1, (Q.tones || []).findIndex((x) => x == null) < 0 ? (Q.tones || []).length : (Q.tones || []).findIndex((x) => x == null));
+          setTone(d === '0' ? 5 : Number(d), s);
+        });
+        e.target.value = e.target.value.replace(/[0-5]/g, '');
+      }
+    } else {
+      const m = e.target.value.match(/^(.*?)([0-5])$/);
+      if (m && Q) { e.target.value = m[1]; setTone(m[2] === '0' ? 5 : Number(m[2])); }
+    }
   }
 });
 

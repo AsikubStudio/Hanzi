@@ -569,6 +569,8 @@ button.cal-c { cursor: pointer; }
 .who-i { display: inline-grid; border-radius: 50%; }
 .who-i.is-hard { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--hard); }
 .who-i.is-known { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--known); }
+.who-i.is-mastered { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #d9ae55; }
+:root[data-theme$="-light"] .who-i.is-mastered { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #b88a2a; }
 .sheet-meta { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; min-height: 30px; }
 .sheet-meta .pill { margin-top: 0; }
 .card-who { position: absolute; top: 16px; left: 18px; } /* róg karty: nie nachodzi na znak, także po rozwinięciu słów */
@@ -906,3 +908,31 @@ body.in-picker { overflow: hidden; }
 .imp-tile { border-color: color-mix(in srgb, var(--chip-bg) 55%, var(--line)); transition: opacity .15s; }
 .imp-tile.off { opacity: .35; border-style: dashed; border-color: var(--line); }
 .sheet-import .btn-col { margin-top: 18px; }
+
+/* ——— v0.31: słowa — przełącznik Znaki/Słowa, kafelki słów, „prawie odblokowane”, quiz słów (ton na sylabę) ——— */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 4px 0 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.seg-b { min-height: 38px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; font-size: .92rem; font-weight: 550; cursor: pointer; }
+.seg-b span { font-weight: 400; opacity: .75; margin-left: 4px; }
+.seg-b[aria-selected="true"] { background: var(--chip-bg); color: var(--chip-ink); }
+.wgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.wtile .hz { font-size: 1.7rem; letter-spacing: .02em; white-space: nowrap; }
+.wtile .wm { font-size: .72rem; color: var(--ink-2); opacity: .8; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.almost { margin-top: 22px; }
+.almost > .muted { margin: 2px 0 10px; font-size: .85rem; }
+.almost-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.almost-w { display: grid; justify-items: center; gap: 1px; padding: 8px 12px 6px; border-radius: 14px; border: 1.5px dashed var(--line); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.almost-w span { font: 400 1.4rem/1.1 var(--hanzi); }
+.almost-w b { font-weight: 400; color: #d9ae55; }
+:root[data-theme$="-light"] .almost-w b { color: #b88a2a; }
+.almost-w small { font-size: .7rem; color: var(--ink-2); }
+.pill.pill-ok { background: color-mix(in srgb, var(--known) 18%, transparent); color: var(--known); }
+.quiz-hz.is-word { font-size: min(7.5rem, 30vw); white-space: nowrap; }
+.quiz-hz.is-word.len-3 { font-size: min(5.6rem, 24vw); }
+.quiz-hz.is-word.len-4 { font-size: min(4.4rem, 19vw); }
+.quiz-hz.small.is-word { font-size: 3.6rem; }
+.tone-rows { display: grid; gap: 8px; }
+.tone-line { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; }
+.tone-ch { font: 400 1.6rem/1 var(--hanzi); text-align: center; color: var(--st-ink); }
+.card-hz.is-word { font-size: min(6rem, 26vw); white-space: nowrap; }
+.card-hz.is-word.len-3 { font-size: min(4.6rem, 21vw); }
+.card-hz.is-word.len-4 { font-size: min(3.8rem, 17vw); }

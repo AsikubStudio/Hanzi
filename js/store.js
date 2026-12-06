@@ -5,6 +5,8 @@
 // vhard:    [hanzi]                              „bardzo trudne”: podzbiór trudnych (ręcznie albo po 3 błędach z rzędu)
 // missRun:  { [hanzi]: błędy z rzędu }          licznik do automatycznego „bardzo trudnego”
 // okRun:    { [hanzi]: dobre odpowiedzi z rzędu w quizach } ≥ 3 = znak opanowany (błąd zeruje)
+// hardWords: [słowo], hardWordsAt: { [słowo]: timestamp }  trudne słowa (zakładka Trudne → Słowa)
+// wordOkRun: { [słowo]: dobre z rzędu }       opanowanie słów (osobno od znaków)
 // custom:   [{ id, hanzi, pinyin, en, pl, note }] własne fiszki
 // srs:      { [key]: { box, due } }              powtórki (key = hanzi lub „c:<id>”)
 // activity: { 'YYYY-MM-DD': liczba ocenionych kart }
@@ -31,7 +33,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -130,7 +132,8 @@ export function whoHas(h) {
   return PROFILE_IDS.flatMap((id) => {
     const s = peerState(id);
     const hard = (s.hard || []).includes(h);
-    return hard || s.known?.[h] ? [{ ...profileInfo(id), hard }] : [];
+    const mastered = !hard && Boolean(s.known?.[h]) && (s.okRun?.[h] || 0) >= MASTER_RUN; // opanowany: złota obwódka
+    return hard || s.known?.[h] ? [{ ...profileInfo(id), hard, mastered }] : [];
   });
 }
 
@@ -166,6 +169,9 @@ export function mergeState(a, b, tsA, tsB) {
   out.hard = [...new Set([...(a.hard || []), ...(b.hard || [])])];
   out.hardAt = {};
   for (const h of out.hard) { const t = Math.max(a.hardAt?.[h] || 0, b.hardAt?.[h] || 0); if (t) out.hardAt[h] = t; }
+  out.hardWords = [...new Set([...(a.hardWords || []), ...(b.hardWords || [])])];
+  out.hardWordsAt = {};
+  for (const w of out.hardWords) { const t = Math.max(a.hardWordsAt?.[w] || 0, b.hardWordsAt?.[w] || 0); if (t) out.hardWordsAt[w] = t; }
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
   out.custom = [...(a.custom || []), ...(b.custom || [])].filter((c) => !ids.has(c.id) && ids.add(c.id));
@@ -229,6 +235,17 @@ export function isKnown(h) { return Boolean(state.known[h]); }
 export const MASTER_RUN = 3; // tyle dobrych odpowiedzi z rzędu w quizach (pisemny, ze słuchu, pisanie) daje opanowanie
 export const masteryOf = (h) => Math.min(MASTER_RUN, state.okRun?.[h] || 0);
 export const isMastered = (h) => masteryOf(h) >= MASTER_RUN;
+
+// ——— Słowa: trudne i opanowanie (niezależne od znaków) ———
+export const isHardWord = (w) => (state.hardWords || []).includes(w);
+export function toggleHardWord(w) {
+  state.hardWords ||= []; state.hardWordsAt ||= {};
+  if (isHardWord(w)) { state.hardWords = state.hardWords.filter((x) => x !== w); delete state.hardWordsAt[w]; }
+  else { state.hardWords = [...state.hardWords, w]; state.hardWordsAt[w] = Date.now(); }
+  save();
+}
+export const wordMastery = (w) => Math.min(MASTER_RUN, state.wordOkRun?.[w] || 0);
+export const isWordMastered = (w) => wordMastery(w) >= MASTER_RUN;
 
 export function isHard(h) { return state.hard.includes(h); }
 
