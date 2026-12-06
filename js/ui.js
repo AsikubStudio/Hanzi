@@ -405,9 +405,11 @@ export function challengeSheetView(to, sel, mode, hard = false) {
   const list = CHARS.filter((c) => (hard ? hs.has(c.hanzi) : p.known?.[c.hanzi]));
   const tiles = list.map((c) => {
     const m = (p.okRun?.[c.hanzi] || 0) >= MASTER_RUN;
-    const cls = vh.has(c.hanzi) ? ' c-vhard' : m ? ' c-master' : '';
+    // Kolejność ważności: bardzo trudny > trudny (tylko przy zwykłym wyzwaniu; w trudnym wszystkie są trudne) > opanowany.
+    const hd = !hard && hs.has(c.hanzi);
+    const cls = vh.has(c.hanzi) ? ' c-vhard' : hd ? ' c-hard' : m ? ' c-master' : '';
     return `<button class="tile chal-tile${cls}${sel === c.hanzi ? ' sel' : ''}" type="button" data-act="challenge-sel" data-h="${esc(c.hanzi)}" aria-pressed="${sel === c.hanzi}"
-      aria-label="${esc(c.hanzi)} ${esc(c.pinyin)}${vh.has(c.hanzi) ? ', bardzo trudny' : m ? ', opanowany' : ''}"><span class="hz" lang="zh">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span></button>`;
+      aria-label="${esc(c.hanzi)} ${esc(c.pinyin)}${vh.has(c.hanzi) ? ', bardzo trudny' : hd ? ', trudny' : m ? ', opanowany' : ''}"><span class="hz" lang="zh">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span></button>`;
   }).join('');
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>
     <section class="sheet sheet-chal${hard ? ' gold' : ''}" role="dialog" aria-modal="true" aria-label="${hard ? 'Trudne wyzwanie' : 'Wyzwanie'} dla: ${nameOf(to)}">
@@ -415,7 +417,7 @@ export function challengeSheetView(to, sel, mode, hard = false) {
       <h2>${hard ? goldEnvelope(100, true) : hongbao()}${hard ? 'Trudne wyzwanie' : 'Wyzwanie'} dla: ${nameOf(to)}</h2>
       <p class="muted">${hard ? 'Wybierz jeden z jej/jego trudnych znaków' : 'Wybierz jeden z jej/jego znanych znaków'} i sposób odpytania. Dobra odpowiedź przybliża opanowanie, zła je zeruje, a znak wraca w najbliższym ćwiczeniu.</p>
       <div class="chips" role="group" aria-label="Sposób odpytania">${CHALLENGE_MODES.map(([m, l]) => chip(l, mode === m, 'challenge-mode', `data-m="${m}"`)).join('')}</div>
-      <p class="chal-legend"><i class="lg-vh"></i>bardzo trudne <i class="lg-m"></i>opanowane</p>
+      <p class="chal-legend"><i class="lg-vh"></i>bardzo trudne ${hard ? '' : '<i class="lg-h"></i>trudne '}<i class="lg-m"></i>opanowane</p>
       <div class="grid chal-grid">${tiles}</div>
       <div class="btn-col">
         <button class="btn primary" type="button" data-act="challenge-send" ${sel ? '' : 'disabled'}>${sel ? `Wyślij <span lang="zh">${esc(sel)}</span> · ${MODE_NAME[mode]}` : 'Wybierz znak'}</button>

@@ -1115,3 +1115,11 @@ body.in-picker { overflow: hidden; }
 @keyframes ginkgo-fall { 0% { transform: translate(0, 0); } 25% { transform: translate(22px, 27vh); } 50% { transform: translate(-8px, 54vh); } 75% { transform: translate(18px, 80vh); } 100% { transform: translate(0, 108vh); } }
 @keyframes ginkgo-spin { from { transform: rotate(-40deg) scaleX(1); } to { transform: rotate(50deg) scaleX(.55); } }
 @media (prefers-reduced-motion: reduce) { .ginkgo { display: none; } }
+/* Wyzwanie: znaki trudne odbiorcy w arkuszu wyboru (różowe, jak w zakładce Trudne) */
+.chal-tile.c-hard { border: 2px solid var(--hard); padding: 11px 3px 9px; }
+.chal-tile.c-hard .hz { color: var(--hard); }
+.lg-h { border-color: var(--hard) !important; }
+.chal-legend { flex-wrap: wrap; row-gap: 4px; }
+.chal-tile.c-vhard { background: color-mix(in srgb, #d6203a 30%, var(--surface)); border-color: #d6203a; }
+.chal-tile.c-vhard .hz, .chal-tile.c-vhard .py { color: #fff; }
+.lg-vh { background: color-mix(in srgb, #d6203a 45%, transparent); }
