@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -357,15 +357,17 @@ function closeSheet() {
 // brak głosu zgłasza dopiero ręczne dotknięcie głośnika.
 const sayOnce = (text) => { if (canSpeak && text) speak(text); };
 
-// ——— Niespodzianki (tylko profil Asia): przy odkryciu odpowiedzi w fiszkach i quizach, raz na kartę ———
+// ——— Niespodzianki: przy odkryciu odpowiedzi w fiszkach i quizach, raz na kartę ———
+// Domyślnie tylko profil Asia; każdy profil może je włączyć/wyłączyć tajnym gestem: 5 szybkich dotknięć liczby dni serii na Starcie.
 // STOPY 3,5% na 0,36 s, ALEK STANIO 8% na 0,75 s; styl liter losowany (opalizujący, karmazynowy żar, złoty blask).
 const EGGS = [
   { p: 0.035, text: 'STOPY', ms: 360, cls: 'egg-s' },
   { p: 0.08, text: 'ALEK<br>STANIO', ms: 750, cls: 'egg-a' },
 ];
 const EGG_STYLES = ['egg-myth', 'egg-ember', 'egg-gold'];
+const eggsOn = () => (state.eggs ?? (currentId() === 'asia'));
 function maybeEgg() {
-  if (currentId() !== 'asia') return;
+  if (!eggsOn()) return;
   let r = Math.random();
   const egg = EGGS.find((e) => (r -= e.p) < 0);
   if (!egg) return;
@@ -906,6 +908,18 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     $('#qz-mean').focus();
   }
+});
+
+// ——— Tajny przełącznik niespodzianek: 5 dotknięć liczby dni serii w ciągu 2 s (bez animacji, tylko komunikat) ———
+let eggTaps = [];
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('.streak-text b') || !currentId()) return;
+  const now = Date.now();
+  eggTaps = [...eggTaps.filter((t) => now - t < 2000), now];
+  if (eggTaps.length < 5) return;
+  eggTaps = [];
+  setEggs(!eggsOn());
+  toast(state.eggs ? 'Niespodzianki włączone' : 'Niespodzianki wyłączone');
 });
 
 // ——— Akcje (delegacja zdarzeń) ———
