@@ -45,7 +45,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -195,6 +195,10 @@ export function mergeState(a, b, tsA, tsB) {
     hm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown, done: o.done || x.done, helped: o.helped || x.helped } : x);
   }
   out.hints = [...hm.values()].sort((x, y) => x.at - y.at).slice(-40);
+  // Uratowane dni serii (ratunek od drugiej osoby): suma po id; „pokazane” wygrywa.
+  const sm = new Map();
+  for (const x of [...(a.saved || []), ...(b.saved || [])]) { const o = sm.get(x.id); sm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown } : x); }
+  out.saved = [...sm.values()].sort((x, y) => x.at - y.at);
   out.seenRes = [...new Set([...(a.seenRes || []), ...(b.seenRes || [])])].slice(-60);
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
@@ -337,9 +341,14 @@ export function takeHintResults() {
 
 // ——— Trudne wyzwanie: odblokowywane ładunkiem dobrych odpowiedzi ———
 export const HARD_COST = 350;
-export const charge = () => state.charge || 0;
+// Ładunek = dobre odpowiedzi minus wydatki. Koszt ratunku serii u uratowanej osoby liczymy z listy `saved`
+// (pole charge należy do niej i przy scalaniu wygrałaby jej wersja), u ratującego od razu z jego charge.
+export const RESCUE_COST = 50;
+const chargeOfState = (s) => (s.charge || 0) - RESCUE_COST * (s.saved || []).length;
+export const charge = () => chargeOfState(state);
+export const chargeOf = (id) => chargeOfState(peerState(id));
 export const hardReady = () => charge() >= HARD_COST;
-export function addCharge() { state.charge = charge() + 1; save(); }
+export function addCharge() { state.charge = (state.charge || 0) + 1; save(); }
 export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }
 export function setEggs(on) { state.eggs = Boolean(on); save(); }
 export function markHardSeen() { if (!state.hardSeen) { state.hardSeen = true; save(); } }
@@ -350,7 +359,7 @@ export function sendChallenge(to, h, mode, hard = false) {
   if (!r || to === me) return null;
   if (hard) {
     if (!hardReady()) return null;
-    state.charge = charge() - HARD_COST; // nadwyżka przechodzi na kolejne
+    state.charge = (state.charge || 0) - HARD_COST; // nadwyżka przechodzi na kolejne
     state.hardSeen = false;
     save();
   }
@@ -528,21 +537,57 @@ export function overallStats() {
   return o;
 }
 
-export function streak() {
+// Dzień serii: była nauka albo druga osoba uratowała ten dzień (nefrytowy lampion).
+const litOf = (s) => {
+  const act = s.activity || {};
+  const sv = new Set((s.saved || []).map((x) => x.day));
+  return (off) => { const k = dayStamp(off); return Boolean(act[k]) || sv.has(k); };
+};
+const runOf = (s) => {
+  const on = litOf(s);
   let n = 0;
   // Dzisiejszy brak aktywności nie przerywa serii, jeśli wczoraj była.
-  let offset = state.activity[dayStamp()] ? 0 : -1;
-  while (state.activity[dayStamp(offset)]) { n++; offset--; }
+  let offset = on(0) ? 0 : -1;
+  while (on(offset)) { n++; offset--; }
   return n;
-}
+};
+export const streak = () => runOf(state);
 
 // Seria i aktywność dowolnego profilu (ekran wyboru, postęp drugiej osoby).
-export function streakOf(id) {
-  const act = peerState(id).activity || {};
-  let n = 0;
-  let offset = act[dayStamp()] ? 0 : -1;
-  while (act[dayStamp(offset)]) { n++; offset--; }
-  return n;
+export const streakOf = (id) => runOf(peerState(id));
+export const dayLitOf = (id, off = 0) => litOf(peerState(id))(off);
+export const savedDayOf = (id, off = 0) => (peerState(id).saved || []).find((x) => x.day === dayStamp(off)) || null;
+
+// ——— Ratunek serii: zapalam drugiej osobie pusty lampion (dziś albo wczoraj), raz w tygodniu, −50 ładunku dla obojga ———
+const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+export const rescueUsed = () => PROFILE_IDS.some((id) => id !== me && (db.profiles[id].state.saved || []).some((x) => x.from === me && x.at >= weekStart()));
+// Czy pusty lampion drugiej osoby da się uratować; before = długość serii przed tym dniem (musi być co ratować).
+export function rescueInfo(to, off) {
+  if (!me || to === me || !PROFILE_IDS.includes(to) || (off !== 0 && off !== -1)) return null;
+  const s = peerState(to);
+  const on = litOf(s);
+  if (on(off)) return null;
+  let before = 0;
+  for (let o = off - 1; on(o); o--) before++;
+  if (!before) return null;
+  return { to, off, day: dayStamp(off), before, used: rescueUsed(), mine: charge(), theirs: chargeOf(to) };
+}
+export function sendRescue(to, off) {
+  const info = rescueInfo(to, off);
+  if (!info || info.used) return null;
+  const r = db.profiles[to];
+  const x = { id: challengeId(), from: me, day: info.day, at: Date.now(), shown: false };
+  r.state.saved = [...(r.state.saved || []), x];
+  r.ts = Math.max(r.ts, r.base + 1); // jak przy wyzwaniach: prawdziwe zmiany odbiorcy wygrywają, ratunek dochodzi przez sumę listy
+  state.charge = (state.charge || 0) - RESCUE_COST;
+  save();
+  return x;
+}
+// Ratunek od drugiej osoby, którego jeszcze nie widziałem (pokazuję go raz po wejściu do aplikacji).
+export function takeRescue() {
+  const x = (state.saved || []).find((y) => !y.shown);
+  if (x) { x.shown = true; save(); }
+  return x || null;
 }
 export const activeTodayOf = (id) => Boolean((peerState(id).activity || {})[dayStamp()]);
 

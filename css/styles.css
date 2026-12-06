@@ -1268,3 +1268,64 @@ body.in-story { overflow: hidden; }
 @keyframes gold-breathe { 0%, 100% { box-shadow: 0 0 6px 0 color-mix(in srgb, var(--gold) 25%, transparent); } 50% { box-shadow: 0 0 16px 3px color-mix(in srgb, var(--gold) 45%, transparent); } }
 .card.mastered { border: 2px solid #d9ae55; animation: gold-breathe 4.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .tile.mastered, .card.mastered { animation: none; } }
+
+/* ——— Ratunek serii i zapalanie lampionów ——— */
+.mc-btn { appearance: none; background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mc-btn:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 6px; }
+/* Dzień uratowany przez drugą osobę: nefrytowy, nieruchomy lampion */
+.lamp.saved { animation: none; filter: drop-shadow(0 0 4px rgba(159, 220, 191, .55)); }
+.lamp.saved .lp-body { fill: #3f8a6a; } .lamp.saved .lp-hi { fill: #8fd4b2; }
+.lamp.saved .lp-rib { stroke: #1f4a38; } .lamp.saved .lp-cap, .lamp.saved .lp-bead { fill: #c9973f; }
+.lamp.saved .lp-cap-s { stroke: #c9973f; } .lamp.saved .lp-tassel { stroke: #3f8a6a; }
+.lamp.saved .lamp-halo { animation: none; opacity: .85; }
+.streak[data-tier="4"] .lamp.saved { filter: drop-shadow(0 0 6px rgba(159, 220, 191, .7)); }
+
+/* Zapalanie jak świeca: rdzeń rośnie od środka, błysk, fala, promienie, drobinki (raz dziennie) */
+.ig-core, .ig-ray, .ig-p, .ig-ring, .ig-flash { opacity: 0; pointer-events: none; }
+.ig-core { fill: #fffbe8; }
+.ig-ray { stroke: #f4fff9; stroke-width: 1.4; stroke-linecap: round; fill: none; stroke-dasharray: .3 1.4; stroke-dashoffset: .3; }
+.ig-p { fill: var(--lamp-hi); } .lamp.saved .ig-p { fill: #bdeed6; }
+.ig-ring { fill: none; stroke: #fff; stroke-width: 1; }
+.ig-flash { mix-blend-mode: screen; }
+.lamp.ign .lp-body, .lamp.ign .lp-hi, .lamp.ign .lamp-halo, .ig-core, .ig-ring, .ig-flash { transform-box: fill-box; transform-origin: center; }
+.lamp.ign.go .lp-body { animation: ig-grow .8s cubic-bezier(.15, .85, .3, 1) .35s both; }
+.lamp.ign.go .lp-hi { animation: ig-grow .9s cubic-bezier(.15, .85, .3, 1) .4s both; }
+.lamp.ign.go .lamp-halo { animation: ig-halo 1.4s ease-out .45s both, lampglow 2.2s ease-in-out 1.85s infinite; }
+.lamp.saved.ign.go .lamp-halo { animation: ig-halo 1.4s ease-out .45s both; }
+.lamp.ign.go .ig-core { animation: ig-core 1s ease-out .35s both; }
+.lamp.ign.go .ig-flash { animation: ig-flash 1.1s cubic-bezier(.2, .7, .3, 1) .4s both; }
+.lamp.ign.go .ig-ring { animation: ig-ring .8s ease-out .4s both; }
+.lamp.ign.go .ig-ray { animation: ig-ray .75s ease-out .42s both; }
+.lamp.ign.go .ig-p { animation: ig-p 1.1s cubic-bezier(.2, .8, .3, 1) .4s both; }
+@keyframes ig-grow { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes ig-core { 0% { opacity: 1; transform: scale(.1); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes ig-flash { 0% { opacity: 0; transform: scale(.1); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes ig-ring { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes ig-ray { 0% { opacity: .9; stroke-dashoffset: .3; } 100% { opacity: 0; stroke-dashoffset: -1; } }
+@keyframes ig-p { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
+@keyframes ig-halo { 0% { opacity: 0; transform: scale(.5); } 40% { opacity: 1; transform: scale(1.3); } 100% { opacity: .85; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .lamp.ign.go * { animation: none !important; }
+  .ig-core, .ig-ray, .ig-p, .ig-ring, .ig-flash { display: none; }
+}
+
+/* Okienko ratunku */
+.rs-stage { position: relative; width: 150px; height: 170px; margin: 4px auto 2px; border-radius: 24px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(180deg, var(--stage-top), var(--stage-bot)); }
+.rs-lamp { position: relative; z-index: 1; width: 92px; height: 150px; overflow: visible; }
+.rs-glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(159, 220, 191, .5), transparent 65%); opacity: 0; }
+.rs-glow.on { opacity: .7; }
+.sheet-rescue h2 { margin: 10px 0 4px; }
+.sheet-rescue p.muted { max-width: 360px; line-height: 1.5; margin: 4px 0 10px; }
+.sheet-rescue p.muted b { color: var(--ink); }
+.rs-cost { display: flex; justify-content: space-between; width: 100%; max-width: 380px; margin-top: 6px; padding: 9px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: .9rem; }
+.rs-cost b, .rs-cost span { font-variant-numeric: tabular-nums; }
+.rs-cost .neg { color: #d9534f; font-weight: 600; }
+.rs-note { margin: 10px 0 0; font-size: .75rem; color: var(--ink-2); }
+.rs-used { margin: 0; font-size: .85rem; color: var(--ink-2); }
+.rs-acts { position: relative; width: 100%; }
+.rs-acts > .btn-col { transition: opacity .35s; }
+.sheet-rescue.lit .rs-acts > .btn-col { opacity: 0; pointer-events: none; }
+.rs-done { position: absolute; inset: 18px 0 auto; display: grid; gap: 10px; opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s; pointer-events: none; }
+.sheet-rescue.done .rs-done { opacity: 1; transform: none; pointer-events: auto; }
+.rs-ok { padding: 12px; border-radius: 14px; background: rgba(63, 138, 106, .16); border: 1px solid #3f8a6a; font-weight: 600; }
+.rs-cv { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }

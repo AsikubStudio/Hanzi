@@ -1,6 +1,6 @@
 // Widoki jako funkcje zwracające HTML. Zdarzenia obsługuje app.js (delegacja po data-act).
 import { CHARS, LEVELS, BY_HANZI } from './data.js';
-import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS } from './store.js';
+import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS, dayLitOf, savedDayOf, rescueInfo, RESCUE_COST } from './store.js';
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
@@ -167,24 +167,56 @@ const header = (title, right = '') => `<header class="top"><h1>${title}</h1><div
 
 // ——— Seria: lampiony zapalają się dzień po dniu ———
 const dayWord = (n) => (n === 1 ? 'dzień' : 'dni');
+const isF = (id) => id === 'asia'; // forma czasownika (zapaliła / zapalił)
 
 // Lampion (wspólny kształt): współrzędne lokalne, początek na środku zawieszenia.
 // lit = zapalony: różowy korpus, jasne wnętrze i poświata; zgaszony: ciemny obrys.
-function lampion(x, y, sc, lit, i) {
+function lampion(x, y, sc, lit, i, { saved = false, ign = false } = {}) {
   // Kolory przez klasy i zmienne CSS (--lamp*), żeby lampiony zmieniały się wraz z motywem; stan świecenia to klasa .lit.
-  const glow = lit ? `<circle class="lamp-halo" cx="0" cy="21" r="24" fill="url(#lampGlow)" style="--d:${(i * 0.37).toFixed(2)}s"/>` : '';
+  // saved = dzień uratowany przez drugą osobę (nefrytowy, nieruchomy); ign = dziś zapalony, gra raz animację zapalania.
+  const glow = lit ? `<circle class="lamp-halo" cx="0" cy="21" r="24" fill="url(#${saved ? 'jadeGlow' : 'lampGlow'})" style="--d:${(i * 0.37).toFixed(2)}s"/>` : '';
   const body = lit
     ? '<ellipse class="lp-body" cx="0" cy="18" rx="11" ry="12"/><ellipse class="lp-hi" cx="0" cy="18" rx="6.2" ry="8.4" opacity=".9"/>'
     : '<ellipse class="lp-off" cx="0" cy="18" rx="11" ry="12" stroke-width="1.2"/>';
-  return `<g transform="translate(${x} ${y}) scale(${sc})"><g class="lamp${lit ? ' lit' : ''}" style="--d:${(i * 0.45).toFixed(2)}s">
+  return `<g transform="translate(${x} ${y}) scale(${sc})"><g class="lamp${lit ? ' lit' : ''}${lit && saved ? ' saved' : ''}${lit && ign ? ' ign' : ''}" style="--d:${(i * 0.45).toFixed(2)}s">
     ${glow}
     <path class="lp-cap-s" d="M0 -6V3" stroke-width="1" fill="none"/>
     ${body}
     <path class="lp-rib" d="M0 6V30M-6.2 7Q-9.8 18-6.2 29M6.2 7Q9.8 18 6.2 29" stroke-width=".9" fill="none"/>
     <rect class="lp-cap" x="-6" y="3" width="12" height="3.2" rx="1.2"/><rect class="lp-cap" x="-5" y="29.5" width="10" height="3.2" rx="1.2"/>
-    <path class="lp-tassel" d="M0 32.7V39" stroke-width="1.1"/><circle class="lp-bead" cx="0" cy="40" r="1.5"/>
+    <path class="lp-tassel" d="M0 32.7V39" stroke-width="1.1"/><circle class="lp-bead" cx="0" cy="40" r="1.5"/>${lit && ign ? igniteFX() : ''}
   </g></g>`;
 }
+
+// Zapalenie lampionu jak świecy: jasny rdzeń rośnie od środka, błysk, fala światła, promienie i drobinki (raz dziennie).
+let igN = 0;
+function igniteFX() {
+  const id = `igf${++igN}`;
+  const rays = Array.from({ length: 8 }, (_, k) => {
+    const a = (k / 8) * Math.PI * 2 + 0.2;
+    return `<path class="ig-ray" d="M${(Math.cos(a) * 9).toFixed(1)} ${(18 + Math.sin(a) * 9).toFixed(1)}L${(Math.cos(a) * 30).toFixed(1)} ${(18 + Math.sin(a) * 30).toFixed(1)}" pathLength="1"/>`;
+  }).join('');
+  const dots = Array.from({ length: 12 }, (_, k) => {
+    const a = (k / 12) * Math.PI * 2 + (k % 3) * 0.35, d = 16 + ((k * 7) % 13);
+    return `<circle class="ig-p" cx="0" cy="18" r="${(1 + (k % 3) * 0.45).toFixed(2)}" style="--x:${(Math.cos(a) * d).toFixed(1)}px;--y:${(Math.sin(a) * d + 4).toFixed(1)}px"/>`;
+  }).join('');
+  return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#fffbe8" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <ellipse class="ig-core" cx="0" cy="18" rx="9" ry="10"/>${rays}${dots}
+    <circle class="ig-ring" cx="0" cy="18" r="24"/><circle class="ig-flash" cx="0" cy="18" r="30" fill="url(#${id})"/>`;
+}
+
+// Animacja zapalania gra raz dziennie dla każdego dzisiejszego lampionu (na tym urządzeniu): lampion dostaje .ign,
+// a app.js dopisuje .go i zapisuje „widziane”, dopiero gdy Start jest naprawdę na ekranie.
+const IGN_KEY = 'bothanzi:ign';
+export function igniteSeen() { try { return JSON.parse(localStorage.getItem(IGN_KEY)) || {}; } catch { return {}; } }
+export function markIgnited(keys) {
+  const m = igniteSeen();
+  const today = dayStamp();
+  for (const k of keys) m[k] = today;
+  try { localStorage.setItem(IGN_KEY, JSON.stringify(m)); } catch { /* ignoruj */ }
+}
+const ignKey = (where, id) => `${currentId()}:${where}:${id}`;
+const shouldIgnite = (where, id) => dayLitOf(id, 0) && igniteSeen()[ignKey(where, id)] !== dayStamp();
 
 // Girlanda: dwa sznury na całą szerokość kafla, w lekkiej perspektywie (patrzymy w górę wzdłuż ulicy, punkt zbiegu pod kafelkiem).
 // Sznur 1 (dni 1–7) jest bliżej, sznur 2 (dni 8–14) dalej, więc jest odrobinę węższy, niżej i z mniejszymi lampionami.
@@ -202,6 +234,12 @@ function rowGeom(r) {
 
 function garlandHTML(days) {
   const h = garlandHeight(days);
+  // Zapalony lampion g (od najstarszego) to dzień end − (L − 1 − g); end = dziś albo wczoraj.
+  const me = currentId();
+  const L = Math.min(days, 2 * PER);
+  const end = me && dayLitOf(me, 0) ? 0 : -1;
+  const ign = me && end === 0 && shouldIgnite('g', me);
+  const meta = (g) => (g >= L || !me ? {} : { saved: Boolean(savedDayOf(me, end - (L - 1 - g))), ign: ign && g === L - 1 });
   const rows = [{ r: 0, lit: Math.min(days, PER) }];
   if (days > 7) rows.push({ r: 1, lit: Math.min(days - 7, PER) });
   let cords = '', lamps = '';
@@ -212,14 +250,16 @@ function garlandHTML(days) {
       const t = (k + 0.5 + (row.r % 2) * 0.5) / (PER + (row.r % 2 ? 1 : 0));
       const ly = y + 2 * sag * t * (1 - t) + 1;
       const w = 28 * sc;
-      lamps += `<svg class="lamp-box" style="left:${xAt(t * 2 - 1).toFixed(2)}%;top:${(ly - 8 * sc).toFixed(1)}px;width:${w.toFixed(1)}px;height:${(52 * sc).toFixed(1)}px;margin-left:${(-w / 2).toFixed(1)}px" viewBox="-14 -8 28 52" overflow="visible">${lampion(0, 0, 1, k < row.lit, row.r * PER + k)}</svg>`;
+      const m = meta(row.r * PER + k);
+      lamps += `<svg class="lamp-box"${m.ign ? ` data-ign="${ignKey('g', me)}"` : ''} style="left:${xAt(t * 2 - 1).toFixed(2)}%;top:${(ly - 8 * sc).toFixed(1)}px;width:${w.toFixed(1)}px;height:${(52 * sc).toFixed(1)}px;margin-left:${(-w / 2).toFixed(1)}px" viewBox="-14 -8 28 52" overflow="visible">${lampion(0, 0, 1, k < row.lit, row.r * PER + k, m)}</svg>`;
     }
   }
   const sparks = days >= 14 ? Array.from({ length: 9 }, (_, i) =>
     `<i class="ember" style="--x:${(4 + ((i * 53) % 92)).toFixed(0)}%;--y:${(14 + ((i * 37) % 70)).toFixed(0)}%;--d:${((i * 0.41) % 2.4).toFixed(2)}s"></i>`).join('') : '';
   return `<div class="garland" aria-hidden="true" style="height:${h}px">
     <svg class="cord-svg" viewBox="0 0 100 ${h}" preserveAspectRatio="none" overflow="visible">
-      <defs><radialGradient id="lampGlow"><stop class="s-glow" offset="0" stop-opacity=".62"/><stop class="s-glow" offset="1" stop-opacity="0"/></radialGradient></defs>
+      <defs><radialGradient id="lampGlow"><stop class="s-glow" offset="0" stop-opacity=".62"/><stop class="s-glow" offset="1" stop-opacity="0"/></radialGradient>
+        <radialGradient id="jadeGlow"><stop offset="0" stop-color="#9fdcbf" stop-opacity=".6"/><stop offset="1" stop-color="#9fdcbf" stop-opacity="0"/></radialGradient></defs>
       ${cords}
     </svg>${lamps}${sparks}
   </div>`;
@@ -231,9 +271,11 @@ export const setStatsOpen = (v) => { statsOpen = v; };
 
 function streakTile(days, doneToday) {
   const tier = days === 0 ? 0 : days < 3 ? 1 : days < 7 ? 2 : days < 14 ? 3 : 4;
+  const sv = !doneToday && currentId() ? savedDayOf(currentId(), 0) : null;
   const note = days === 0
     ? 'Zrób dziś jedną powtórkę, żeby zapalić pierwszy lampion.'
-    : doneToday ? 'Dzisiejsza powtórka zaliczona.' : 'Ćwicz dziś, żeby nie zgasł lampion.';
+    : doneToday ? 'Dzisiejsza powtórka zaliczona.'
+      : sv ? `Dzisiejszy lampion ${isF(sv.from) ? 'zapaliła' : 'zapalił'} ${esc(profileInfo(sv.from).name)}. Seria bezpieczna.` : 'Ćwicz dziś, żeby nie zgasł lampion.';
   return `<section class="streak-card${statsOpen ? ' is-open' : ''}" data-tier="${tier}" aria-label="Seria i statystyki nauki">
     <div class="streak" data-tier="${tier}" style="--gh:${garlandHeight(days)}px" role="group" aria-label="Seria: ${days} ${dayWord(days)}">
       ${garlandHTML(days)}
@@ -998,20 +1040,28 @@ export const speakBtn = (text) => (canSpeak
 
 // ——— Ostatnie 7 dni: Ty i druga osoba (lampiony = dni z nauką) ———
 const WEEKDAY = ['N', 'P', 'W', 'Ś', 'C', 'P', 'S'];
-const miniLamp = (lit, i) => `<svg class="ml" viewBox="-12 -4 24 46" aria-hidden="true"><g class="lamp${lit ? ' lit' : ''}" style="--d:${(i * 0.4).toFixed(1)}s">${lit
+const miniLamp = (lit, i, saved = false, ign = false) => `<svg class="ml" viewBox="-12 -4 24 46" aria-hidden="true"><g class="lamp${lit ? ' lit' : ''}${lit && saved ? ' saved' : ''}${lit && ign ? ' ign' : ''}" style="--d:${(i * 0.4).toFixed(1)}s">${lit
   ? '<ellipse class="lp-body" cx="0" cy="18" rx="11" ry="12"/><ellipse class="lp-hi" cx="0" cy="18" rx="6.2" ry="8.4" opacity=".9"/>'
-  : '<ellipse class="lp-off" cx="0" cy="18" rx="11" ry="12" stroke-width="1.4"/>'}<path class="lp-rib" d="M0 6V30M-6.2 7Q-9.8 18-6.2 29M6.2 7Q9.8 18 6.2 29" stroke-width="1" fill="none"/><rect class="lp-cap" x="-6" y="3" width="12" height="3.2" rx="1.2"/><rect class="lp-cap" x="-5" y="29.5" width="10" height="3.2" rx="1.2"/><path class="lp-tassel" d="M0 32.7V39" stroke-width="1.2"/><circle class="lp-bead" cx="0" cy="40" r="1.6"/></g></svg>`;
+  : '<ellipse class="lp-off" cx="0" cy="18" rx="11" ry="12" stroke-width="1.4"/>'}<path class="lp-rib" d="M0 6V30M-6.2 7Q-9.8 18-6.2 29M6.2 7Q9.8 18 6.2 29" stroke-width="1" fill="none"/><rect class="lp-cap" x="-6" y="3" width="12" height="3.2" rx="1.2"/><rect class="lp-cap" x="-5" y="29.5" width="10" height="3.2" rx="1.2"/><path class="lp-tassel" d="M0 32.7V39" stroke-width="1.2"/><circle class="lp-bead" cx="0" cy="40" r="1.6"/>${lit && ign ? igniteFX() : ''}</g></svg>`;
 
 function weekRow(id) {
   const act = peerState(id).activity || {};
   const p = profileInfo(id);
   const n = streakOf(id);
   const today = act[dayStamp()] || 0;
+  const other = id !== currentId();
+  const ign = shouldIgnite('w', id);
   const lamps = [...Array(7)].map((_, k) => {
     const off = k - 6;
     const d = new Date();
     d.setDate(d.getDate() + off);
-    return `<span class="mc${off === 0 ? ' today' : ''}">${miniLamp(Boolean(act[dayStamp(off)]), k)}<small>${WEEKDAY[d.getDay()]}</small></span>`;
+    const sv = savedDayOf(id, off);
+    const inner = `${miniLamp(dayLitOf(id, off), k, Boolean(sv), off === 0 && ign)}<small>${WEEKDAY[d.getDay()]}</small>`;
+    // Pusty lampion drugiej osoby (dziś/wczoraj), gdy ma serię do uratowania: da się go dotknąć (bez żadnego wyróżnienia).
+    if (other && rescueInfo(id, off)) {
+      return `<button class="mc mc-btn${off === 0 ? ' today' : ''}" type="button" data-act="rescue-open" data-to="${id}" data-off="${off}" aria-label="Uratuj serię: ${esc(p.name)}, ${off === 0 ? 'dziś' : 'wczoraj'}">${inner}</button>`;
+    }
+    return `<span class="mc${off === 0 ? ' today' : ''}${sv ? ' saved' : ''}" ${off === 0 && ign ? ` data-ign="${ignKey('w', id)}"` : ''}>${inner}</span>`;
   }).join('');
   const todayTxt = today ? `dziś: ${today} ${plural(today, 'karta', 'karty', 'kart')}` : 'dziś: brak';
   return `<div class="mrow" role="group" aria-label="${esc(p.name)}: seria ${n} ${dayWord(n)}, ${todayTxt}">
@@ -1024,6 +1074,63 @@ export function weekCardHTML() {
   const other = PROFILE_IDS.find((id) => id !== me);
   if (!me || !other) return '';
   return `<section class="week" aria-label="Ostatnie 7 dni">${weekRow(me)}${weekRow(other)}</section>`;
+}
+
+// ——— Ratunek serii ———
+// Duży lampion okienka: zgaszony na starcie; app.js zapala go od środka (nefryt) po „Uratuj serię”.
+export const rescueLampSVG = (lit = false) => `<svg class="rs-lamp" viewBox="-14 -6 28 52" aria-hidden="true">
+  <defs><clipPath id="rs-cp"><ellipse cx="0" cy="18" rx="11" ry="12"/></clipPath>
+    <radialGradient id="rs-jf" cx="0" cy="18" r="14" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e6fbef"/><stop offset=".35" stop-color="#8fd4b2"/><stop offset="1" stop-color="#3f8a6a"/></radialGradient>
+    <radialGradient id="rs-fl"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".3" stop-color="#e9fff3" stop-opacity=".85"/><stop offset=".6" stop-color="#9fdcbf" stop-opacity=".35"/><stop offset="1" stop-color="#9fdcbf" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rs-hl"><stop offset="0" stop-color="#9fdcbf" stop-opacity=".5"/><stop offset="1" stop-color="#9fdcbf" stop-opacity="0"/></radialGradient></defs>
+  <circle class="rs-halo" cx="0" cy="18" r="18" fill="url(#rs-hl)" opacity="${lit ? 0.85 : 0}"/>
+  <path class="rs-cs" d="M0 -4V3" stroke-width="1" style="stroke:${lit ? '#c9973f' : 'var(--lamp-off-cap)'}"/>
+  <ellipse class="rs-shell" cx="0" cy="18" rx="11" ry="12" stroke-width="1.4" style="fill:var(--lamp-off-fill);stroke:${lit ? '#3f8a6a' : 'var(--lamp-off-stroke)'}"/>
+  <g clip-path="url(#rs-cp)"><circle class="rs-fill" cx="0" cy="18" r="${lit ? 15 : 0}" fill="url(#rs-jf)"/></g>
+  <path class="rs-rib" d="M0 6V30M-6.2 7Q-9.8 18-6.2 29M6.2 7Q9.8 18 6.2 29" stroke-width="1" fill="none" style="stroke:${lit ? '#1f4a38' : 'var(--lamp-off-rib)'}"/>
+  <rect class="rs-cap" x="-6" y="3" width="12" height="3.2" rx="1.2" style="fill:${lit ? '#c9973f' : 'var(--lamp-off-cap)'}"/><rect class="rs-cap" x="-5" y="29.5" width="10" height="3.2" rx="1.2" style="fill:${lit ? '#c9973f' : 'var(--lamp-off-cap)'}"/>
+  <path class="rs-cs" d="M0 32.7V39" stroke-width="1.2" style="stroke:${lit ? '#3f8a6a' : 'var(--lamp-off-stroke)'}"/><circle class="rs-bead" cx="0" cy="40" r="1.6" style="fill:${lit ? '#c9973f' : 'var(--lamp-off-stroke)'}"/>
+  <circle class="rs-ring" cx="0" cy="18" r="0" fill="none" stroke="#d9f7e8" stroke-width="1.2" opacity="0"/>
+  <circle class="rs-flash" cx="0" cy="18" r="0" fill="url(#rs-fl)" opacity="0"/></svg>`;
+
+const costRow = (label, from) => `<div class="rs-cost"><span>${label}</span><span><b>${from}</b> → <span class="${from - RESCUE_COST < 0 ? 'neg' : ''}">${String(from - RESCUE_COST).replace('-', '−')}</span></span></div>`;
+
+export function rescueSheetView(info) {
+  const name = esc(profileInfo(info.to).name);
+  const f = isF(info.to);
+  const n = info.before;
+  const txt = info.off === 0
+    ? `${name} dziś nie ${f ? 'ćwiczyła' : 'ćwiczył'}, a ma serię <b>${n} ${dayWord(n)}</b>. Zapal ${f ? 'jej' : 'mu'} lampion, a seria przetrwa ten dzień.`
+    : `${name} wczoraj nie ${f ? 'ćwiczyła' : 'ćwiczył'} i ${f ? 'straciła' : 'stracił'} serię <b>${n} ${dayWord(n)}</b>. Zapal ${f ? 'jej' : 'mu'} wczorajszy lampion, a seria wróci.`;
+  const acts = info.used
+    ? `<p class="rs-used">Ratunek w tym tygodniu już wykorzystany. Kolejny od poniedziałku.</p><button class="btn" type="button" data-act="close-sheet">Zamknij</button>`
+    : `<button class="btn primary rs-go" type="button" data-act="rescue-go" data-to="${info.to}" data-off="${info.off}">Uratuj serię</button><button class="btn" type="button" data-act="close-sheet">Anuluj</button>`;
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-rescue" role="dialog" aria-modal="true" aria-label="Uratuj serię: ${name}">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="rs-stage"><i class="rs-glow" aria-hidden="true"></i>${rescueLampSVG()}</div>
+      <h2>Uratuj serię: ${name}</h2>
+      <p class="muted">${txt}</p>
+      ${costRow('Ty', info.mine)}${costRow(name, info.theirs)}
+      <p class="rs-note">Ratunek kosztuje ${RESCUE_COST} dobrych odpowiedzi każde z Was. Raz w tygodniu.</p>
+      <div class="rs-acts"><div class="btn-col">${acts}</div>
+        <div class="rs-done" aria-live="polite"><div class="rs-ok"></div><button class="btn" type="button" data-act="close-sheet" tabindex="-1">Zamknij</button></div></div>
+      <canvas class="rs-cv" aria-hidden="true"></canvas>
+    </section>`;
+}
+
+// Wiadomość dla uratowanej osoby (raz, po wejściu do aplikacji).
+export function rescueNoteView(x) {
+  const who = esc(profileInfo(x.from).name);
+  const when = x.day === dayStamp() ? 'dzisiejszy' : x.day === dayStamp(-1) ? 'wczorajszy' : '';
+  return `<div class="sheet-backdrop" data-act="rescue-ok"></div>
+    <section class="sheet sheet-rescue is-note" role="dialog" aria-modal="true" aria-label="Seria uratowana">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="rs-stage"><i class="rs-glow on" aria-hidden="true"></i>${rescueLampSVG(true)}</div>
+      <h2>Seria uratowana</h2>
+      <p class="muted">${who} ${isF(x.from) ? 'zapaliła' : 'zapalił'} Twój ${when ? `${when} ` : ''}lampion.</p>
+      <div class="btn-col"><button class="btn" type="button" data-act="rescue-ok">OK</button></div>
+    </section>`;
 }
 
 // ——— Profile: awatary, kto ma znak, ekran wyboru, edycja, synchronizacja ———

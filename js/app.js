@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -18,7 +18,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  badgeSheetView, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -72,6 +72,106 @@ function render({ keepScroll = false } = {}) {
   tabbar.innerHTML = tabbarHTML(ui.tab);
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
+  armIgnite();
+}
+
+// Dzisiejsze lampiony (.ign) zapalają się raz dziennie, ale tylko gdy Start jest naprawdę widoczny (bez sesji i arkusza).
+function armIgnite() {
+  if (ui.tab !== 'home' || !currentId() || document.hidden || S || Q || CHAL || !sheetEl.hidden) return;
+  const boxes = [...view.querySelectorAll('[data-ign]')];
+  if (!boxes.length) return;
+  markIgnited(boxes.map((b) => b.dataset.ign));
+  for (const b of boxes) { b.querySelector('.lamp.ign')?.classList.add('go'); b.removeAttribute('data-ign'); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) armIgnite(); });
+
+// ——— Ratunek serii: iskra leci łukiem od przycisku do pustego lampionu, który zapala się od środka jak świeca ———
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const rgbOf = (c) => (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+const mixRGB = (a, b, t) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
+function playRescue(box, done) {
+  const cv = box.querySelector('.rs-cv');
+  const btn = box.querySelector('.rs-go');
+  const lamp = box.querySelector('.rs-lamp');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !cv?.getContext) { lightRescueLamp(box, 1, 0); return done(); }
+  const s = box.getBoundingClientRect(), b = btn.getBoundingClientRect(), l = lamp.getBoundingClientRect();
+  const dpr = devicePixelRatio || 1;
+  const W = box.clientWidth, H = box.scrollHeight;
+  Object.assign(cv.style, { width: `${W}px`, height: `${H}px` });
+  cv.width = W * dpr; cv.height = H * dpr;
+  const cx = cv.getContext('2d');
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const top = box.scrollTop;
+  const P0 = { x: b.left - s.left + b.width / 2, y: b.top - s.top + top + 6 };
+  const P3 = { x: l.left - s.left + l.width / 2, y: l.top - s.top + top + l.height * (24 / 52) };
+  const P1 = { x: P0.x - 80, y: P0.y - (P0.y - P3.y) * 0.45 }, P2 = { x: P3.x + 70, y: P3.y + 80 };
+  const bz = (t) => { const u = 1 - t; return { x: u * u * u * P0.x + 3 * u * u * t * P1.x + 3 * u * t * t * P2.x + t * t * t * P3.x, y: u * u * u * P0.y + 3 * u * u * t * P1.y + 3 * u * t * t * P2.y + t * t * t * P3.y }; };
+  box.classList.add('lit');
+  const FLY = 1300, IGN = 1300, t0 = performance.now();
+  let parts = [], burst = false, fin = false;
+  const from = {
+    shell: rgbOf(getComputedStyle(box.querySelector('.rs-shell')).stroke),
+    rib: rgbOf(getComputedStyle(box.querySelector('.rs-rib')).stroke),
+    cap: rgbOf(getComputedStyle(box.querySelector('.rs-cap')).fill),
+  };
+  function frame(now) {
+    if (!box.isConnected) return;
+    const e = now - t0;
+    cx.clearRect(0, 0, W, H);
+    if (e < FLY) {
+      const p = bz(easeIO(e / FLY));
+      parts.push({ x: p.x + (Math.random() - 0.5) * 2, y: p.y + (Math.random() - 0.5) * 2, life: 1, r: 1.4 + Math.random() * 1.2, vx: (Math.random() - 0.5) * 0.2, vy: 0.15 + Math.random() * 0.2, dec: 0.028 });
+      const g = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 14);
+      g.addColorStop(0, 'rgba(255,251,232,1)'); g.addColorStop(0.3, 'rgba(200,242,220,.75)'); g.addColorStop(1, 'rgba(159,220,191,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(p.x, p.y, 14, 0, 7); cx.fill();
+    } else if (!burst) {
+      burst = true;
+      if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* ignoruj */ }
+      for (let i = 0; i < 38; i++) { const a = Math.random() * 6.28, v = 1.2 + Math.random() * 3.2; parts.push({ x: P3.x, y: P3.y, life: 1, r: 1.3 + Math.random() * 1.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dec: 0.012 + Math.random() * 0.008, g: 0.03, drag: 1 }); }
+      for (let i = 0; i < 10; i++) parts.push({ ray: 1, a: (i / 10) * 6.28 + Math.random() * 0.3, life: 1, dec: 0.03, len: 30 + Math.random() * 25 });
+    }
+    parts = parts.filter((q) => (q.life -= q.dec) > 0);
+    for (const q of parts) {
+      if (q.ray) {
+        const r0 = 22 + (1 - q.life) * 34, r1 = r0 + q.len * q.life;
+        cx.strokeStyle = `rgba(160,235,200,${q.life * 0.75})`; cx.lineWidth = 2 * q.life; cx.lineCap = 'round';
+        cx.beginPath(); cx.moveTo(P3.x + Math.cos(q.a) * r0, P3.y + Math.sin(q.a) * r0); cx.lineTo(P3.x + Math.cos(q.a) * r1, P3.y + Math.sin(q.a) * r1); cx.stroke();
+        continue;
+      }
+      q.x += q.vx; q.y += q.vy;
+      if (q.drag) { q.vx *= 0.955; q.vy = q.vy * 0.955 + q.g; }
+      cx.fillStyle = `rgba(140,220,180,${q.life * 0.9})`; cx.beginPath(); cx.arc(q.x, q.y, q.r * q.life, 0, 7); cx.fill();
+    }
+    if (e >= FLY) lightRescueLamp(box, clamp01((e - FLY) / IGN), 1, from);
+    if (!fin && e > FLY + IGN * 0.7) { fin = true; done(); }
+    if (e < FLY + IGN + 700 || parts.length) requestAnimationFrame(frame);
+    else cx.clearRect(0, 0, W, H);
+  }
+  requestAnimationFrame(frame);
+}
+// k: postęp zapalania 0–1; flash = czy grać błysk (bez animacji od razu stan końcowy).
+function lightRescueLamp(box, k, flash, from) {
+  const q = (s) => box.querySelector(s);
+  const core = easeOut(clamp01(k / 0.45));
+  q('.rs-fill').setAttribute('r', (core * 15).toFixed(2));
+  const fk = clamp01(k / 0.65);
+  const fo = flash ? (fk < 0.12 ? fk / 0.12 : 1 - easeOut((fk - 0.12) / 0.88)) : 0;
+  q('.rs-flash').setAttribute('r', (easeOut(fk) * 40).toFixed(2));
+  q('.rs-flash').setAttribute('opacity', fo.toFixed(3));
+  const rk = clamp01(k / 0.55);
+  q('.rs-ring').setAttribute('r', (easeOut(rk) * 34).toFixed(2));
+  q('.rs-ring').setAttribute('opacity', (flash && rk < 1 ? (1 - rk) * 0.9 : 0).toFixed(3));
+  q('.rs-halo').setAttribute('opacity', (easeOut(clamp01((k - 0.1) / 0.9)) * 0.85).toFixed(3));
+  const glow = q('.rs-glow');
+  if (glow) glow.style.opacity = String(Math.max(fo, easeOut(k) * 0.7).toFixed(3));
+  const f = from || { shell: [111, 159, 138], rib: [90, 138, 117], cap: [77, 123, 103] };
+  q('.rs-shell').style.stroke = mixRGB(f.shell, [63, 138, 106], core);
+  q('.rs-rib').style.stroke = mixRGB(f.rib, [31, 74, 56], core);
+  box.querySelectorAll('.rs-cap, .rs-bead').forEach((c) => { c.style.fill = mixRGB(f.cap, [201, 151, 63], core); });
+  box.querySelectorAll('.rs-cs').forEach((c, i) => { c.style.stroke = mixRGB(f.cap, i ? [63, 138, 106] : [201, 151, 63], core); });
 }
 
 // Animacja odblokowania trudnego wyzwania gra raz i dopiero wtedy, gdy użytkownik naprawdę widzi kartę na Starcie:
@@ -377,7 +477,7 @@ function redrawImport() {
 
 function closeSheet() {
   sheetEl.classList.remove('open');
-  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); } }, 180);
+  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); armIgnite(); } }, 180);
   lastFocus?.focus?.({ preventScroll: true });
 }
 
@@ -673,6 +773,11 @@ function checkChallenges() {
   if (!currentId()) return;
   for (const x of takeHintResults()) toast(`${profileInfo(x.to).name}: ${x.h} dobrze ✓ dzięki Twojej wskazówce`);
   for (const r of takeNewResults()) toast(`${profileInfo(r.to).name}: ${r.h} ${r.ok ? 'dobrze ✓' : r.ok === null ? 'pominięte' : 'źle ✗'}`);
+  // Uratowana seria: najpierw wiadomość, wyzwanie otwiera się po „OK”.
+  if (sheetEl.hidden && !S && !Q && !CHAL) {
+    const x = takeRescue();
+    if (x) { setTimeout(() => openSheet(rescueNoteView(x)), 300); return; }
+  }
   setTimeout(openChallenge, 400);
 }
 
@@ -1228,6 +1333,25 @@ const ACTIONS = {
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
     } finally { el.disabled = false; }
   },
+  'rescue-open': (el) => {
+    const info = rescueInfo(el.dataset.to, Number(el.dataset.off));
+    if (info) openSheet(rescueSheetView(info));
+  },
+  'rescue-go': (el) => {
+    const box = el.closest('.sheet-rescue');
+    if (!box || box.classList.contains('lit')) return;
+    const to = el.dataset.to;
+    if (!sendRescue(to, Number(el.dataset.off))) { toast('Nie udało się uratować serii.'); closeSheet(); return; }
+    render({ keepScroll: true }); // nefrytowy lampion w „Ostatnich 7 dniach” (zapali się po zamknięciu okienka)
+    const ok = box.querySelector('.rs-ok');
+    if (ok) ok.textContent = `Seria uratowana: ${profileInfo(to).name}`;
+    playRescue(box, () => {
+      box.classList.add('done');
+      box.querySelector('.rs-done .btn')?.removeAttribute('tabindex');
+      box.querySelector('.rs-done .btn')?.focus({ preventScroll: true });
+    });
+  },
+  'rescue-ok': () => { closeSheet(); setTimeout(openChallenge, 450); },
   'badge-open': (el) => {
     const id = el.dataset.id;
     clearBadgeFresh(id);
