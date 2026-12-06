@@ -35,7 +35,7 @@ function tween(el, len, ms, alive) {
         el.style.strokeDasharray = `${drawn} ${len * 2}`;
       }
       if (p < 1) requestAnimationFrame(step);
-      else { el.style.strokeDasharray = 'none'; resolve(true); }
+      else { el.style.visibility = 'visible'; el.style.strokeDasharray = 'none'; resolve(true); } // na końcu zawsze pełna kreska
     };
     requestAnimationFrame(step);
   });
@@ -61,18 +61,30 @@ export async function mountStrokes(box, hanzi) {
       </g>
     </svg></div>
     <figcaption class="stroke-count" aria-live="off"></figcaption>`;
+  // Subtelny przycisk „odtwórz ponownie” w rogu ramki (pomaga też, gdy telefon ma wyłączone animacje).
+  const replay = document.createElement('button');
+  replay.type = 'button';
+  replay.className = 'stroke-replay';
+  replay.setAttribute('aria-label', `Odtwórz kolejność kresek znaku ${hanzi}`);
+  replay.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+  box.querySelector('.wframe').append(replay);
 
   const lines = [...box.querySelectorAll('.stroke-line')];
   const count = box.querySelector('.stroke-count');
-  const lens = lines.map((l) => l.getTotalLength());
+  // Długości liczymy przy każdym starcie: na części telefonów getTotalLength() zwraca 0, zanim arkusz się wyrenderuje.
+  let lens = [];
+  const measure = () => { lens = lines.map((l) => { try { return l.getTotalLength() || 0; } catch { return 0; } }); };
+  measure();
   const setHidden = (i) => { lines[i].style.visibility = 'hidden'; lines[i].style.strokeDasharray = `0 ${lens[i] * 2}`; lines[i].classList.remove('drawing'); };
   const setShown = (i) => { lines[i].style.visibility = 'visible'; lines[i].style.strokeDasharray = 'none'; lines[i].classList.remove('drawing'); };
 
   let token = 0;
-  const play = async () => {
+  // once = jedno przejście i pełny znak (po dotknięciu „odtwórz” przy wyłączonych animacjach systemowych).
+  const play = async (once = false) => {
     const mine = ++token;
     const alive = () => mine === token && box.isConnected;
     while (alive()) {
+      measure();
       lines.forEach((_, i) => setHidden(i));
       count.textContent = `${n} ${strokesWord(n)}`;
       await sleep(350);
@@ -80,15 +92,24 @@ export async function mountStrokes(box, hanzi) {
         if (!alive()) return;
         count.textContent = `kreska ${i + 1} z ${n}`;
         lines[i].classList.add('drawing');
-        const ok = await tween(lines[i], lens[i], 280 + lens[i] * 0.9, alive);
+        const ok = lens[i] > 0 ? await tween(lines[i], lens[i], 280 + lens[i] * 0.9, alive) : (setShown(i), alive());
         if (!ok) return;
         lines[i].classList.remove('drawing');
         await sleep(180);
       }
       count.textContent = `${n} ${strokesWord(n)}`;
+      if (once) return;
       await sleep(1800);
     }
   };
+
+  replay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    replay.classList.remove('spin');
+    void replay.offsetWidth; // restart obrotu ikony
+    replay.classList.add('spin');
+    play(reduced());
+  });
 
   if (reduced()) {
     lines.forEach((_, i) => setShown(i));

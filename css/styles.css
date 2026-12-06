@@ -394,6 +394,16 @@ label.num input:focus { border-color: var(--pink); outline: 0; }
 .stroke-ghost path { fill: var(--line); opacity: .7; }
 .stroke-line { fill: none; stroke: var(--ink); stroke-width: 150; stroke-linecap: round; stroke-linejoin: round; }
 .stroke-line.drawing { stroke: var(--pink); }
+.stroke-replay {
+  position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center;
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink-2); opacity: .55; cursor: pointer; transition: opacity .2s, background .2s;
+}
+.stroke-replay::after { content: ""; position: absolute; inset: -6px; } /* większe pole dotyku na telefonie */
+.stroke-replay svg { width: 17px; height: 17px; }
+.stroke-replay:hover, .stroke-replay:focus-visible { opacity: 1; background: var(--surface-2); }
+.stroke-replay.spin svg { animation: stroke-replay-spin .5s ease-out; }
+@keyframes stroke-replay-spin { from { transform: rotate(-360deg); } }
 .sheet-py { margin-top: 10px; }
 
 /* ——— Seria dni: płomienie rosną z liczbą dni ——— */
