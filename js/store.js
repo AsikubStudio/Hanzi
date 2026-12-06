@@ -12,6 +12,11 @@
 // seenRes:  [id]                                  wyniki wysłanych wyzwań, które nadawca już widział (komunikat raz)
 // priority: [hanzi]                               znaki po błędzie w wyzwaniu: trafiają do najbliższego ćwiczenia
 // charge:   liczba dobrych odpowiedzi w quizach (też wyzwaniach); HARD_COST odblokowuje trudne wyzwanie, wysłanie je zużywa
+// stats:    { [dzień]: { first, err, seen, tone, perfect, longest, wb, ww, lp } } dane do podsumowań (patrz statX)
+// masteredAt: { [hanzi]: timestamp } kiedy znak został opanowany (podsumowania)
+// hints:    [{ id, from, h, text, at, shown, done, helped }] wskazówki z koła ratunkowego OTRZYMANE przez ten profil
+// badges:   { [id]: { at, week } } zdobyte odznaki
+// recapSeen: { [klucz]: true } obejrzane podsumowania
 // eggs:     niespodzianki STOPY / ALEK STANIO: null = domyślnie (Asia tak, Kuba nie), true/false = wybór profilu
 // hardSeen: czy animacja odblokowania trudnego wyzwania już się pokazała (zerowane po wysłaniu)
 // custom:   [{ id, hanzi, pinyin, en, pl, note }] własne fiszki
@@ -40,7 +45,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -183,6 +188,13 @@ export function mergeState(a, b, tsA, tsB) {
   const ch = new Map();
   for (const c of [...(a.challenges || []), ...(b.challenges || [])]) { const o = ch.get(c.id); if (!o || (c.done && !o.done)) ch.set(c.id, c); }
   out.challenges = [...ch.values()].sort((x, y) => x.at - y.at).slice(-40);
+  // Wskazówki (koło ratunkowe): suma po id; wersja rozwiązana / pokazana wygrywa.
+  const hm = new Map();
+  for (const x of [...(a.hints || []), ...(b.hints || [])]) {
+    const o = hm.get(x.id);
+    hm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown, done: o.done || x.done, helped: o.helped || x.helped } : x);
+  }
+  out.hints = [...hm.values()].sort((x, y) => x.at - y.at).slice(-40);
   out.seenRes = [...new Set([...(a.seenRes || []), ...(b.seenRes || [])])].slice(-60);
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
@@ -276,11 +288,59 @@ export function lastSent(hard = false) {
   }
   return best;
 }
+// ——— Koło ratunkowe: wskazówka dla drugiej osoby, gdy utknęła na znaku (3 błędy z rzędu) ———
+const STUCK_RUN = 3;
+const peerIds = () => PROFILE_IDS.filter((id) => id !== me);
+export function hintSentToday() {
+  const today = dayStamp();
+  return peerIds().some((id) => (db.profiles[id].state.hints || []).some((x) => x.from === me && x.day === today));
+}
+// Znak, na którym druga osoba utknęła (najwięcej błędów z rzędu), i nie ma jeszcze ode mnie wskazówki.
+export function stuckPeer() {
+  for (const id of peerIds()) {
+    const s = db.profiles[id].state;
+    const mine = new Set((s.hints || []).filter((x) => x.from === me && !x.done).map((x) => x.h));
+    const list = Object.entries(s.missRun || {}).filter(([h, n]) => n >= STUCK_RUN && !mine.has(h)).sort((x, y) => y[1] - x[1]);
+    if (list.length) return { to: id, h: list[0][0], n: list[0][1] };
+  }
+  return null;
+}
+export function sendHint(to, h, text) {
+  const r = db.profiles[to];
+  if (!r || to === me) return null;
+  const x = { id: challengeId(), from: me, h, text: String(text).trim().slice(0, 80), at: Date.now(), day: dayStamp(), shown: false, done: false, helped: false };
+  r.state.hints = [...(r.state.hints || []), x].slice(-40);
+  r.ts = Math.max(r.ts, r.base + 1);
+  persist();
+  emit('local');
+  return x;
+}
+export const activeHint = (h) => (state.hints || []).find((x) => x.h === h && !x.done) || null;
+export function markHintShown(id) {
+  const x = (state.hints || []).find((y) => y.id === id);
+  if (x && !x.shown) { x.shown = true; save(); }
+}
+// Dobra odpowiedź na znak zamyka wskazówkę; „pomogła”, jeśli była pokazana.
+export function resolveHint(h) {
+  const x = activeHint(h);
+  if (!x) return;
+  Object.assign(x, { done: true, helped: Boolean(x.shown), doneAt: Date.now() });
+}
+// Wskazówki, które pomogły drugiej osobie (dla nadawcy, raz).
+export function takeHintResults() {
+  const seen = new Set(state.seenRes || []);
+  const out = [];
+  for (const id of peerIds()) for (const x of db.profiles[id].state.hints || []) if (x.from === me && x.done && x.helped && !seen.has('h' + x.id)) out.push({ ...x, to: id });
+  if (out.length) { state.seenRes = [...(state.seenRes || []), ...out.map((x) => 'h' + x.id)].slice(-60); save(); }
+  return out;
+}
+
 // ——— Trudne wyzwanie: odblokowywane ładunkiem dobrych odpowiedzi ———
 export const HARD_COST = 350;
 export const charge = () => state.charge || 0;
 export const hardReady = () => charge() >= HARD_COST;
 export function addCharge() { state.charge = charge() + 1; save(); }
+export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }
 export function setEggs(on) { state.eggs = Boolean(on); save(); }
 export function markHardSeen() { if (!state.hardSeen) { state.hardSeen = true; save(); } }
 // Zapis wyzwania w profilu odbiorcy. ts podbijamy tylko o 1 ponad wersję z chmury: przy scalaniu prawdziwe zmiany
@@ -394,7 +454,48 @@ export function removeCustom(id) {
 const dayLog = (k) => (state.log[k] ||= { r: 0, g: 0, ok: 0, t: 0 });
 
 // Jedna ocena karty. graded = karta liczy się do retencji (powtórki i quiz, nie tryb nauki); ok = zapamiętana.
+// ——— Dane do podsumowań (dzień po dniu, ostatnie ~70 dni) ———
+const dayX = (k = dayStamp()) => ((state.stats ||= {})[k] ||= {});
+function pruneStats() {
+  const keys = Object.keys(state.stats || {}).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - 70))) delete state.stats[k];
+}
+// Pierwsza aktywność dnia (minuty od północy) — średnia godzina rozpoczęcia nauki.
+function statFirst() {
+  const d = dayX();
+  if (d.first == null) { const n = new Date(); d.first = n.getHours() * 60 + n.getMinutes(); pruneStats(); }
+}
+// Każda oceniona odpowiedź na znak: ile razy widziany i ile błędów (najtrudniejsze, znak tygodnia).
+export function statSeen(h, ok) {
+  const d = dayX();
+  (d.seen ||= {})[h] = (d.seen[h] || 0) + 1;
+  if (!ok) (d.err ||= {})[h] = (d.err[h] || 0) + 1;
+}
+// Ton w quizie pisemnym: trafienia i pomyłki „wybrany>poprawny”.
+export function statTone(ok, picked, want) {
+  const t = (dayX().tone ||= { n: 0, ok: 0, conf: {}, by: {} });
+  t.n++; if (ok) t.ok++;
+  const b = (t.by[want] ||= [0, 0]); b[0]++; if (ok) b[1]++;
+  if (!ok && picked) t.conf[`${picked}>${want}`] = (t.conf[`${picked}>${want}`] || 0) + 1;
+}
+// Para mylona w quizie ze słuchu.
+export function statPair(a, b) {
+  const d = dayX(); const k = [a, b].sort().join('/');
+  (d.lp ||= {})[k] = (d.lp[k] || 0) + 1;
+}
+export function statPerfect() { const d = dayX(); d.perfect = (d.perfect || 0) + 1; save(); }
+export function statLongest(ms) { const d = dayX(); if (ms > (d.longest || 0)) { d.longest = Math.round(ms); save(); } }
+// Pisanie: najlepszy i najgorszy rysunek dnia (uproszczone kreski 0–1 do pokazania w podsumowaniu).
+export function statWrite(h, score, raw) {
+  const d = dayX();
+  const slim = raw.map((s) => s.filter((_, i) => i % 3 === 0 || i === s.length - 1).map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]));
+  if (!d.wb || score > d.wb.s) d.wb = { h, s: Math.round(score * 100) / 100, raw: slim };
+  if (!d.ww || score < d.ww.s) d.ww = { h, s: Math.round(score * 100) / 100, raw: slim };
+  save();
+}
+
 export function logReview({ graded = false, ok = false } = {}) {
+  statFirst();
   const k = dayStamp();
   state.activity[k] = (state.activity[k] || 0) + 1;
   const d = dayLog(k);

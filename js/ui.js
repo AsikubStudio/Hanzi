@@ -3,10 +3,11 @@ import { CHARS, LEVELS, BY_HANZI } from './data.js';
 import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS } from './store.js';
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
-import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
-import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST } from './store.js';
+import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
+import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST, hintSentToday, stuckPeer, activeHint } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
+import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
@@ -337,6 +338,78 @@ export function tierBodyHTML(n) {
       : '<p class="hint">Wszystkie znaki z tego poziomu są już znane.</p>'}`;
 }
 
+// ——— Odznaki w dolnej części obrazka na Starcie (tylko zdobyte) i karta podsumowania ———
+function heroBadgesHTML() {
+  const list = earnedBadges();
+  if (!list.length) return '';
+  return `<div class="hero-badges" role="group" aria-label="Zdobyte odznaki">${list.map((b) => `<button class="hb-badge${state.badges[b.id]?.fresh ? ' fresh' : ''}" type="button" data-act="badge-open" data-id="${b.id}" aria-label="Odznaka: ${b.name}">${b.svg}</button>`).join('')}</div>`;
+}
+export function badgeSheetView(id) {
+  const b = BADGE[id];
+  const got = state.badges?.[id];
+  const when = got ? new Date(got.at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-badge" role="dialog" aria-modal="true" aria-label="Odznaka: ${b.name}">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="badge-big">${b.svg}</div>
+      <h2>${b.name}</h2>
+      <p class="muted">${b.how}</p>
+      <p class="badge-story">${b.story}</p>
+      ${got ? `<p class="badge-when">Zdobyta: ${when}</p>` : ''}
+      <div class="btn-col"><button class="btn" type="button" data-act="close-sheet">Zamknij</button></div>
+    </section>`;
+}
+function recapCardHTML() {
+  const list = availableRecaps();
+  if (!list.length) return '';
+  list.filter((r) => r.kind === 'week').forEach((r) => awardWeek(r)); // odznaki tygodnia przyznawane, gdy podsumowanie jest gotowe
+  return list.map((r) => {
+    const seen = recapSeen(r);
+    const label = r.kind === 'week' ? 'Twój tydzień jest gotowy' : 'Twój miesiąc jest gotowy';
+    return `<button class="recap-card${seen ? ' seen' : ''}" type="button" data-act="recap-open" data-key="${r.key}">
+      <span class="recap-ic" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="recap-t"><b>${label}</b><span>${seen ? 'Obejrzyj jeszcze raz' : 'Podsumowanie w kilku slajdach'}</span></span>
+      <span class="recap-go" aria-hidden="true">›</span></button>`;
+  }).join('');
+}
+
+// ——— Koło ratunkowe ———
+const lifering = '<span class="lifering" aria-hidden="true"></span>';
+function lifelineCardHTML() {
+  if (hintSentToday()) return '';
+  const s = stuckPeer();
+  if (!s) return '';
+  return `<section class="chal-card life"><div class="chal-ic">${lifering}</div>
+    <div class="chal-t"><b>${nameOf(s.to)} utknął(-ęła) na <span class="life-hz" lang="zh">${esc(s.h)}</span></b><span>${s.n} błędy z rzędu. Podrzucisz wskazówkę?</span></div>
+    <button class="btn primary chal-go" type="button" data-act="hint-open" data-to="${s.to}" data-h="${esc(s.h)}">Pomóż</button></section>`;
+}
+const HINT_TEMPLATES = [['Skojarzenie: ', 'Skojarzenie'], ['Zdanie: ', 'Zdanie przykładowe'], ['Części: ', 'Rozbij na części']];
+export function hintSheetView(to, h) {
+  const c = BY_HANZI.get(h);
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <form class="sheet sheet-hint" id="hint-form" data-to="${to}" data-h="${esc(h)}" role="dialog" aria-modal="true" aria-label="Wskazówka dla: ${nameOf(to)}">
+      <div class="grab" aria-hidden="true"></div>
+      <h2>${lifering}Wskazówka dla: ${nameOf(to)}</h2>
+      <div class="hint-char"><span lang="zh">${esc(h)}</span><span><b>${esc(c?.pinyin || '')}</b><small>${esc(c?.pl || '')}</small></span></div>
+      <div class="chips" role="group" aria-label="Szablony">${HINT_TEMPLATES.map(([t, l]) => `<button class="chip" type="button" data-act="hint-tpl" data-t="${esc(t)}">${l}</button>`).join('')}</div>
+      <label class="hint-l">Twoja wskazówka (do 80 znaków)
+        <textarea id="hint-text" name="text" maxlength="80" rows="3" placeholder="np. jiào jak w 睡觉, jué jak w 觉得" required></textarea></label>
+      <p class="muted hint-n" id="hint-n">0 / 80</p>
+      <div class="btn-col"><button class="btn primary" type="submit">Wyślij wskazówkę</button><button class="btn" type="button" data-act="close-sheet">Anuluj</button></div>
+    </form>`;
+}
+// Złota karteczka w quizie pisemnym (zamiast podpowiedzi ze zdaniem): pokazuje się po dotknięciu.
+function lifeHintHTML(c) {
+  const x = !c.word && activeHint(c.hanzi);
+  if (!x) return '';
+  return `<button class="mhint-btn life-btn" type="button" data-act="life-hint" data-id="${esc(x.id)}">${ICONS.bulb}Wskazówka od: ${nameOf(x.from)}</button>
+    <p class="life-note" id="life-note" hidden><b>Wskazówka od: ${nameOf(x.from)}</b> ${esc(x.text)}</p>`;
+}
+export const flashHintHTML = (c) => {
+  const x = !c.word && !c.key?.startsWith('c:') && activeHint(c.hanzi);
+  return x ? `<p class="life-note"><b>Wskazówka od: ${nameOf(x.from)}</b> ${esc(x.text)}</p>` : '';
+};
+
 // ——— Wyzwanie dnia: czerwona koperta 红包 ———
 export const CHALLENGE_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
 const MODE_NAME = Object.fromEntries(CHALLENGE_MODES);
@@ -457,15 +530,16 @@ export function challengeDoneView(c, ok) {
 }
 
 export function homeView(ui) {
+  const recapHTML = recapCardHTML(); // najpierw: przyznaje odznaki tygodnia, żeby od razu były w obrazku
   const known = knownCount();
   const total = CHARS.length;
   const r = rankInfo(known);
-  const due = dueDeck().length;
+  const due = dueCount();
   const st = streak();
   const next = nextLearnLevel();
 
   const ctas = [
-    due > 0 ? `<button class="btn primary" data-act="study-due">Powtórka na dziś (${due})</button>` : '',
+    due > 0 ? `<button class="btn primary" data-act="study-due">Powtórka na dziś (${due > DUE_CAP ? `${DUE_CAP} z ${due}` : due})</button>` : '',
     next ? `<button class="btn${due > 0 ? '' : ' primary'}" data-act="learn-open" data-lv="${next}">Ucz się nowych znaków</button>` : '',
   ].join('');
 
@@ -493,7 +567,9 @@ export function homeView(ui) {
         <div class="bar on-dark" role="progressbar" aria-label="Postęp do kolejnej rangi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.pct)}"><i style="width:${r.pct}%"></i></div>
         <p class="hero-next">${r.next ? `${r.left} do rangi „${r.next}”` : 'Najwyższa ranga osiągnięta'}</p>
       </div>
+      ${heroBadgesHTML()}
     </section>
+    ${recapHTML}
     ${ctas ? `<div class="cta-row">${ctas}</div>` : ''}
     ${weekCardHTML()}
     <section class="stats" aria-label="Statystyki">
@@ -503,6 +579,7 @@ export function homeView(ui) {
     ${streakTile(st, Boolean(state.activity[dayStamp()]))}
     ${challengeCardHTML()}
     <div id="hard-chal">${hardChallengeCardHTML()}</div>
+    ${lifelineCardHTML()}
     <section>
       <h2>Poziomy HSK</h2>
       <div class="levels">${levels}</div>
@@ -1177,6 +1254,7 @@ export function sessionView(S) {
           <p class="card-pl">${esc(c.pl)}</p>
           <p class="card-en">${esc(c.en)}</p>
           ${c.note ? `<p class="card-note">${esc(c.note)}</p>` : ''}
+          ${flashHintHTML(c)}
           ${c.key.startsWith('c:') ? '' : sentenceHTML(c.hanzi)}
           ${c.key.startsWith('c:') ? '' : cardWordsHTML(c.hanzi)}
         </div>
@@ -1253,7 +1331,7 @@ export function quizAskView(Q) {
       <div class="field"><span id="tone-label">2. ${word ? 'Tony sylab' : 'Ton'}</span>
         ${tones}
       </div>
-      ${meaningHint(c)}
+      ${lifeHintHTML(c) || meaningHint(c)}
       <label>3. Znaczenie (po polsku lub angielsku)
         <input id="qz-mean" name="meaning" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="np. koń">
       </label>

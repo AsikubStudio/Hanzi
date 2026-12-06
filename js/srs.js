@@ -1,5 +1,6 @@
 // Prosty system Leitnera: 5 pudełek, im wyższe, tym rzadziej karta wraca.
 import { CHARS, BY_HANZI } from './data.js';
+import { BY_WORD } from './words.js';
 import { state, save, dayStamp, isKnown, isHard, addHard, knownAt, hardAt, isMastered, MASTER_RUN, peerState, currentId, PROFILE_IDS } from './store.js';
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 16, 35]; // indeks = numer pudełka
@@ -14,6 +15,9 @@ export function quizResult(key, ok) {
   state.okRun ||= {};
   const prev = state.okRun[key] || 0;
   if (ok) state.okRun[key] = prev + 1; else delete state.okRun[key];
+  state.masteredAt ||= {};
+  if (ok && prev + 1 === MASTER_RUN) state.masteredAt[key] = Date.now();
+  if (!ok && prev >= MASTER_RUN) delete state.masteredAt[key];
   save();
   if (ok && prev + 1 === MASTER_RUN) return 'mastered';
   if (!ok && prev >= MASTER_RUN) return 'lost';
@@ -33,7 +37,9 @@ function weightedSample(pool, size) {
 export function grade(key, ok) {
   const cur = state.srs[key] || { box: 1 };
   const box = ok ? Math.min(5, cur.box + 1) : 1;
-  state.srs[key] = { box, due: dayStamp(INTERVAL_DAYS[box]) };
+  // Opanowane znaki wracają rzadziej (termin × 1,5).
+  const days = ok && BY_HANZI.has(key) && isMastered(key) ? Math.round(INTERVAL_DAYS[box] * 1.5) : INTERVAL_DAYS[box];
+  state.srs[key] = { box, due: dayStamp(days) };
   let res = null;
   if (BY_HANZI.has(key)) {
     if (ok) delete state.missRun[key];
@@ -67,11 +73,36 @@ export function shuffle(arr) {
   return a;
 }
 
-export function dueDeck() {
+// ——— Powtórka na dziś (mądrzejsza): znane znaki i trudne słowa z minionym terminem, uporządkowane wg pilności ———
+// Kolejność: bardzo trudne, trudne, najbardziej przeterminowane, potem reszta (losowo przy remisie). Dzienny limit kart.
+export const DUE_CAP = 30;
+const daysLate = (due, today) => Math.max(0, Math.round((new Date(today) - new Date(due || today)) / 864e5));
+
+function dueAll() {
   const today = dayStamp();
-  return shuffle(
-    CHARS.filter((c) => isKnown(c.hanzi) && (state.srs[c.hanzi]?.due ?? today) <= today).map(fromChar)
-  );
+  const vh = new Set(state.vhard || []);
+  const items = [];
+  for (const c of CHARS) {
+    if (!isKnown(c.hanzi)) continue;
+    const due = state.srs[c.hanzi]?.due ?? today;
+    if (due > today) continue;
+    const late = daysLate(due, today);
+    items.push({ item: fromChar(c), score: (vh.has(c.hanzi) ? 1000 : isHard(c.hanzi) ? 500 : 0) + Math.min(late, 60) * 5 + Math.random() });
+  }
+  // Trudne słowa: termin z SRS (nowe = od razu).
+  for (const w of state.hardWords || []) {
+    const x = BY_WORD.get(w);
+    if (!x) continue;
+    const due = state.srs['w:' + w]?.due ?? today;
+    if (due > today) continue;
+    items.push({ item: { key: 'w:' + w, hanzi: w, pinyin: x.pinyin, pl: x.pl, en: x.en, hsk: x.hsk, note: '', word: true }, score: 400 + Math.min(daysLate(due, today), 60) * 5 + Math.random() });
+  }
+  return items.sort((a, b) => b.score - a.score).map((o) => o.item);
+}
+
+export const dueCount = () => dueAll().length;
+export function dueDeck(cap = DUE_CAP) {
+  return dueAll().slice(0, cap);
 }
 
 // Generator talii z „Znanych”: opcjonalnie jeden poziom HSK i limit liczby kart.

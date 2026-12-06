@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -8,7 +8,8 @@ import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
 import { grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
-import { gradeAnswer } from './quiz.js';
+import { gradeAnswer, toneOf } from './quiz.js';
+import { availableRecaps, buildSlides, markRecapSeen, recapImage } from './recap.js';
 import { wordQuizResult, wordQuizDeck, hardWordDeck, hardWordList, buildWordQuestion, randomWordType, gradeWordAnswer, unlockedWords } from './wordlearn.js';
 import { BY_WORD } from './words.js';
 import { buildQuestion, randomType } from './listen.js';
@@ -17,7 +18,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  badgeSheetView, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -178,6 +179,7 @@ function toast(msg) {
 // Ocena z komunikatem, gdy znak właśnie stał się „bardzo trudnym” (3 błędy z rzędu).
 // quiz = true: odpowiedź z quizu (pisemny, ze słuchu, pisanie) liczy się też do opanowania.
 function grade(key, ok, quiz = false) {
+  if (BY_HANZI.has(key)) { statSeen(key, ok); if (ok) resolveHint(key); } // podsumowania; dobra odpowiedź zamyka wskazówkę
   if (gradeRaw(key, ok) === 'vhard') toast(`${key} jest teraz bardzo trudny`);
   if (!quiz) return;
   const word = key.startsWith('w:');
@@ -235,6 +237,73 @@ function openSheet(html) {
 }
 
 let IMP = null; // { pid, off: Set } otwartego arkusza importu
+
+// ——— Podsumowanie (slajdy): dotknięcie/przesunięcie w lewo = dalej, lewa krawędź/przesunięcie w prawo = wstecz ———
+let STORY = null;
+function openRecap(key) {
+  const r = availableRecaps().find((x) => x.key === key);
+  if (!r || STORY) return;
+  const { slides } = buildSlides(r);
+  const el = document.createElement('div');
+  el.className = 'story';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', r.kind === 'week' ? 'Podsumowanie tygodnia' : 'Podsumowanie miesiąca');
+  el.innerHTML = `<div class="story-bars">${slides.map(() => '<i><b></b></i>').join('')}</div>
+    <button class="story-x" type="button" data-act="recap-close" aria-label="Zamknij podsumowanie">${'\u00d7'}</button>
+    <div class="story-stage">${slides.map((s, i) => `<section class="story-slide ${s.cls}" data-i="${i}" aria-hidden="true">${s.html}</section>`).join('')}</div>
+    <p class="sr-only" aria-live="polite" id="story-live"></p>`;
+  document.body.append(el);
+  document.body.classList.add('in-story');
+  STORY = { r, el, i: -1, n: slides.length };
+  storyGo(0, 1);
+  markRecapSeen(r);
+  bindStory(el);
+}
+function storyGo(i, dir) {
+  if (!STORY) return;
+  if (i >= STORY.n) return closeRecap();
+  if (i < 0) i = 0;
+  const all = STORY.el.querySelectorAll('.story-slide');
+  all.forEach((s, k) => {
+    s.classList.remove('on', 'from-r', 'from-l', 'to-l', 'to-r');
+    s.setAttribute('aria-hidden', String(k !== i));
+    if (k === STORY.i && k !== i) s.classList.add(dir > 0 ? 'to-l' : 'to-r');
+  });
+  const cur = all[i];
+  cur.classList.add(dir > 0 ? 'from-r' : 'from-l');
+  void cur.offsetWidth;
+  cur.classList.add('on');
+  STORY.el.querySelectorAll('.story-bars i').forEach((b, k) => { b.classList.toggle('f', k < i); b.classList.toggle('cur', k === i); });
+  STORY.i = i;
+  const live = STORY.el.querySelector('#story-live');
+  if (live) live.textContent = `Slajd ${i + 1} z ${STORY.n}`;
+}
+function bindStory(el) {
+  let sx = 0, sy = 0, down = false;
+  const stage = el.querySelector('.story-stage');
+  stage.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; down = true; sx = e.clientX; sy = e.clientY; });
+  stage.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    down = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) return storyGo(STORY.i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+      const back = e.clientX < el.clientWidth * 0.3;
+      storyGo(STORY.i + (back ? -1 : 1), back ? -1 : 1);
+    }
+  });
+  stage.addEventListener('pointercancel', () => { down = false; });
+}
+function closeRecap() {
+  if (!STORY) return;
+  const el = STORY.el;
+  STORY = null;
+  el.classList.add('closing');
+  document.body.classList.remove('in-story');
+  setTimeout(() => el.remove(), 300);
+  render({ keepScroll: true });
+}
 
 function redrawPick() {
   const sc = sheetEl.querySelector('.sheet')?.scrollTop || 0;
@@ -473,10 +542,13 @@ onChange((kind) => {
 const CAP = 45000;
 let clockAt = 0;
 const clockStart = () => { clockAt = Date.now(); };
+let sessAcc = 0; // aktywny czas bieżącej sesji (najdłuższa sesja dnia w podsumowaniu)
 function clockTick(keepRunning = true) {
   if (!clockAt) return;
   const now = Date.now();
-  logTime(Math.min(now - clockAt, CAP));
+  const ms = Math.min(now - clockAt, CAP);
+  logTime(ms);
+  if (S || Q) sessAcc += ms;
   clockAt = keepRunning ? now : 0;
 }
 document.addEventListener('visibilitychange', () => {
@@ -492,7 +564,7 @@ const charItem = (h) => { const c = BY_HANZI.get(h); return c && { key: c.hanzi,
 
 // Znaki po błędzie w wyzwaniu dnia trafiają na początek najbliższego ćwiczenia ze znakami (każdego: znane, trudne).
 function withPriority(deck) {
-  if (!deck.length || deck.some((c) => c.word)) return deck;
+  if (!deck.length || deck.every((c) => c.word)) return deck; // quizy samych słów bez wtrąceń znaków
   const pr = takePriority().filter((h) => !deck.some((c) => c.hanzi === h)).map(charItem).filter(Boolean);
   return pr.length ? [...pr, ...deck] : deck;
 }
@@ -506,6 +578,7 @@ function startSession(deck, emptyMsg, mode = 'review') {
 }
 
 function openSessionScreen() {
+  sessAcc = 0;
   clockStart();
   sessionEl.hidden = false;
   document.body.classList.add('in-session');
@@ -598,6 +671,7 @@ function closeChallenge() {
 // Wyniki moich wyzwań (nadawca) i oczekujące wyzwanie (odbiorca): po wejściu do profilu, po synchronizacji, po sesji.
 function checkChallenges() {
   if (!currentId()) return;
+  for (const x of takeHintResults()) toast(`${profileInfo(x.to).name}: ${x.h} dobrze ✓ dzięki Twojej wskazówce`);
   for (const r of takeNewResults()) toast(`${profileInfo(r.to).name}: ${r.h} ${r.ok ? 'dobrze ✓' : r.ok === null ? 'pominięte' : 'źle ✗'}`);
   setTimeout(openChallenge, 400);
 }
@@ -607,6 +681,7 @@ function endSession() {
   if (CHAL && !Q) return;
   if (Q) commitText(); // wynik pisemny czekający na „Dalej”
   clockTick(false);
+  if (sessAcc > 0) { statLongest(sessAcc); sessAcc = 0; }
   S = null;
   Q = null;
   sessionEl.hidden = true;
@@ -647,6 +722,7 @@ function bindCard() {
     S.flipped = !S.flipped;
     card.classList.toggle('is-flipped', S.flipped);
     if (S.flipped && S.said !== S.i) { S.said = S.i; sayOnce(S.deck[S.i].hanzi); maybeEgg(); } // tylko przy pierwszym odkryciu karty
+    if (S.flipped) { const x = activeHint(S.deck[S.i].hanzi); if (x) markHintShown(x.id); } // wskazówka z koła ratunkowego na odwrocie
   };
   const reset = () => {
     card.style.transform = '';
@@ -716,6 +792,7 @@ function drawQuiz() {
     setTimeout(() => { if (CHAL?.id === id) closeChallenge(); }, still ? 2600 : 3200);
     return;
   }
+  if (Q.done && !Q.logged) { Q.logged = true; if (Q.deck.length >= 5 && Q.full === Q.deck.length) statPerfect(); }
   if (Q.done) { sessionEl.innerHTML = quizSummaryView(Q); return; }
   if (Q.mode === 'listen') return drawListen();
   if (Q.mode === 'write') return drawWrite();
@@ -743,6 +820,7 @@ function listenPick(i) {
   if (Q.mode !== 'listen' || Q.step !== 'ask') return;
   const c = Q.deck[Q.i];
   const ok = Boolean(Q.q.options[i]?.ok);
+  if (!ok && !c.word && Q.q.options[i]?.hanzi) statPair(c.hanzi, Q.q.options[i].hanzi); // para mylona ze słuchu
   grade(c.key, ok, true);
   logReview({ graded: true, ok });
   if (ok) Q.full++; else Q.miss.push(c);
@@ -779,6 +857,7 @@ async function writeCheck() {
   try { res = await scoreWriting(strokes, c.hanzi); } catch { return toast('Brak danych kresek tego znaku. Pominięto.'); }
   if (!Q || Q.mode !== 'write' || Q.step !== 'ask') return;
   Q.last = { item: c, score: res.score, strokes: res.strokes, drawn: strokes.length, res };
+  if (BY_HANZI.has(c.hanzi)) statWrite(c.hanzi, res.score, strokes);
   Q.step = 'result';
   clockTick();
   drawWrite();
@@ -872,6 +951,9 @@ function commitText() {
   const r = Q?.last;
   if (!r || !r.pending) return;
   r.pending = false;
+  // Podsumowania: trafienia tonów (słowo: każda sylaba osobno).
+  if (r.item.word) r.tone.want.forEach((w, i) => statTone(r.tone.val[i] === w, r.tone.val[i], w));
+  else statTone(r.tone.ok, r.tone.val, toneOf(r.item.pinyin));
   grade(r.item.key, r.full, true);
   logReview({ graded: true, ok: r.full });
   Q.pts += r.pts;
@@ -893,6 +975,12 @@ function quizNext() {
 
 // ——— Klawiatura ———
 document.addEventListener('keydown', (e) => {
+  if (STORY) {
+    if (e.key === 'Escape') closeRecap();
+    if (e.key === 'ArrowRight') storyGo(STORY.i + 1, 1);
+    if (e.key === 'ArrowLeft') storyGo(STORY.i - 1, -1);
+    return;
+  }
   if (e.key === 'Escape') {
     if (!sheetEl.hidden) closeSheet();
     else if (S || Q) endSession();
@@ -1120,6 +1208,48 @@ const ACTIONS = {
     startSession(learnDeck(lv, n), 'Wszystkie znaki z tego poziomu już znasz.', 'learn');
   },
   'new-card': () => openSheet(formView()),
+  // ——— Podsumowania i odznaki ———
+  'recap-open': (el) => openRecap(el.dataset.key),
+  'recap-close': closeRecap,
+  'recap-hard': (el) => {
+    const list = [...el.dataset.h].filter((h) => !isHard(h));
+    list.forEach((h) => toggleHard(h));
+    el.disabled = true;
+    el.textContent = list.length ? `Dodano do trudnych (${list.length})` : 'Już są w trudnych';
+  },
+  'recap-save': async (el) => {
+    if (!STORY) return;
+    el.disabled = true;
+    try {
+      const blob = await recapImage(STORY.r);
+      const name = `BotHanzi ${STORY.r.kind === 'week' ? 'tydzien' : 'miesiac'} ${STORY.r.from}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+    } finally { el.disabled = false; }
+  },
+  'badge-open': (el) => {
+    const id = el.dataset.id;
+    clearBadgeFresh(id);
+    openSheet(badgeSheetView(id));
+  },
+  // ——— Koło ratunkowe ———
+  'hint-open': (el) => { openSheet(hintSheetView(el.dataset.to, el.dataset.h)); $('#hint-text')?.focus({ preventScroll: true }); },
+  'hint-tpl': (el) => {
+    const t = $('#hint-text');
+    if (!t) return;
+    t.value = (el.dataset.t + t.value.replace(/^(Skojarzenie|Zdanie|Części): /, '')).slice(0, 80);
+    t.focus();
+    $('#hint-n').textContent = `${t.value.length} / 80`;
+  },
+  'life-hint': (el) => {
+    const p = $('#life-note');
+    if (!p) return;
+    p.hidden = false;
+    el.disabled = true;
+    markHintShown(el.dataset.id);
+    $('#qz-mean')?.focus({ preventScroll: true });
+  },
   // ——— Wyzwanie dnia ———
   'challenge-pick': (el) => { PICK = { to: el.dataset.to, sel: null, mode: 'text', hard: el.dataset.hard === '1' }; openSheet(challengeSheetView(PICK.to, PICK.sel, PICK.mode, PICK.hard)); },
   'challenge-sel': (el) => { if (!PICK) return; PICK.sel = el.dataset.h; redrawPick(); },
@@ -1190,6 +1320,16 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'hint-form') {
+    e.preventDefault();
+    const f = e.target;
+    const text = (f.elements.text.value || '').trim();
+    if (!text) return toast('Wpisz wskazówkę.');
+    const x = sendHint(f.dataset.to, f.dataset.h, text);
+    closeSheet();
+    if (x) { toast(`Wysłano wskazówkę do ${x.h}`); render({ keepScroll: true }); syncNow(); }
+    return;
+  }
   if (e.target.id === 'qz-form') {
     e.preventDefault();
     quizCheck();
@@ -1252,6 +1392,8 @@ document.addEventListener('input', (e) => {
     const a = $('[data-act="study-hard"]'), b = $('[data-act="study-vhard"]');
     if (a && !a.disabled) a.textContent = hardLabel(ui, false, Number(e.target.max));
     if (b) b.textContent = hardLabel(ui, true, vhardDeck().length);
+  } else if (id === 'hint-text') {
+    $('#hint-n').textContent = `${e.target.value.length} / 80`;
   } else if (id === 'wq') {
     ui.wordQuery = e.target.value;
     $('#word-grid').innerHTML = ui.tab === 'hard' ? hardWordsGridHTML(ui) : knownWordsGridHTML(ui);
