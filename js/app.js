@@ -6,7 +6,7 @@ import {
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
-import { grade as gradeRaw, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
+import { grade as gradeRaw, quizResult, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer } from './quiz.js';
 import { BY_WORD } from './words.js';
@@ -148,8 +148,13 @@ function toast(msg) {
 }
 
 // Ocena z komunikatem, gdy znak właśnie stał się „bardzo trudnym” (3 błędy z rzędu).
-function grade(key, ok) {
+// quiz = true: odpowiedź z quizu (pisemny, ze słuchu, pisanie) liczy się też do opanowania.
+function grade(key, ok, quiz = false) {
   if (gradeRaw(key, ok) === 'vhard') toast(`${key} jest teraz bardzo trudny`);
+  if (!quiz) return;
+  const m = quizResult(key, ok);
+  if (m === 'mastered') toast(`${key} opanowany`);
+  else if (m === 'lost') toast(`${key} traci opanowanie`);
 }
 
 // Przycięcie talii trudnych do wybranej liczby. Z zegarem „Najnowsze”: ostatnio dodane;
@@ -395,6 +400,7 @@ function drawSession() {
 }
 
 function endSession() {
+  if (Q) commitText(); // wynik pisemny czekający na „Dalej”
   clockTick(false);
   S = null;
   Q = null;
@@ -520,7 +526,7 @@ function listenPick(i) {
   if (Q.mode !== 'listen' || Q.step !== 'ask') return;
   const c = Q.deck[Q.i];
   const ok = Boolean(Q.q.options[i]?.ok);
-  grade(c.key, ok);
+  grade(c.key, ok, true);
   logReview({ graded: true, ok });
   if (ok) Q.full++; else Q.miss.push(c);
   Q.last = { item: c, pick: i, ok };
@@ -576,7 +582,7 @@ function writeGiveUp() {
 function writeVerdict(ok) {
   if (Q.mode !== 'write' || Q.step !== 'result') return;
   const c = Q.deck[Q.i];
-  grade(c.key, ok);
+  grade(c.key, ok, true);
   logReview({ graded: true, ok });
   if (ok) Q.full++; else Q.miss.push(c);
   quizNext();
@@ -594,11 +600,8 @@ function quizCheck() {
     tone: Q.tone,
     meaning: $('#qz-mean').value,
   }, c);
-  grade(c.key, res.full);
-  logReview({ graded: true, ok: res.full });
-  Q.pts += res.pts;
-  if (res.full) Q.full++; else Q.miss.push(c);
-  Q.last = { ...res, item: c };
+  // Ocena zapisuje się dopiero przy „Dalej” (commitText), żeby „Zalicz” przy znaczeniu mogło ją jeszcze zmienić.
+  Q.last = { ...res, item: c, meaningRaw: res.meaning.ok, override: false, pending: true };
   Q.step = 'result';
   clockTick();
   drawQuiz();
@@ -606,7 +609,29 @@ function quizCheck() {
   maybeEgg();
 }
 
+// Ręczne zaliczenie znaczenia (np. bez przedrostka liczebnikowego); drugie dotknięcie cofa.
+function quizOverride() {
+  const r = Q?.last;
+  if (!r || !r.pending || r.meaningRaw) return;
+  r.override = !r.override;
+  r.meaning = { ...r.meaning, ok: r.override };
+  r.pts = Number(r.py.ok) + Number(r.tone.ok) + Number(r.meaning.ok);
+  r.full = r.pts === 3;
+  drawQuiz();
+}
+
+function commitText() {
+  const r = Q?.last;
+  if (!r || !r.pending) return;
+  r.pending = false;
+  grade(r.item.key, r.full, true);
+  logReview({ graded: true, ok: r.full });
+  Q.pts += r.pts;
+  if (r.full) Q.full++; else Q.miss.push(r.item);
+}
+
 function quizNext() {
+  commitText();
   Q.i++;
   Q.tone = null;
   Q.q = null;
@@ -745,6 +770,7 @@ const ACTIONS = {
   'write-verdict': (el) => writeVerdict(el.dataset.ok === '1'),
   'quiz-tone': (el) => setTone(Number(el.dataset.t)),
   'quiz-next': quizNext,
+  'quiz-override': quizOverride,
   'quiz-retry': () => startQuiz(Q.miss, Q.mode),
   'quiz-to-hard': () => {
     Q.miss.forEach((c) => { if (!c.key.startsWith('c:') && !isHard(c.hanzi)) toggleHard(c.hanzi); }); // własne fiszki już są w trudnych

@@ -4,7 +4,7 @@ import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallSta
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems } from './srs.js';
-import { knownAt, hardAt, isRecent } from './store.js';
+import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN } from './store.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
@@ -150,11 +150,10 @@ export function glowOf(h, n) {
   return { cls: '', html: '' };
 }
 
-// isNew: kropka „nowe” (znak dodany do znanych / trudnych w ostatnich 7 dniach; tylko w tych zakładkach).
-const tile = (c, locked = false, isNew = false) => {
+const tile = (c, locked = false) => {
   const g = glowOf(c.hanzi, 2);
-  return `<button class="tile${isHard(c.hanzi) ? ' is-hard' : isKnown(c.hanzi) ? ' is-known' : ''}${locked ? ' is-locked' : ''}${g.cls}" type="button" data-act="open" data-h="${esc(c.hanzi)}"${isVHard(c.hanzi) ? ' aria-description="bardzo trudny"' : ''}>
-    <span class="hz">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span>${g.html}${isNew ? '<i class="tile-new" aria-hidden="true"></i><span class="sr-only">, nowy</span>' : ''}
+  return `<button class="tile${isHard(c.hanzi) ? ' is-hard' : isKnown(c.hanzi) ? ` is-known${isMastered(c.hanzi) ? ' is-mastered' : ''}` : ''}${locked ? ' is-locked' : ''}${g.cls}" type="button" data-act="open" data-h="${esc(c.hanzi)}"${isVHard(c.hanzi) ? ' aria-description="bardzo trudny"' : ''}>
+    <span class="hz">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span>${g.html}
   </button>`;
 };
 
@@ -416,7 +415,7 @@ export function knownGridHTML(ui) {
   if (!list.length) {
     return `<div class="empty small"><p>${ui.knownQuery.trim() ? `Wśród znanych nie ma wyników dla „${esc(ui.knownQuery)}”.` : 'Brak znanych znaków na tym poziomie.'}</p></div>`;
   }
-  return `<div class="grid">${list.map((c) => tile(c, false, isRecent(knownAt(c.hanzi)))).join('')}</div>`;
+  return `<div class="grid">${list.map((c) => tile(c)).join('')}</div>`;
 }
 
 export function knownView(ui) {
@@ -463,7 +462,7 @@ export function hardGridHTML(ui) {
   if (!list.length) {
     return `<div class="empty small"><p>${ui.hardQuery.trim() ? `Wśród trudnych nie ma wyników dla „${esc(ui.hardQuery)}”.` : 'Brak trudnych znaków na tym poziomie.'}</p></div>`;
   }
-  return `<div class="grid">${list.map((c) => tile(c, false, isRecent(hardAt(c.hanzi)))).join('')}</div>`;
+  return `<div class="grid">${list.map((c) => tile(c)).join('')}</div>`;
 }
 
 export const HARD_MODES = [['cards', 'Fiszki'], ['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
@@ -776,6 +775,14 @@ export function themeSheetView(current, mode) {
 }
 
 // ——— Karta znaku (arkusz od dołu) ———
+// Postęp do opanowania (dobre odpowiedzi z rzędu w quizach) jako kropki pod pinyinem.
+function masteryHTML(h) {
+  const n = masteryOf(h);
+  const dots = Array.from({ length: MASTER_RUN }, (_, i) => `<i${i < n ? ' class="f"' : ''}></i>`).join('');
+  const txt = n >= MASTER_RUN ? 'Opanowany' : `Opanowanie ${n}/${MASTER_RUN}`;
+  return `<p class="mastery${n >= MASTER_RUN ? ' done' : ''}" title="${MASTER_RUN} dobre odpowiedzi z rzędu w quizie dają opanowanie; błąd zeruje"><span class="mastery-dots" aria-hidden="true">${dots}</span>${txt}</p>`;
+}
+
 export function sheetView(c) {
   const lv = LEVELS.find((l) => l.n === c.hsk);
   const known = isKnown(c.hanzi);
@@ -789,6 +796,7 @@ export function sheetView(c) {
       </div>
       <p class="sheet-py">${esc(c.pinyin)}${speakBtn(c.hanzi)}</p>
       <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p>${whoHTML(c.hanzi)}</div>
+      ${known ? masteryHTML(c.hanzi) : ''}
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(c.pl)}</dd></div><div><dt>English</dt><dd>${esc(c.en)}</dd></div></dl>
       ${sentenceHTML(c.hanzi)}
       ${wordsSectionHTML(c.hanzi)}
@@ -936,9 +944,14 @@ export function quizResultView(Q) {
   const c = r.item;
   const t = toneOf(c.pinyin);
   const plain = c.pinyin.normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
-  const row = (label, part, yours, right) => `<li class="qrow ${part.ok ? 'ok' : 'bad'}">
+  const row = (label, part, yours, right, extra = '', tag = '') => `<li class="qrow ${part.ok ? 'ok' : 'bad'}">
       <span class="qmark">${part.ok ? ICONS.check : ICONS.close}<span class="sr-only">${part.ok ? 'Dobrze' : 'Błąd'}</span></span>
-      <span class="qbody"><b>${label}</b><small>Twoja odpowiedź: ${yours ? esc(yours) : 'brak'}${part.ok ? '' : `<br>Poprawnie: ${esc(right)}`}</small></span></li>`;
+      <span class="qbody"><b>${label}${tag}</b><small>Twoja odpowiedź: ${yours ? esc(yours) : 'brak'}${part.ok ? '' : `<br>Poprawnie: ${esc(right)}`}</small></span>${extra}</li>`;
+  // „Zalicz” przy błędnym znaczeniu (rozumiem znak, choć wpisałem inaczej); po zaliczeniu przycisk cofa.
+  const canOverride = r.pending && !r.meaningRaw;
+  const overrideBtn = canOverride ? `<button class="q-override${r.override ? ' on' : ''}" type="button" data-act="quiz-override" aria-pressed="${r.override}"
+      aria-label="${r.override ? 'Cofnij zaliczenie znaczenia' : 'Zalicz znaczenie mimo innej odpowiedzi'}">${r.override ? 'Cofnij' : `${ICONS.check}Zalicz`}</button>` : '';
+  const overrideTag = r.override ? '<span class="q-tag">zaliczone ręcznie</span>' : '';
   const last = Q.i + 1 >= Q.deck.length;
   return `<div class="session-top">
       <button class="icon-btn" data-act="end-session" aria-label="Zakończ quiz">${ICONS.close}</button>
@@ -953,7 +966,7 @@ export function quizResultView(Q) {
     <ul class="qrows">
       ${row('Pinyin', r.py, r.py.val, plain)}
       ${row('Ton', r.tone, r.tone.val ? TONE_LABEL[r.tone.val] : '', TONE_LABEL[t])}
-      ${row('Znaczenie', r.meaning, r.meaning.val, `${c.pl}; ${c.en}`)}
+      ${row('Znaczenie', r.meaning, r.meaning.val, `${c.pl}; ${c.en}`, overrideBtn, overrideTag)}
     </ul>
     <div class="quiz-form"><button class="btn primary" type="button" data-act="quiz-next" id="qz-next">${last ? 'Zobacz wynik' : 'Dalej'}</button></div>`;
 }

@@ -1,12 +1,35 @@
 // Prosty system Leitnera: 5 pudełek, im wyższe, tym rzadziej karta wraca.
 import { CHARS, BY_HANZI } from './data.js';
-import { state, save, dayStamp, isKnown, addHard, knownAt, hardAt } from './store.js';
+import { state, save, dayStamp, isKnown, addHard, knownAt, hardAt, isMastered, MASTER_RUN } from './store.js';
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 16, 35]; // indeks = numer pudełka
 
 export const VHARD_RUN = 3; // tyle błędów z rzędu robi ze znaku „bardzo trudny”
 
 // Zwraca 'vhard', gdy ta ocena właśnie zrobiła ze znaku „bardzo trudny” (aplikacja pokazuje wtedy komunikat).
+// Wynik w quizie (pisemny / ze słuchu / pisanie) liczy się do opanowania: MASTER_RUN dobrych z rzędu, błąd zeruje.
+// Zwraca 'mastered' (właśnie opanowany), 'lost' (stracił opanowanie) albo null.
+export function quizResult(key, ok) {
+  if (!BY_HANZI.has(key)) return null;
+  state.okRun ||= {};
+  const prev = state.okRun[key] || 0;
+  if (ok) state.okRun[key] = prev + 1; else delete state.okRun[key];
+  save();
+  if (ok && prev + 1 === MASTER_RUN) return 'mastered';
+  if (!ok && prev >= MASTER_RUN) return 'lost';
+  return null;
+}
+
+// Losowanie bez zwracania z wagami (Efraimidis–Spirakis): opanowane znaki mają 3× mniejszą szansę.
+const MASTERED_WEIGHT = 1 / 3;
+function weightedSample(pool, size) {
+  return pool
+    .map((c) => ({ c, k: Math.pow(Math.random(), 1 / (isMastered(c.hanzi) ? MASTERED_WEIGHT : 1)) }))
+    .sort((a, b) => b.k - a.k)
+    .slice(0, size)
+    .map((x) => x.c);
+}
+
 export function grade(key, ok) {
   const cur = state.srs[key] || { box: 1 };
   const box = ok ? Math.min(5, cur.box + 1) : 1;
@@ -54,7 +77,7 @@ export function dueDeck() {
 // Generator talii z „Znanych”: opcjonalnie jeden poziom HSK i limit liczby kart.
 export function knownDeck({ level = null, size = 20 } = {}) {
   const pool = CHARS.filter((c) => isKnown(c.hanzi) && (!level || c.hsk === level));
-  return shuffle(pool).slice(0, size).map(fromChar);
+  return shuffle(weightedSample(pool, size)).map(fromChar);
 }
 
 export function knownCount(level = null) {

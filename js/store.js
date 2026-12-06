@@ -4,6 +4,7 @@
 // hardAt:   { [hanzi]: timestamp }              kiedy znak trafił do trudnych (sortowanie „od najnowszych”; starsze zapisy go nie mają)
 // vhard:    [hanzi]                              „bardzo trudne”: podzbiór trudnych (ręcznie albo po 3 błędach z rzędu)
 // missRun:  { [hanzi]: błędy z rzędu }          licznik do automatycznego „bardzo trudnego”
+// okRun:    { [hanzi]: dobre odpowiedzi z rzędu w quizach } ≥ 3 = znak opanowany (błąd zeruje)
 // custom:   [{ id, hanzi, pinyin, en, pl, note }] własne fiszki
 // srs:      { [key]: { box, due } }              powtórki (key = hanzi lub „c:<id>”)
 // activity: { 'YYYY-MM-DD': liczba ocenionych kart }
@@ -30,7 +31,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -225,6 +226,10 @@ export function dayStamp(offset = 0) {
 }
 
 export function isKnown(h) { return Boolean(state.known[h]); }
+export const MASTER_RUN = 3; // tyle dobrych odpowiedzi z rzędu w quizach (pisemny, ze słuchu, pisanie) daje opanowanie
+export const masteryOf = (h) => Math.min(MASTER_RUN, state.okRun?.[h] || 0);
+export const isMastered = (h) => masteryOf(h) >= MASTER_RUN;
+
 export function isHard(h) { return state.hard.includes(h); }
 
 export function toggleKnown(h) {
@@ -253,8 +258,6 @@ export function hardAt(h) {
   const i = state.hard.indexOf(h);
   return i < 0 ? 0 : i + 1;
 }
-export const NEW_DAYS = 7;
-export const isRecent = (t) => t > Date.now() - NEW_DAYS * 864e5;
 
 export function toggleHard(h) {
   if (isHard(h)) {
