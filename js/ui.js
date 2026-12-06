@@ -3,7 +3,7 @@ import { CHARS, LEVELS, BY_HANZI } from './data.js';
 import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS } from './store.js';
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
-import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems } from './srs.js';
+import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
 import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN } from './store.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
@@ -23,6 +23,7 @@ export const ICONS = {
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
+  users: svg('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17 14.2c2 .5 3.2 2.2 3.6 4.8"/>'),
   clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
   sort: svg('<path d="M7 4v16M4 7l3-3 3 3"/><path d="M17 20V4M14 17l3 3 3-3"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
@@ -478,6 +479,48 @@ export const hardLabel = (ui, vh, n) => `${vh ? 'Ćwicz b. trudne' : 'Ćwicz tru
 const VHARD_START = { cards: 'Ćwicz b. trudne', text: 'Ćwicz b. trudne', listen: 'Ćwicz b. trudne', write: 'Ćwicz b. trudne' };
 const HARD_START = { cards: 'Ćwicz trudne', text: 'Ćwicz trudne', listen: 'Ćwicz trudne', write: 'Ćwicz trudne' }; // tryb widać na chipie
 
+// Przyciski importu od pozostałych profili (tylko gdy mają znaki, których nie masz).
+function importBtns() {
+  return peersOf().map((id) => {
+    const n = importCount(id);
+    if (!n) return '';
+    const name = esc(profileInfo(id).name);
+    return `<button class="btn" type="button" data-act="import-open" data-p="${id}" aria-label="Importuj znaki od profilu ${name} (${n})">${ICONS.users}Od: ${name} (${n})</button>`;
+  }).join('');
+}
+
+// Arkusz importu: dwie grupy (trudne / znane u drugiej osoby). `off` = znaki pominięte tylko w tym imporcie.
+export function importSheetView(pid, off) {
+  const { hard, known } = importCandidates(pid);
+  const name = esc(profileInfo(pid).name);
+  const group = (key, label, list) => {
+    if (!list.length) return '';
+    const on = list.filter((c) => !off.has(c.hanzi)).length;
+    const st = on === list.length ? 'all' : on ? 'some' : 'none';
+    return `<section class="imp-group">
+      <button class="imp-head" type="button" data-act="import-group" data-g="${key}" aria-pressed="${st === 'none' ? 'false' : st === 'all' ? 'true' : 'mixed'}">
+        <span class="imp-cb ${st}" aria-hidden="true">${st === 'all' ? ICONS.check : st === 'some' ? '<i></i>' : ''}</span>${label} <span class="muted">${on}/${list.length}</span></button>
+      <div class="grid imp-grid">${list.map((c) => `<button class="tile imp-tile${off.has(c.hanzi) ? ' off' : ''}" type="button" data-act="import-toggle" data-h="${esc(c.hanzi)}" aria-pressed="${!off.has(c.hanzi)}" aria-label="${esc(c.hanzi)} ${esc(c.pinyin)}, ${esc(c.pl)}">
+        <span class="hz" lang="zh">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span></button>`).join('')}</div>
+    </section>`;
+  };
+  const n = [...hard, ...known].filter((c) => !off.has(c.hanzi)).length;
+  const body = hard.length + known.length
+    ? `${group('hard', 'Trudne', hard)}${group('known', 'Znane', known)}`
+    : '<p class="muted">Nie ma nic nowego do zaimportowania.</p>';
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-import" role="dialog" aria-modal="true" aria-label="Import znaków od profilu ${name}">
+      <div class="grab" aria-hidden="true"></div>
+      <h2>${avatarHTML(pid, 'sm')}Znaki od: ${name}</h2>
+      <p class="muted">Tych znaków nie masz ani w znanych, ani w trudnych. Dotknij znak, żeby go pominąć. Pominięte pojawią się znowu przy następnym imporcie.</p>
+      ${body}
+      <div class="btn-col">
+        <button class="btn primary" type="button" data-act="import-go" ${n ? '' : 'disabled'}>${n ? `Dodaj ${n} do trudnych` : 'Nic nie wybrano'}</button>
+        <button class="btn" type="button" data-act="close-sheet">Anuluj</button>
+      </div>
+    </section>`;
+}
+
 export function hardView(ui) {
   const hardChars = CHARS.filter((c) => isHard(c.hanzi));
   const custom = customAsItems();
@@ -511,7 +554,7 @@ export function hardView(ui) {
     <section class="panel">
       <h2>Własne fiszki</h2>
       ${custom.length ? `<ul class="rows">${customList}</ul>` : ''}
-      <div class="btn-row"><button class="btn" type="button" data-act="new-card">${ICONS.plus}Własna fiszka</button></div>
+      <div class="btn-row"><button class="btn" type="button" data-act="new-card">${ICONS.plus}Własna fiszka</button>${importBtns()}</div>
     </section>`;
 }
 

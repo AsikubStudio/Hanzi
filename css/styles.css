@@ -870,7 +870,8 @@ body.in-picker { overflow: hidden; }
 @media (max-width: 360px) { .newest-btn span { display: none; } .newest-btn { padding: 0 8px; } .quiz-setup h2 { padding-right: 48px; } }
 
 /* ——— v0.29: opanowanie (3 dobre z rzędu w quizach): mocniejsza ramka, kropki postępu; „Zalicz” przy znaczeniu ——— */
-.tile.is-known.is-mastered { border: 2px solid var(--chip-bg); padding: 11px 3px 9px; }
+.tile.is-known.is-mastered { --gold: #d9ae55; border: 2px solid var(--gold); padding: 11px 3px 9px; background: color-mix(in srgb, var(--gold) 9%, var(--surface)); }
+:root[data-theme$="-light"] .tile.is-known.is-mastered { --gold: #b88a2a; } /* złoto zamiast zieleni „znanych”, w każdym motywie */
 .mastery { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 0; font-size: .85rem; color: var(--ink-2); }
 .mastery-dots { display: inline-flex; gap: 5px; }
 .mastery-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--chip-bg); }
@@ -885,3 +886,23 @@ body.in-picker { overflow: hidden; }
 .q-override .ico { width: 15px; height: 15px; }
 .q-override.on { padding: 0 11px; border-color: rgba(255, 255, 255, .18); color: var(--st-ink-2); }
 .q-tag { margin-left: 8px; font-size: .75rem; font-weight: 400; color: var(--st-ink-2); }
+
+/* ——— v0.30: import trudnych/znanych od drugiego profilu (arkusz z dwiema grupami) ——— */
+.sheet-import { text-align: left; justify-items: stretch; }
+.sheet-import .grab { justify-self: center; }
+.sheet-import h2 { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.sheet-import > .muted { margin: 0 0 6px; font-size: .88rem; }
+.imp-group { margin-top: 14px; }
+.imp-head {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 2px; border: 0; background: transparent;
+  color: var(--ink); font: inherit; font-weight: 600; font-size: .95rem; text-align: left; cursor: pointer;
+}
+.imp-head .muted { font-weight: 400; font-size: .85rem; }
+.imp-cb { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line); flex: none; }
+.imp-cb.all, .imp-cb.some { background: var(--chip-bg); border-color: var(--chip-bg); color: var(--chip-ink); }
+.imp-cb .ico { width: 14px; height: 14px; }
+.imp-cb i { width: 9px; height: 2px; border-radius: 2px; background: currentColor; }
+.imp-grid { margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; }
+.imp-tile { border-color: color-mix(in srgb, var(--chip-bg) 55%, var(--line)); transition: opacity .15s; }
+.imp-tile.off { opacity: .35; border-style: dashed; border-color: var(--line); }
+.sheet-import .btn-col { margin-top: 18px; }

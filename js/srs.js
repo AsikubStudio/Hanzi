@@ -1,6 +1,6 @@
 // Prosty system Leitnera: 5 pudełek, im wyższe, tym rzadziej karta wraca.
 import { CHARS, BY_HANZI } from './data.js';
-import { state, save, dayStamp, isKnown, addHard, knownAt, hardAt, isMastered, MASTER_RUN } from './store.js';
+import { state, save, dayStamp, isKnown, isHard, addHard, knownAt, hardAt, isMastered, MASTER_RUN, peerState, currentId, PROFILE_IDS } from './store.js';
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 16, 35]; // indeks = numer pudełka
 
@@ -106,6 +106,33 @@ export function hardCharDeck() {
 // Same „bardzo trudne” (znaki z bazy), dla fiszek i quizów.
 export function vhardDeck() {
   return shuffle(state.vhard.filter((h) => BY_HANZI.has(h)).map((h) => fromChar(BY_HANZI.get(h))));
+}
+
+// ——— Import od drugiego profilu: jego trudne i znane znaki, których ja nie mam ani w znanych, ani w trudnych ———
+// Działa w obie strony (każdy profil widzi pozostałe). Znak trudny i znany u drugiej osoby trafia do grupy „trudne”.
+export const peersOf = () => PROFILE_IDS.filter((id) => id !== currentId());
+
+export function importCandidates(pid) {
+  const p = peerState(pid) || {};
+  const mine = (h) => isKnown(h) || isHard(h);
+  const pHard = new Set(p.hard || []);
+  return {
+    hard: CHARS.filter((c) => pHard.has(c.hanzi) && !mine(c.hanzi)),
+    known: CHARS.filter((c) => p.known?.[c.hanzi] && !pHard.has(c.hanzi) && !mine(c.hanzi)),
+  };
+}
+
+export function importCount(pid) {
+  const { hard, known } = importCandidates(pid);
+  return hard.length + known.length;
+}
+
+// Dodaje wybrane znaki do moich trudnych; zwraca ich liczbę.
+export function importToHard(list) {
+  let n = 0;
+  list.forEach((h) => { if (BY_HANZI.has(h) && !isHard(h) && !isKnown(h)) { addHard(h); n++; } });
+  save();
+  return n;
 }
 
 export function hardCount() {

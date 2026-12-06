@@ -6,7 +6,7 @@ import {
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
-import { grade as gradeRaw, quizResult, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
+import { grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer } from './quiz.js';
 import { BY_WORD } from './words.js';
@@ -16,7 +16,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  importSheetView, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -201,6 +201,19 @@ function openSheet(html) {
   fitViewport();
   requestAnimationFrame(() => sheetEl.classList.add('open'));
   sheetEl.querySelector('input,button.btn')?.focus({ preventScroll: true });
+}
+
+let IMP = null; // { pid, off: Set } otwartego arkusza importu
+
+// Odświeżenie arkusza importu z zachowaniem przewinięcia i fokusu na dotkniętym elemencie.
+function redrawImport() {
+  const sc = sheetEl.querySelector('.sheet')?.scrollTop || 0;
+  const f = document.activeElement;
+  const key = f?.dataset?.h ? `[data-h="${CSS.escape(f.dataset.h)}"]` : f?.dataset?.g ? `[data-g="${f.dataset.g}"]` : null;
+  sheetEl.innerHTML = importSheetView(IMP.pid, IMP.off);
+  const s = sheetEl.querySelector('.sheet');
+  if (s) s.scrollTop = sc;
+  if (key) sheetEl.querySelector(key)?.focus({ preventScroll: true });
 }
 
 function closeSheet() {
@@ -816,6 +829,30 @@ const ACTIONS = {
     startSession(learnDeck(lv, n), 'Wszystkie znaki z tego poziomu już znasz.', 'learn');
   },
   'new-card': () => openSheet(formView()),
+  // Import od drugiego profilu: pominięcia żyją tylko w tym arkuszu (IMP), więc przy kolejnym imporcie wracają.
+  'import-open': (el) => { IMP = { pid: el.dataset.p, off: new Set() }; openSheet(importSheetView(IMP.pid, IMP.off)); },
+  'import-toggle': (el) => {
+    if (!IMP) return;
+    const h = el.dataset.h;
+    if (IMP.off.has(h)) IMP.off.delete(h); else IMP.off.add(h);
+    redrawImport();
+  },
+  'import-group': (el) => {
+    if (!IMP) return;
+    const list = importCandidates(IMP.pid)[el.dataset.g].map((c) => c.hanzi);
+    const allOn = list.every((h) => !IMP.off.has(h));
+    list.forEach((h) => (allOn ? IMP.off.add(h) : IMP.off.delete(h)));
+    redrawImport();
+  },
+  'import-go': () => {
+    if (!IMP) return;
+    const { hard, known } = importCandidates(IMP.pid);
+    const n = importToHard([...hard, ...known].map((c) => c.hanzi).filter((h) => !IMP.off.has(h)));
+    IMP = null;
+    closeSheet();
+    toast(`Dodano ${n} ${n === 1 ? 'znak' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'znaki' : 'znaków'} do trudnych`);
+    render({ keepScroll: true });
+  },
   'cf-toggle': (el) => {
     const h = el.dataset.h;
     toggleHard(h);
