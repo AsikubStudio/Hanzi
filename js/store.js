@@ -499,6 +499,14 @@ export function statSeen(h, ok) {
   (d.seen ||= {})[h] = (d.seen[h] || 0) + 1;
   if (!ok) (d.err ||= {})[h] = (d.err[h] || 0) + 1;
 }
+// Quiz ze słuchu: dobre odpowiedzi z rzędu (najdłuższy ciąg dnia do odznaki „Dobre ucho”).
+export function statListen(ok) {
+  state.lrun = ok ? (state.lrun || 0) + 1 : 0;
+  const d = dayX();
+  if (state.lrun > (d.lbest || 0)) d.lbest = state.lrun;
+}
+// Znak z „Trudnych” właśnie opanowany (odznaka „Pogromca trudnych”).
+export function statHardMaster() { const d = dayX(); d.hm = (d.hm || 0) + 1; }
 // Ton w quizie pisemnym: trafienia i pomyłki „wybrany>poprawny”.
 export function statTone(ok, picked, want) {
   const t = (dayX().tone ||= { n: 0, ok: 0, conf: {}, by: {} });
@@ -517,6 +525,7 @@ export function statLongest(ms) { const d = dayX(); if (ms > (d.longest || 0)) {
 export function statWrite(h, score, raw) {
   const d = dayX();
   const slim = raw.map((s) => s.filter((_, i) => i % 3 === 0 || i === s.length - 1).map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]));
+  if (score >= 0.9) d.wgood = (d.wgood || 0) + 1;
   if (!d.wb || score > d.wb.s) d.wb = { h, s: Math.round(score * 100) / 100, raw: slim };
   if (!d.ww || score < d.ww.s) d.ww = { h, s: Math.round(score * 100) / 100, raw: slim };
   save();

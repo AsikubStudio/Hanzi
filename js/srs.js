@@ -1,7 +1,7 @@
 // Prosty system Leitnera: 5 pudełek, im wyższe, tym rzadziej karta wraca.
 import { CHARS, BY_HANZI } from './data.js';
 import { BY_WORD } from './words.js';
-import { state, save, dayStamp, isKnown, isHard, addHard, knownAt, hardAt, isMastered, MASTER_RUN, peerState, currentId, PROFILE_IDS } from './store.js';
+import { state, save, dayStamp, isKnown, isHard, addHard, knownAt, hardAt, isMastered, MASTER_RUN, peerState, currentId, PROFILE_IDS, statHardMaster } from './store.js';
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 16, 35]; // indeks = numer pudełka
 
@@ -16,7 +16,7 @@ export function quizResult(key, ok) {
   const prev = state.okRun[key] || 0;
   if (ok) state.okRun[key] = prev + 1; else delete state.okRun[key];
   state.masteredAt ||= {};
-  if (ok && prev + 1 === MASTER_RUN) state.masteredAt[key] = Date.now();
+  if (ok && prev + 1 === MASTER_RUN) { state.masteredAt[key] = Date.now(); if (isHard(key)) statHardMaster(); }
   if (!ok && prev >= MASTER_RUN) delete state.masteredAt[key];
   save();
   if (ok && prev + 1 === MASTER_RUN) return 'mastered';

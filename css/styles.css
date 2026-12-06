@@ -1433,3 +1433,7 @@ body.in-story { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .fx-frame, .fx-rt::before, .fx-rays, .fx-shine { animation: none !important; } .fx-rays { display: none; } .fx-p1.show, .fx-p2.show { opacity: 1; transform: none; } .fx-shake { animation: none; } }
 .fx-serious.fx-script { font: 400 1.55rem/1.2 'Great Vibes', 'Cormorant Garamond', Georgia, serif; font-style: normal; }
 .fx-serious.fx-script .fx-sig { font-size: 2rem; }
+.rc-badges.many { grid-template-columns: repeat(3, 1fr); gap: 16px 10px; }
+.rc-badges.many svg { width: 72px; height: 72px; margin-bottom: 4px; }
+.rc-badges.many b { font-size: .95rem; line-height: 1.2; }
+.rc-badges.many small { display: none; }

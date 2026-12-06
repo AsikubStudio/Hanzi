@@ -406,7 +406,7 @@ export function badgeSheetView(id) {
 function recapCardHTML() {
   const list = availableRecaps();
   if (!list.length) return '';
-  list.filter((r) => r.kind === 'week').forEach((r) => awardWeek(r)); // odznaki tygodnia przyznawane, gdy podsumowanie jest gotowe
+  list.forEach((r) => awardWeek(r)); // odznaki tygodnia i miesiąca przyznawane, gdy podsumowanie jest gotowe
   return list.map((r) => {
     const seen = recapSeen(r);
     const label = r.kind === 'week' ? 'Twój tydzień jest gotowy' : 'Twój miesiąc jest gotowy';

@@ -67,11 +67,11 @@ export function computeRecap(S, r) {
   const firsts = r.days.map((d) => ({ d, m: S.stats?.[d]?.first })).filter((x) => x.m != null);
   const err = {}, seen = {}, lp = {}, conf = {};
   const tone = { n: 0, ok: 0, by: {} };
-  let perfect = 0, longest = 0, wb = null, ww = null;
+  let perfect = 0, longest = 0, wb = null, ww = null, wgood = 0, lbest = 0, hm = 0;
   for (const s of st) {
     addMap(err, s.err); addMap(seen, s.seen); addMap(lp, s.lp);
     if (s.tone) { tone.n += s.tone.n; tone.ok += s.tone.ok; addMap(conf, s.tone.conf); for (const [t, [n, ok]] of Object.entries(s.tone.by || {})) { const b = (tone.by[t] ||= [0, 0]); b[0] += n; b[1] += ok; } }
-    perfect += s.perfect || 0;
+    perfect += s.perfect || 0; wgood += s.wgood || 0; hm += s.hm || 0; lbest = Math.max(lbest, s.lbest || 0);
     longest = Math.max(longest, s.longest || 0);
     if (s.wb && (!wb || s.wb.s > wb.s)) wb = s.wb;
     if (s.ww && (!ww || s.ww.s < ww.s)) ww = s.ww;
@@ -84,7 +84,7 @@ export function computeRecap(S, r) {
   const top = (m, n) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n);
   const best = L.per.indexOf(Math.max(...L.per));
   return {
-    r, answers: L.r, prevAnswers: P.r, time: L.t, active: L.active, per: L.per, longest, perfect,
+    r, answers: L.r, prevAnswers: P.r, wgood, lbest, hm, time: L.t, active: L.active, per: L.per, longest, perfect,
     bestDay: L.r ? { i: best, n: L.per[best], name: DAY_NAMES[new Date(r.days[best]).getDay()] } : null,
     start: firsts.length ? {
       avg: firsts.reduce((a, x) => a + x.m, 0) / firsts.length,
@@ -108,6 +108,23 @@ function challengeStats(r) {
   }
   for (const c of state.challenges || []) if (inR(r, c.day)) { out.got++; if (c.done) { out.gotDone++; if (c.ok) out.gotOk++; } }
   return out;
+}
+// Dane „we dwoje” do odznak: ratunki serii, wspólnie opanowane znaki, pochwały, wspólne dni nauki.
+function duoStats(r) {
+  const me = currentId();
+  const peer = PROFILE_IDS.find((id) => id !== me);
+  const o = { rescued: 0, goldPair: 0, brags: 0, duoDays: 0, peer };
+  if (!peer) return o;
+  const P = peerState(peer);
+  o.rescued = (P.saved || []).filter((x) => x.from === me && inR(r, tsDay(x.at))).length;
+  for (const [h, t] of Object.entries(state.masteredAt || {})) {
+    const u = P.masteredAt?.[h];
+    if (!u || !state.known?.[h] || !P.known?.[h] || (state.okRun?.[h] || 0) < 3 || (P.okRun?.[h] || 0) < 3) continue;
+    if (inR(r, tsDay(Math.max(t, u)))) o.goldPair++;
+  }
+  o.brags = (P.brags || []).filter((x) => x.from === me && inR(r, tsDay(x.at))).length + (state.brags || []).filter((x) => inR(r, tsDay(x.at))).length;
+  o.duoDays = r.days.filter((d) => (state.activity?.[d] || 0) > 0 && (P.activity?.[d] || 0) > 0).length;
+  return o;
 }
 function hintsHelped(r) {
   const me = currentId();
@@ -144,6 +161,42 @@ export const BADGES = [
   { id: 'mistrz', name: 'Mistrz wyzwań', how: 'Odpowiedz dobrze na wszystkie otrzymane wyzwania w tygodniu (min. 3).', story: 'Tarcza z czerwoną kopertą.',
     svg: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4l40 14v30c0 24-18 40-40 48C28 88 10 72 10 48V18z" fill="#7a1f1a" stroke="#d9ae55" stroke-width="4"/><rect x="34" y="30" width="32" height="40" rx="5" fill="#b8322c" stroke="#f1cf7f" stroke-width="2"/><path d="M34 30h32l-16 12z" fill="#9b2722" stroke="#f1cf7f" stroke-width="1.5"/><circle cx="50" cy="44" r="6" fill="#f1cf7f"/></svg>`,
     test: (x) => x.ch.got >= 3 && x.ch.gotDone === x.ch.got && x.ch.gotOk === x.ch.got },
+  // ——— Nauka ———
+  { id: 'kaligraf', name: 'Kaligraf', how: 'Napisz w tygodniu 10 znaków z wynikiem co najmniej 90%.', story: 'Pędzel z kroplą tuszu i znak 书, „pisać”.',
+    svg: B(ring('#2a1d12'), '#d9ae55', `<path d="M26 74C40 62 56 44 72 22" stroke="#f1cf7f" stroke-width="3" stroke-linecap="round"/><path d="M72 22l6-8 2 2-6 8z" fill="#7a4a12"/><path d="M24 76c-4 2-6 6-4 8 3 1 7-2 8-6z" fill="#1a1a1a"/><text x="58" y="70" text-anchor="middle" font-family="serif" font-size="26" fill="#f1cf7f">书</text>`),
+    test: (x) => x.wgood >= 10 },
+  { id: 'ucho', name: 'Dobre ucho', how: '20 dobrych odpowiedzi z rzędu w quizie ze słuchu.', story: 'Znak 耳, „ucho”, i fale dźwięku.',
+    svg: B(ring('#16253a'), '#d9ae55', `<text x="42" y="64" text-anchor="middle" font-family="serif" font-size="38" fill="#f1cf7f">耳</text><g fill="none" stroke="#9fd1ff" stroke-width="2.6" stroke-linecap="round"><path d="M66 40a12 12 0 0 1 0 18"/><path d="M72 34a20 20 0 0 1 0 30"/><path d="M78 28a28 28 0 0 1 0 42" opacity=".6"/></g>`),
+    test: (x) => x.lbest >= 20 },
+  { id: 'pogromca', name: 'Pogromca trudnych', how: 'Opanuj w tygodniu 5 znaków z „Trudnych”.', story: 'Tarcza i przełamana czerwona flaga.',
+    svg: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4l40 14v30c0 24-18 40-40 48C28 88 10 72 10 48V18z" fill="#3a1416" stroke="#d9ae55" stroke-width="4"/><path d="M34 24v52" stroke="#f1cf7f" stroke-width="3" stroke-linecap="round"/><path d="M36 26h14l-4 8 4 8H36z" fill="#d8423a"/><path d="M54 28h14l-4 8 4 8H54z" fill="#d8423a" transform="rotate(14 60 36)"/><path d="M50 22l4 10-4 6 4 10" stroke="#f1cf7f" stroke-width="2" fill="none"/><path d="M40 66l18-6M44 74l14-4" stroke="#f1cf7f" stroke-width="2" opacity=".7"/></svg>`,
+    test: (x) => x.hm >= 5 },
+  { id: 'zlota', name: 'Złota rączka', how: 'Opanuj w tygodniu 10 nowych znaków.', story: 'Złota płytka ze znakiem 熟, „dobrze znany”.',
+    svg: `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="bdg-gt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8e"/><stop offset=".55" stop-color="#d9a441"/><stop offset="1" stop-color="#b98126"/></linearGradient></defs><rect x="6" y="6" width="88" height="88" rx="18" fill="#3a2a12" stroke="#d9ae55" stroke-width="4"/><rect x="22" y="20" width="56" height="62" rx="12" fill="url(#bdg-gt)" stroke="#fbe7a6" stroke-width="2"/><text x="50" y="60" text-anchor="middle" font-family="serif" font-size="30" fill="#5a1a10">熟</text><g fill="#fff3c4"><path d="M80 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M16 78l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"/></g></svg>`,
+    test: (x) => x.mastered.length >= 10 },
+  { id: 'slowa', name: 'Słowotwórca', how: 'Odblokuj w tygodniu 15 nowych słów.', story: 'Dwa znaki 词 i 语 spięte złotą klamrą w jedno słowo.',
+    svg: B(ring('#163a36'), '#d9ae55', `<rect x="16" y="32" width="32" height="36" rx="8" fill="#245a52" stroke="#9fdcbf" stroke-width="2"/><rect x="52" y="32" width="32" height="36" rx="8" fill="#245a52" stroke="#9fdcbf" stroke-width="2"/><text x="32" y="58" text-anchor="middle" font-family="serif" font-size="20" fill="#e6fbef">词</text><text x="68" y="58" text-anchor="middle" font-family="serif" font-size="20" fill="#e6fbef">语</text><path d="M44 50h12" stroke="#f1cf7f" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#f1cf7f"/>`),
+    test: (x) => x.wordsNew.length >= 15 },
+  { id: 'wytrwaly', month: true, name: 'Wytrwały', how: 'Ucz się każdego dnia przez cały miesiąc (odznaka miesięczna).', story: 'Księżyc 月 w pełni i trzydzieści lampionów.',
+    svg: B(ring('#121a33'), '#d9ae55', `<circle cx="50" cy="50" r="22" fill="#f6e3a8"/><circle cx="43" cy="44" r="4" fill="#e5cf8c"/><circle cx="57" cy="56" r="3" fill="#e5cf8c"/><text x="50" y="58" text-anchor="middle" font-family="serif" font-size="22" fill="#8a6a22">月</text>${Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * Math.PI * 2 - Math.PI / 2; return `<circle cx="${(50 + Math.cos(a) * 36).toFixed(1)}" cy="${(50 + Math.sin(a) * 36).toFixed(1)}" r="2.2" fill="${i % 5 ? '#e2683f' : '#f1cf7f'}"/>`; }).join('')}`),
+    test: (x) => x.active >= x.r.days.length },
+  // ——— We dwoje ———
+  { id: 'aniol', name: 'Anioł stróż', how: 'Uratuj serię drugiej osoby.', story: 'Nefrytowy lampion ratunku ze skrzydłami.',
+    svg: B(ring('#1f3a30'), '#d9ae55', `<path d="M38 48C22 40 16 30 18 22c8 4 16 10 22 20M62 48c16-8 22-18 20-26-8 4-16 10-22 20" fill="#e6fbef" opacity=".9"/><path d="M50 26v6" stroke="#c9973f" stroke-width="1.6"/><ellipse cx="50" cy="52" rx="14" ry="16" fill="#3f8a6a"/><ellipse cx="50" cy="52" rx="8" ry="11" fill="#8fd4b2"/><path d="M50 36v32M42 38q-5 14 0 28M58 38q5 14 0 28" stroke="#1f4a38" stroke-width="1.2" fill="none"/><rect x="42" y="33" width="16" height="4" rx="1.5" fill="#c9973f"/><rect x="43" y="67" width="14" height="4" rx="1.5" fill="#c9973f"/><path d="M50 71v8" stroke="#3f8a6a" stroke-width="1.6"/>`),
+    test: (x) => x.duo.rescued >= 1 },
+  { id: 'para', name: 'Złota para', how: 'W tygodniu przybywa 5 znaków opanowanych przez Was oboje.', story: 'Dwie złote płytki 金 i znak 双, „para”.',
+    svg: B(ring('#3a1416'), '#d9ae55', `<defs><linearGradient id="bdg-gp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8e"/><stop offset=".55" stop-color="#d9a441"/><stop offset="1" stop-color="#b98126"/></linearGradient></defs><rect x="16" y="28" width="32" height="40" rx="8" fill="url(#bdg-gp)" stroke="#fbe7a6" stroke-width="1.5" transform="rotate(-8 32 48)"/><rect x="52" y="28" width="32" height="40" rx="8" fill="url(#bdg-gp)" stroke="#fbe7a6" stroke-width="1.5" transform="rotate(8 68 48)"/><text x="32" y="56" text-anchor="middle" font-family="serif" font-size="20" fill="#5a1a10" transform="rotate(-8 32 48)">金</text><text x="68" y="56" text-anchor="middle" font-family="serif" font-size="20" fill="#5a1a10" transform="rotate(8 68 48)">金</text><text x="50" y="88" text-anchor="middle" font-family="serif" font-size="12" fill="#f1cf7f">双</text>`),
+    test: (x) => x.duo.goldPair >= 5 },
+  { id: 'kibic', name: 'Kibic', how: 'Pochwal się kamieniem milowym albo dostań pochwałę od drugiej osoby.', story: 'Konfetti i znak 赞, „brawo”.',
+    svg: B(ring('#5a1f1a'), '#d9ae55', `<rect x="20" y="20" width="6" height="10" rx="1" fill="#ff8fb4" transform="rotate(-20 23 25)"/><rect x="72" y="22" width="6" height="10" rx="1" fill="#9fdcbf" transform="rotate(25 75 27)"/><rect x="16" y="66" width="6" height="10" rx="1" fill="#f6dc8e" transform="rotate(40 19 71)"/><rect x="76" y="64" width="6" height="10" rx="1" fill="#ff6b4a" transform="rotate(-30 79 69)"/><circle cx="34" cy="16" r="2.5" fill="#f6dc8e"/><circle cx="66" cy="82" r="2.5" fill="#ff8fb4"/><circle cx="84" cy="44" r="2" fill="#fff"/><circle cx="14" cy="46" r="2" fill="#9fdcbf"/><text x="50" y="64" text-anchor="middle" font-family="serif" font-size="36" fill="#f1cf7f">赞</text>`),
+    test: (x) => x.duo.brags >= 1 },
+  { id: 'duet', name: 'Duet idealny', how: 'Oboje uczcie się wszystkie 7 dni tygodnia.', story: 'Dwa lampiony na jednej nici i siedem dni.',
+    svg: B(ring('#2a1a24'), '#d9ae55', `<path d="M14 30Q50 52 86 30" fill="none" stroke="#f1cf7f" stroke-width="1.6"/>${[34, 66].map((cx) => `<path d="M${cx} 40v4" stroke="#c9973f"/><ellipse cx="${cx}" cy="56" rx="12" ry="13" fill="#f07aa0"/><ellipse cx="${cx}" cy="56" rx="6.5" ry="9" fill="#ffd9e5"/><rect x="${cx - 7}" y="42" width="14" height="3.5" rx="1.2" fill="#5c1f3a"/><rect x="${cx - 6}" y="67" width="12" height="3.5" rx="1.2" fill="#5c1f3a"/>`).join('')}<g fill="#f1cf7f">${[26, 33, 41, 50, 59, 67, 74].map((cx, i) => `<circle cx="${cx}" cy="${[84, 86, 87, 87.5, 87, 86, 84][i]}" r="1.8"/>`).join('')}</g>`),
+    test: (x) => x.duo.duoDays >= 7 },
+  // ——— Dla zabawy ———
+  { id: 'sixseven', name: 'Six-seven', how: 'Zrób dokładnie 67 kart w jednym dniu.', story: '67, po chińsku 六七.',
+    svg: `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="#3a1416" stroke="#d9ae55" stroke-width="4"/><text x="50" y="62" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="700" fill="#f1cf7f">67</text><text x="50" y="82" text-anchor="middle" font-family="serif" font-size="12" fill="#e8794f">六七</text><path d="M30 26l4 4M70 26l-4 4" stroke="#f1cf7f" stroke-width="2" stroke-linecap="round"/></svg>`,
+    test: (x) => x.per.includes(67) },
 ];
 export const BADGE = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 
@@ -152,9 +205,10 @@ export function awardWeek(r) {
   const x = computeRecap(state, r);
   x.ch = challengeStats(r);
   x.helped = hintsHelped(r);
+  x.duo = duoStats(r);
   state.badges ||= {};
   let changed = false;
-  for (const b of BADGES) if (!state.badges[b.id] && b.test(x)) { state.badges[b.id] = { at: Date.now(), week: r.key, fresh: true }; changed = true; }
+  for (const b of BADGES) if (!state.badges[b.id] && Boolean(b.month) === (r.kind === 'month') && b.test(x)) { state.badges[b.id] = { at: Date.now(), week: r.key, fresh: true }; changed = true; }
   if (changed) save();
   return BADGES.filter((b) => state.badges[b.id]?.week === r.key);
 }
@@ -250,10 +304,10 @@ export function buildSlides(r) {
       ${ch.got ? `<div>Ty na wyzwania od: ${nm}<br><b>${ch.gotOk}/${ch.got}</b> dobrze</div>` : ''}</div>`);
   }
 
-  if (!month) {
+  {
     const won = BADGES.filter((b) => state.badges?.[b.id]?.week === r.key);
     if (won.length) {
-      add('rc12', `<span class="rc-k">${won.length > 1 ? 'Odznaki tygodnia' : 'Odznaka tygodnia'}</span><div class="rc-badges n${Math.min(won.length, 3)}">${won.map((b) => `<div>${b.svg}<b>${b.name}</b><small>${b.how}</small></div>`).join('')}</div>`);
+      add('rc12', `<span class="rc-k">${won.length > 1 ? `Odznaki ${month ? 'miesiąca' : 'tygodnia'}` : `Odznaka ${month ? 'miesiąca' : 'tygodnia'}`}</span><div class="rc-badges n${Math.min(won.length, 3)}${won.length > 3 ? ' many' : ''}">${won.map((b) => `<div>${b.svg}<b>${b.name}</b><small>${b.how}</small></div>`).join('')}</div>`);
     }
   }
 
