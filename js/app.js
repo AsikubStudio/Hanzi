@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -17,7 +17,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -212,6 +212,24 @@ function openSheet(html) {
 
 let IMP = null; // { pid, off: Set } otwartego arkusza importu
 
+function redrawPick() {
+  const sc = sheetEl.querySelector('.sheet')?.scrollTop || 0;
+  sheetEl.innerHTML = challengeSheetView(PICK.to, PICK.sel, PICK.mode);
+  const s = sheetEl.querySelector('.sheet');
+  if (s) s.scrollTop = sc;
+}
+
+// Animacja wysłania: koperta odlatuje w górę.
+function flyEnvelope() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div');
+  el.className = 'hb-fly';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<span class="hongbao"><i class="hb-flap"></i><b class="hb-seal">福</b></span>';
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1600);
+}
+
 // Odświeżenie arkusza importu z zachowaniem przewinięcia i fokusu na dotkniętym elemencie.
 function redrawImport() {
   const sc = sheetEl.querySelector('.sheet')?.scrollTop || 0;
@@ -354,6 +372,7 @@ function enterProfile(id) {
   render();
   window.scrollTo(0, 0);
   syncNow();
+  checkChallenges();
 }
 
 function refreshProfileSheet() {
@@ -378,7 +397,7 @@ onChange((kind) => {
   refreshPicker();
   if (kind === 'remote' && currentId()) {
     applyTheme();
-    if (!S && !Q) render({ keepScroll: true });
+    if (!S && !Q && !CHAL) { render({ keepScroll: true }); checkChallenges(); }
   }
 });
 
@@ -401,8 +420,19 @@ document.addEventListener('visibilitychange', () => {
 // ——— Sesja fiszek (review / learn) ———
 let S = null;
 
+// Znak jako element talii (jak w srs.js).
+const charItem = (h) => { const c = BY_HANZI.get(h); return c && { key: c.hanzi, hanzi: c.hanzi, pinyin: c.pinyin, en: c.en, pl: c.pl, hsk: c.hsk, note: '' }; };
+
+// Znaki po błędzie w wyzwaniu dnia trafiają na początek najbliższego ćwiczenia ze znakami (każdego: znane, trudne).
+function withPriority(deck) {
+  if (!deck.length || deck.some((c) => c.word)) return deck;
+  const pr = takePriority().filter((h) => !deck.some((c) => c.hanzi === h)).map(charItem).filter(Boolean);
+  return pr.length ? [...pr, ...deck] : deck;
+}
+
 function startSession(deck, emptyMsg, mode = 'review') {
   if (!deck.length) return toast(emptyMsg);
+  if (mode !== 'learn') deck = withPriority(deck);
   S = { mode, deck, i: 0, flipped: false, hit: 0, miss: [], skipped: 0, done: false };
   openSessionScreen();
   drawSession();
@@ -419,7 +449,61 @@ function drawSession() {
   if (!S.done) bindCard();
 }
 
+// ——— Wyzwanie dnia (odbiorca): otwiera się samo, nie da się go zamknąć przed odpowiedzią ———
+let CHAL = null;   // otwarte wyzwanie
+let PICK = null;   // { to, sel, mode } arkusza wysyłania
+
+function challengeBg(on) {
+  let bg = document.getElementById('chal-bg');
+  if (!on) { bg?.remove(); sessionEl.classList.remove('is-challenge'); return; }
+  if (!bg) {
+    bg = document.createElement('div');
+    bg.id = 'chal-bg';
+    bg.setAttribute('aria-hidden', 'true');
+    // Płatki śliwy fruwają ZA treścią (warstwa pod ekranem sesji).
+    bg.innerHTML = Array.from({ length: 18 }, () => `<i class="petal" style="left:${(Math.random() * 100).toFixed(1)}%;animation-duration:${(7 + Math.random() * 6).toFixed(1)}s;animation-delay:${(-Math.random() * 12).toFixed(1)}s;--s:${(0.7 + Math.random() * 0.7).toFixed(2)}"></i>`).join('');
+    document.body.append(bg);
+  }
+  sessionEl.classList.add('is-challenge');
+}
+
+function openChallenge() {
+  const c = pendingChallenge();
+  if (!c || S || Q || CHAL || !currentId()) return;
+  if (!BY_HANZI.has(c.h)) { finishChallenge(c.id, true); return; } // znak spoza bazy: nie da się odpytać
+  CHAL = c;
+  closeSheet();
+  challengeBg(true);
+  clockStart();
+  sessionEl.hidden = false;
+  document.body.classList.add('in-session');
+  sessionEl.innerHTML = challengeIntroView(c);
+}
+
+function startChallenge() {
+  if (!CHAL || Q) return;
+  let mode = CHAL.mode;
+  if (mode === 'listen' && !canSpeak) mode = 'text'; // bez głosu: pisemnie
+  startQuiz([charItem(CHAL.h)], mode);
+}
+
+function closeChallenge() {
+  if (!CHAL || (Q && !Q.done)) return;
+  CHAL = null;
+  challengeBg(false);
+  endSession();
+}
+
+// Wyniki moich wyzwań (nadawca) i oczekujące wyzwanie (odbiorca): po wejściu do profilu, po synchronizacji, po sesji.
+function checkChallenges() {
+  if (!currentId()) return;
+  for (const r of takeNewResults()) toast(`${profileInfo(r.to).name}: ${r.h} ${r.ok ? 'dobrze ✓' : 'źle ✗'}`);
+  setTimeout(openChallenge, 400);
+}
+
 function endSession() {
+  if (CHAL && Q && !Q.done) return; // wyzwania nie da się przerwać
+  if (CHAL && !Q) return;
   if (Q) commitText(); // wynik pisemny czekający na „Dalej”
   clockTick(false);
   S = null;
@@ -428,6 +512,7 @@ function endSession() {
   sessionEl.innerHTML = '';
   document.body.classList.remove('in-session');
   render({ keepScroll: true });
+  if (!CHAL) checkChallenges();
 }
 
 // dir: 'yes' | 'no' | 'skip'
@@ -511,7 +596,8 @@ let Q = null;
 function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.') {
   if (!deck.length) return toast(emptyMsg);
   if (mode === 'listen' && !canSpeak) return toast('Ta przeglądarka nie obsługuje czytania na głos.');
-  Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null };
+  if (!CHAL) deck = withPriority(deck);
+  Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null, challenge: CHAL?.id || null };
   openSessionScreen();
   drawQuiz();
 }
@@ -519,6 +605,12 @@ function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.'
 function drawQuiz() {
   Q.pad?.destroy();
   Q.pad = null;
+  if (Q.done && Q.challenge) {
+    const ok = Q.full === 1;
+    finishChallenge(Q.challenge, ok);
+    sessionEl.innerHTML = challengeDoneView(CHAL, ok);
+    return;
+  }
   if (Q.done) { sessionEl.innerHTML = quizSummaryView(Q); return; }
   if (Q.mode === 'listen') return drawListen();
   if (Q.mode === 'write') return drawWrite();
@@ -911,6 +1003,25 @@ const ACTIONS = {
     startSession(learnDeck(lv, n), 'Wszystkie znaki z tego poziomu już znasz.', 'learn');
   },
   'new-card': () => openSheet(formView()),
+  // ——— Wyzwanie dnia ———
+  'challenge-pick': (el) => { PICK = { to: el.dataset.to, sel: null, mode: 'text' }; openSheet(challengeSheetView(PICK.to, PICK.sel, PICK.mode)); },
+  'challenge-sel': (el) => { if (!PICK) return; PICK.sel = el.dataset.h; redrawPick(); },
+  'challenge-mode': (el) => { if (!PICK) return; PICK.mode = el.dataset.m; redrawPick(); },
+  'challenge-send': () => {
+    if (!PICK?.sel) return;
+    const c = sendChallenge(PICK.to, PICK.sel, PICK.mode);
+    const name = profileInfo(PICK.to).name;
+    PICK = null;
+    closeSheet();
+    if (!c) return;
+    flyEnvelope();
+    toast(`Wysłano wyzwanie: ${c.h} → ${name}`);
+    render({ keepScroll: true });
+    syncNow();
+  },
+  'challenge-open': openChallenge,
+  'challenge-start': startChallenge,
+  'challenge-close': closeChallenge,
   // Import od drugiego profilu: pominięcia żyją tylko w tym arkuszu (IMP), więc przy kolejnym imporcie wracają.
   'import-open': (el) => { IMP = { pid: el.dataset.p, off: new Set() }; openSheet(importSheetView(IMP.pid, IMP.off)); },
   'import-toggle': (el) => {
@@ -1078,6 +1189,7 @@ if (currentId()) {
   applyTheme();
   updateMe();
   render();
+  checkChallenges();
 } else {
   updateMe();
   showPicker();

@@ -7,6 +7,10 @@
 // okRun:    { [hanzi]: dobre odpowiedzi z rzędu w quizach } ≥ 3 = znak opanowany (błąd zeruje)
 // hardWords: [słowo], hardWordsAt: { [słowo]: timestamp }  trudne słowa (zakładka Trudne → Słowa)
 // wordOkRun: { [słowo]: dobre z rzędu }       opanowanie słów (osobno od znaków)
+// challenges: [{ id, from, h, mode, day, at, done, ok, doneAt }]  wyzwania dnia OTRZYMANE przez ten profil
+//            (zapisuje je nadawca w profilu odbiorcy; odbiorca uzupełnia wynik; nadawca czyta wynik stąd)
+// seenRes:  [id]                                  wyniki wysłanych wyzwań, które nadawca już widział (komunikat raz)
+// priority: [hanzi]                               znaki po błędzie w wyzwaniu: trafiają do najbliższego ćwiczenia
 // custom:   [{ id, hanzi, pinyin, en, pl, note }] własne fiszki
 // srs:      { [key]: { box, due } }              powtórki (key = hanzi lub „c:<id>”)
 // activity: { 'YYYY-MM-DD': liczba ocenionych kart }
@@ -33,7 +37,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -172,6 +176,11 @@ export function mergeState(a, b, tsA, tsB) {
   out.hardWords = [...new Set([...(a.hardWords || []), ...(b.hardWords || [])])];
   out.hardWordsAt = {};
   for (const w of out.hardWords) { const t = Math.max(a.hardWordsAt?.[w] || 0, b.hardWordsAt?.[w] || 0); if (t) out.hardWordsAt[w] = t; }
+  // Wyzwania: suma po id; rozwiązana wersja wygrywa (wynik od odbiorcy). Ostatnie 40.
+  const ch = new Map();
+  for (const c of [...(a.challenges || []), ...(b.challenges || [])]) { const o = ch.get(c.id); if (!o || (c.done && !o.done)) ch.set(c.id, c); }
+  out.challenges = [...ch.values()].sort((x, y) => x.at - y.at).slice(-40);
+  out.seenRes = [...new Set([...(a.seenRes || []), ...(b.seenRes || [])])].slice(-60);
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
   out.custom = [...(a.custom || []), ...(b.custom || [])].filter((c) => !ids.has(c.id) && ids.add(c.id));
@@ -246,6 +255,61 @@ export function toggleHardWord(w) {
 }
 export const wordMastery = (w) => Math.min(MASTER_RUN, state.wordOkRun?.[w] || 0);
 export const isWordMastered = (w) => wordMastery(w) >= MASTER_RUN;
+
+// ——— Wyzwanie dnia (wysyłane drugiemu profilowi raz dziennie) ———
+const challengeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// Czy dziś już wysłałem wyzwanie (do kogokolwiek)?
+export function sentToday() {
+  const today = dayStamp();
+  return PROFILE_IDS.some((id) => id !== me && (db.profiles[id].state.challenges || []).some((c) => c.from === me && c.day === today));
+}
+// Moje ostatnio wysłane wyzwanie (do pokazania statusu na Starcie).
+export function lastSent() {
+  let best = null;
+  for (const id of PROFILE_IDS) {
+    if (id === me) continue;
+    for (const c of db.profiles[id].state.challenges || []) if (c.from === me && (!best || c.at > best.at)) best = { ...c, to: id };
+  }
+  return best;
+}
+// Zapis wyzwania w profilu odbiorcy. ts podbijamy tylko o 1 ponad wersję z chmury: przy scalaniu prawdziwe zmiany
+// odbiorcy (ts = czas) wygrywają w polach pojedynczych, a wyzwanie dochodzi przez sumę list.
+export function sendChallenge(to, h, mode) {
+  const r = db.profiles[to];
+  if (!r || to === me) return null;
+  const c = { id: challengeId(), from: me, h, mode, day: dayStamp(), at: Date.now(), done: false };
+  r.state.challenges = [...(r.state.challenges || []), c].slice(-40);
+  r.ts = Math.max(r.ts, r.base + 1);
+  persist();
+  emit('local');
+  return c;
+}
+export const pendingChallenge = () => (state.challenges || []).find((c) => !c.done) || null;
+// Odpowiedź odbiorcy: wynik w wyzwaniu; błąd → znak do kolejki priorytetowej.
+export function finishChallenge(id, ok) {
+  const c = (state.challenges || []).find((x) => x.id === id);
+  if (!c || c.done) return;
+  Object.assign(c, { done: true, ok, doneAt: Date.now() });
+  if (!ok) state.priority = [...new Set([...(state.priority || []), c.h])];
+  save();
+}
+// Nowe wyniki moich wyzwań, których jeszcze nie widziałem (oznacza je jako widziane).
+export function takeNewResults() {
+  const seen = new Set(state.seenRes || []);
+  const out = [];
+  for (const id of PROFILE_IDS) {
+    if (id === me) continue;
+    for (const c of db.profiles[id].state.challenges || []) if (c.from === me && c.done && !seen.has(c.id)) out.push({ ...c, to: id });
+  }
+  if (out.length) { state.seenRes = [...(state.seenRes || []), ...out.map((c) => c.id)].slice(-60); save(); }
+  return out;
+}
+export function takePriority() {
+  const p = state.priority || [];
+  if (p.length) { state.priority = []; save(); }
+  return p;
+}
 
 export function isHard(h) { return state.hard.includes(h); }
 

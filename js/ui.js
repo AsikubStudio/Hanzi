@@ -4,7 +4,7 @@ import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallSta
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
-import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered } from './store.js';
+import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
@@ -337,6 +337,85 @@ export function tierBodyHTML(n) {
       : '<p class="hint">Wszystkie znaki z tego poziomu są już znane.</p>'}`;
 }
 
+// ——— Wyzwanie dnia: czerwona koperta 红包 ———
+export const CHALLENGE_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
+const MODE_NAME = Object.fromEntries(CHALLENGE_MODES);
+const hongbao = (cls = '') => `<span class="hongbao ${cls}" aria-hidden="true"><i class="hb-flap"></i><b class="hb-seal">福</b></span>`;
+const nameOf = (id) => esc(profileInfo(id).name);
+
+function challengeCardHTML() {
+  const me = currentId();
+  const peers = PROFILE_IDS.filter((id) => id !== me);
+  if (!peers.length) return '';
+  const pend = pendingChallenge();
+  if (pend) {
+    return `<section class="chal-card"><div class="chal-ic">${hongbao('wiggle')}</div>
+      <div class="chal-t"><b>Wyzwanie od: ${nameOf(pend.from)}</b><span>Czeka na Twoją odpowiedź</span></div>
+      <button class="btn primary chal-go" type="button" data-act="challenge-open">Otwórz</button></section>`;
+  }
+  const last = lastSent();
+  if (sentToday() && last) {
+    const st = !last.done ? `<span>Wysłane <b lang="zh">${esc(last.h)}</b> · czeka na odpowiedź</span>`
+      : `<span class="${last.ok ? 'chal-ok' : 'chal-bad'}">${nameOf(last.to)}: <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : 'źle ✗'}</span>`;
+    return `<section class="chal-card done"><div class="chal-ic">${hongbao()}</div>
+      <div class="chal-t"><b>Wyzwanie dnia: ${nameOf(last.to)}</b>${st}<small>Kolejne jutro</small></div></section>`;
+  }
+  const to = peers[0];
+  const n = Object.keys(peerState(to).known || {}).length;
+  const prev = last?.done ? `<small class="${last.ok ? 'chal-ok' : 'chal-bad'}">Ostatnio ${nameOf(last.to)}: <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : 'źle ✗'}</small>` : '';
+  return `<section class="chal-card"><div class="chal-ic">${hongbao(n ? 'wiggle' : '')}</div>
+    <div class="chal-t"><b>Wyzwanie dnia</b><span>${n ? `Sprawdź, czy ${nameOf(to)} pamięta jeden znak` : `${nameOf(to)} nie ma jeszcze znanych znaków`}</span>${prev}</div>
+    ${n ? `<button class="btn primary chal-go" type="button" data-act="challenge-pick" data-to="${to}">Wyślij</button>` : ''}</section>`;
+}
+
+// Arkusz wyboru: znane znaki odbiorcy (bardzo trudne na karmazynowo, opanowane na złoto), tryb odpytania.
+export function challengeSheetView(to, sel, mode) {
+  const p = peerState(to) || {};
+  const vh = new Set(p.vhard || []);
+  const list = CHARS.filter((c) => p.known?.[c.hanzi]);
+  const tiles = list.map((c) => {
+    const m = (p.okRun?.[c.hanzi] || 0) >= MASTER_RUN;
+    const cls = vh.has(c.hanzi) ? ' c-vhard' : m ? ' c-master' : '';
+    return `<button class="tile chal-tile${cls}${sel === c.hanzi ? ' sel' : ''}" type="button" data-act="challenge-sel" data-h="${esc(c.hanzi)}" aria-pressed="${sel === c.hanzi}"
+      aria-label="${esc(c.hanzi)} ${esc(c.pinyin)}${vh.has(c.hanzi) ? ', bardzo trudny' : m ? ', opanowany' : ''}"><span class="hz" lang="zh">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span></button>`;
+  }).join('');
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-chal" role="dialog" aria-modal="true" aria-label="Wyzwanie dla: ${nameOf(to)}">
+      <div class="grab" aria-hidden="true"></div>
+      <h2>${hongbao()}Wyzwanie dla: ${nameOf(to)}</h2>
+      <p class="muted">Wybierz jeden z jej/jego znanych znaków i sposób odpytania. Dobra odpowiedź przybliża opanowanie, zła je zeruje, a znak wraca w najbliższym ćwiczeniu.</p>
+      <div class="chips" role="group" aria-label="Sposób odpytania">${CHALLENGE_MODES.map(([m, l]) => chip(l, mode === m, 'challenge-mode', `data-m="${m}"`)).join('')}</div>
+      <p class="chal-legend"><i class="lg-vh"></i>bardzo trudne <i class="lg-m"></i>opanowane</p>
+      <div class="grid chal-grid">${tiles}</div>
+      <div class="btn-col">
+        <button class="btn primary" type="button" data-act="challenge-send" ${sel ? '' : 'disabled'}>${sel ? `Wyślij <span lang="zh">${esc(sel)}</span> · ${MODE_NAME[mode]}` : 'Wybierz znak'}</button>
+        <button class="btn" type="button" data-act="close-sheet">Anuluj</button>
+      </div>
+    </section>`;
+}
+
+// Ekran otwarcia koperty (pełny ekran, nie do zamknięcia). Znaku nie pokazujemy (byłby podpowiedzią przy słuchu i pisaniu).
+export function challengeIntroView(c) {
+  return `<div class="chal-intro">
+      <p class="chal-from">Wyzwanie od: ${nameOf(c.from)}</p>
+      <div class="chal-stage run">
+        <div class="chal-card-in"><span class="q">?</span><small>${MODE_NAME[c.mode] || ''}</small></div>
+        <div class="chal-env"></div><div class="chal-flap"></div><b class="chal-seal">福</b>
+        ${[[-90, -70], [85, -80], [-110, 10], [105, 0], [0, -115], [-50, -110], [55, -108], [-120, -40], [118, -45]].map(([x, y]) => `<i class="chal-sp" style="--x:${x}px;--y:${y}px"></i>`).join('')}
+      </div>
+      <div class="chal-start"><button class="btn primary" type="button" data-act="challenge-start">Odpowiedz</button></div>
+    </div>`;
+}
+
+export function challengeDoneView(c, ok) {
+  return `<div class="chal-intro">
+      <p class="chal-from">Wyzwanie od: ${nameOf(c.from)}</p>
+      <div class="chal-result ${ok ? 'ok' : 'bad'}"><span class="hz" lang="zh">${esc(c.h)}</span><b>${ok ? 'Dobrze!' : 'Tym razem nie'}</b>
+        <small>${ok ? 'Znak przybliża się do opanowania.' : 'Opanowanie wyzerowane. Znak wróci w najbliższym ćwiczeniu.'}</small></div>
+      <div class="chal-start"><button class="btn primary" type="button" data-act="challenge-close">Zamknij</button></div>
+    </div>`;
+}
+
 export function homeView(ui) {
   const known = knownCount();
   const total = CHARS.length;
@@ -382,6 +461,7 @@ export function homeView(ui) {
       <div class="stat"><b>${due}</b><span>do powtórki</span></div>
     </section>
     ${streakTile(st, Boolean(state.activity[dayStamp()]))}
+    ${challengeCardHTML()}
     <section>
       <h2>Poziomy HSK</h2>
       <div class="levels">${levels}</div>
