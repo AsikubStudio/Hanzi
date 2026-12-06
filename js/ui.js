@@ -342,7 +342,7 @@ export function tierBodyHTML(n) {
 function heroBadgesHTML() {
   const list = earnedBadges();
   if (!list.length) return '';
-  return `<div class="hero-badges" role="group" aria-label="Zdobyte odznaki">${list.map((b) => `<button class="hb-badge${state.badges[b.id]?.fresh ? ' fresh' : ''}" type="button" data-act="badge-open" data-id="${b.id}" aria-label="Odznaka: ${b.name}">${b.svg}</button>`).join('')}</div>`;
+  return `<div class="hero-badges" role="group" aria-label="Zdobyte odznaki">${list.map((b) => `<button class="hb-badge" type="button" data-act="badge-open" data-id="${b.id}" aria-label="Odznaka: ${b.name}">${b.svg}</button>`).join('')}</div>`;
 }
 export function badgeSheetView(id) {
   const b = BADGE[id];
@@ -399,11 +399,14 @@ export function hintSheetView(to, h) {
     </form>`;
 }
 // Złota karteczka w quizie pisemnym (zamiast podpowiedzi ze zdaniem): pokazuje się po dotknięciu.
-function lifeHintHTML(c) {
+// Przycisk i karteczka osobno: w quizie pisemnym obok przycisku „Podpowiedź: zdanie” (oba dostępne).
+function lifeHintBtnHTML(c) {
   const x = !c.word && activeHint(c.hanzi);
-  if (!x) return '';
-  return `<button class="mhint-btn life-btn" type="button" data-act="life-hint" data-id="${esc(x.id)}">${ICONS.bulb}Wskazówka od: ${nameOf(x.from)}</button>
-    <p class="life-note" id="life-note" hidden><b>Wskazówka od: ${nameOf(x.from)}</b> ${esc(x.text)}</p>`;
+  return x ? `<button class="mhint-btn life-btn" type="button" data-act="life-hint" data-id="${esc(x.id)}">${ICONS.bulb}Wskazówka od: ${nameOf(x.from)}</button>` : '';
+}
+function lifeNoteHTML(c) {
+  const x = !c.word && activeHint(c.hanzi);
+  return x ? `<p class="life-note" id="life-note" hidden><b>Wskazówka od: ${nameOf(x.from)}</b> ${esc(x.text)}</p>` : '';
 }
 export const flashHintHTML = (c) => {
   const x = !c.word && !c.key?.startsWith('c:') && activeHint(c.hanzi);
@@ -1331,7 +1334,7 @@ export function quizAskView(Q) {
       <div class="field"><span id="tone-label">2. ${word ? 'Tony sylab' : 'Ton'}</span>
         ${tones}
       </div>
-      ${lifeHintHTML(c) || meaningHint(c)}
+      <div class="hint-row">${meaningHint(c)}${lifeHintBtnHTML(c)}</div>${lifeNoteHTML(c)}
       <label>3. Znaczenie (po polsku lub angielsku)
         <input id="qz-mean" name="meaning" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="np. koń">
       </label>
