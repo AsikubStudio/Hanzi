@@ -4,6 +4,7 @@ import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallSta
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems } from './srs.js';
+import { knownAt, hardAt, isRecent } from './store.js';
 import { search } from './search.js';
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
@@ -22,6 +23,8 @@ export const ICONS = {
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  sort: svg('<path d="M7 4v16M4 7l3-3 3 3"/><path d="M17 20V4M14 17l3 3 3-3"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
@@ -147,10 +150,11 @@ export function glowOf(h, n) {
   return { cls: '', html: '' };
 }
 
-const tile = (c, locked = false) => {
+// isNew: kropka „nowe” (znak dodany do znanych / trudnych w ostatnich 7 dniach; tylko w tych zakładkach).
+const tile = (c, locked = false, isNew = false) => {
   const g = glowOf(c.hanzi, 2);
   return `<button class="tile${isHard(c.hanzi) ? ' is-hard' : isKnown(c.hanzi) ? ' is-known' : ''}${locked ? ' is-locked' : ''}${g.cls}" type="button" data-act="open" data-h="${esc(c.hanzi)}"${isVHard(c.hanzi) ? ' aria-description="bardzo trudny"' : ''}>
-    <span class="hz">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span>${g.html}
+    <span class="hz">${esc(c.hanzi)}</span><span class="py">${esc(c.pinyin)}</span>${g.html}${isNew ? '<i class="tile-new" aria-hidden="true"></i><span class="sr-only">, nowy</span>' : ''}
   </button>`;
 };
 
@@ -384,6 +388,14 @@ export function homeView(ui) {
 
 // ——— Znane ———
 export const QUIZ_SIZES = ['10', '30', '50', 'custom'];
+export const NEWEST_SIZES = ['10', 'custom']; // przy włączonym zegarze „Najnowsze”
+
+// Zegar „Najnowsze” w rogu panelu ćwiczeń (włączony = quiz bierze ostatnio dodane znaki).
+const newestBtn = (on, act, what) => `<button class="newest-btn${on ? ' on' : ''}" type="button" data-act="${act}" aria-pressed="${on}"
+    aria-label="${on ? `Odpytuj z najnowszych ${what}. Wyłącz, by losować` : `Odpytuj tylko z najnowszych ${what}`}">${ICONS.clock}<span>Najnowsze</span></button>`;
+// Ikona sortowania obok lupy: przełącza kolejność listy (wg HSK ↔ od najnowszych).
+const sortBtn = (on, act) => `<button class="icon-btn${on ? ' on' : ''}" type="button" data-act="${act}" aria-pressed="${on}"
+    aria-label="${on ? 'Sortowanie: od najnowszych. Przełącz na kolejność HSK' : 'Sortuj od najnowszych'}" title="${on ? 'Od najnowszych' : 'Wg HSK'}">${ICONS.sort}</button>`;
 export const QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
 const QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie', write: 'Zacznij pisanie' };
 const LISTEN_CHIPS = [['mix', 'Mieszane'], ['py', 'Pinyin'], ['hz', 'Znak'], ['pl', 'Znaczenie']];
@@ -400,10 +412,11 @@ export function knownGridHTML(ui) {
     ? search(ui.knownQuery).filter((c) => isKnown(c.hanzi))
     : CHARS.filter((c) => isKnown(c.hanzi));
   if (ui.knownLevel) list = list.filter((c) => c.hsk === ui.knownLevel);
+  if (ui.knownSort === 'new') list = [...list].sort((a, b) => knownAt(b.hanzi) - knownAt(a.hanzi));
   if (!list.length) {
     return `<div class="empty small"><p>${ui.knownQuery.trim() ? `Wśród znanych nie ma wyników dla „${esc(ui.knownQuery)}”.` : 'Brak znanych znaków na tym poziomie.'}</p></div>`;
   }
-  return `<div class="grid">${list.map((c) => tile(c)).join('')}</div>`;
+  return `<div class="grid">${list.map((c) => tile(c, false, isRecent(knownAt(c.hanzi)))).join('')}</div>`;
 }
 
 export function knownView(ui) {
@@ -417,23 +430,23 @@ export function knownView(ui) {
       <div class="empty"><p>Tu pojawią się znaki, które już znasz.</p><a class="btn" href="#/home">Wróć na Start</a></div>`;
   }
 
-  const sizeChips = QUIZ_SIZES.map((n) =>
+  const sizeChips = (ui.quizNewest ? NEWEST_SIZES : QUIZ_SIZES).map((n) =>
     chip(n === 'custom' ? 'Własna' : n, ui.quizSize === n, 'quiz-size', `data-n="${n}"`)).join('');
 
-  const lupa = `<button class="icon-btn${ui.knownSearchOpen ? ' on' : ''}" type="button" data-act="known-search" aria-pressed="${ui.knownSearchOpen}" aria-label="Szukaj wśród znanych">${ICONS.search}</button>`;
+  const lupa = `<button class="icon-btn${ui.knownSearchOpen ? ' on' : ''}" type="button" data-act="known-search" aria-pressed="${ui.knownSearchOpen}" aria-label="Szukaj wśród znanych">${ICONS.search}</button>${sortBtn(ui.knownSort === 'new', 'known-sort')}`;
 
   return `${header('Znane znaki', `<span class="count">${kc}</span>${lupa}`)}
     ${ui.knownSearchOpen ? `<div class="searchbox inline">${ICONS.search}
       <input id="kq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false"
         placeholder="Szukaj wśród znanych" value="${esc(ui.knownQuery)}" aria-label="Szukaj wśród znanych znaków"></div>` : ''}
     <section class="panel quiz-setup">
-      <h2>Odpytaj się</h2>
+      <h2>Odpytaj się</h2>${newestBtn(Boolean(ui.quizNewest), 'quiz-newest', 'znanych')}
       <div class="chips" role="group" aria-label="Rodzaj quizu">${QUIZ_MODES.map(([m, l]) => chip(l, ui.quizMode === m, 'quiz-mode', `data-m="${m}"`)).join('')}</div>
       ${ui.quizMode === 'listen' ? `<div class="chips" role="group" aria-label="Rodzaj pytań">${LISTEN_CHIPS.map(([m, l]) => chip(l, ui.listenType === m, 'listen-type', `data-m="${m}"`)).join('')}</div>` : ''}
       <div class="chips" role="group" aria-label="Liczba znaków w quizie">${sizeChips}</div>
       ${ui.quizSize === 'custom' ? `<label class="num">Liczba znaków (1–${kc})
         <input id="quiz-n" type="number" inputmode="numeric" min="1" max="${kc}" value="${esc(ui.quizCustom)}"></label>` : ''}
-      <div class="btn-row"><button class="btn primary" type="button" data-act="start-quiz">${QUIZ_START[ui.quizMode]} (${quizCount(ui)})</button></div>
+      <div class="btn-row"><button class="btn primary" type="button" data-act="start-quiz">${QUIZ_START[ui.quizMode]} (${quizCount(ui)}${ui.quizNewest ? ' najnowszych' : ''})</button></div>
     </section>
     <div class="chips" role="group" aria-label="Filtr poziomu">${chips}</div>
     <div id="known-grid">${knownGridHTML(ui)}</div>`;
@@ -445,22 +458,24 @@ export function hardGridHTML(ui) {
     ? search(ui.hardQuery).filter((c) => isHard(c.hanzi))
     : CHARS.filter((c) => isHard(c.hanzi));
   if (ui.hardLevel) list = list.filter((c) => c.hsk === ui.hardLevel);
-  list = [...list.filter((c) => isVHard(c.hanzi)), ...list.filter((c) => !isVHard(c.hanzi))]; // bardzo trudne na początku
+  if (ui.hardSort === 'new') list = [...list].sort((a, b) => hardAt(b.hanzi) - hardAt(a.hanzi));
+  else list = [...list.filter((c) => isVHard(c.hanzi)), ...list.filter((c) => !isVHard(c.hanzi))]; // bardzo trudne na początku
   if (!list.length) {
     return `<div class="empty small"><p>${ui.hardQuery.trim() ? `Wśród trudnych nie ma wyników dla „${esc(ui.hardQuery)}”.` : 'Brak trudnych znaków na tym poziomie.'}</p></div>`;
   }
-  return `<div class="grid">${list.map((c) => tile(c)).join('')}</div>`;
+  return `<div class="grid">${list.map((c) => tile(c, false, isRecent(hardAt(c.hanzi)))).join('')}</div>`;
 }
 
 export const HARD_MODES = [['cards', 'Fiszki'], ['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
 // Liczba kart w ćwiczeniu trudnych: Wszystkie / 10 / 30 / 50 / Własna (jak w „Odpytaj się”).
 export const HARD_SIZES = ['all', '10', '30', '50', 'custom'];
+const HARD_NEWEST_SIZES = ['10', 'custom'];
 export function hardCap(ui, n) {
   if (!n || ui.hardSize === 'all') return n;
   const k = ui.hardSize === 'custom' ? Math.max(1, parseInt(ui.hardCustom, 10) || 1) : Number(ui.hardSize);
   return Math.min(n, k);
 }
-export const hardLabel = (ui, vh, n) => `${vh ? 'Ćwicz b. trudne' : 'Ćwicz trudne'} (${hardCap(ui, n)})`;
+export const hardLabel = (ui, vh, n) => `${vh ? 'Ćwicz b. trudne' : 'Ćwicz trudne'} (${hardCap(ui, n)}${ui.hardNewest && !vh ? ' najnowszych' : ''})`;
 const VHARD_START = { cards: 'Ćwicz b. trudne', text: 'Ćwicz b. trudne', listen: 'Ćwicz b. trudne', write: 'Ćwicz b. trudne' };
 const HARD_START = { cards: 'Ćwicz trudne', text: 'Ćwicz trudne', listen: 'Ćwicz trudne', write: 'Ćwicz trudne' }; // tryb widać na chipie
 
@@ -473,7 +488,7 @@ export function hardView(ui) {
   const levels = LEVELS.filter((l) => hardChars.some((c) => c.hsk === l.n));
   const chips = [chip('Wszystkie', !ui.hardLevel, 'hard-level', 'data-lv="0"'),
     ...levels.map((l) => chip(l.label, ui.hardLevel === l.n, 'hard-level', `data-lv="${l.n}"`))].join('');
-  const lupa = `<button class="icon-btn${ui.hardSearchOpen ? ' on' : ''}" type="button" data-act="hard-search" aria-pressed="${ui.hardSearchOpen}" aria-label="Szukaj wśród trudnych">${ICONS.search}</button>`;
+  const lupa = `<button class="icon-btn${ui.hardSearchOpen ? ' on' : ''}" type="button" data-act="hard-search" aria-pressed="${ui.hardSearchOpen}" aria-label="Szukaj wśród trudnych">${ICONS.search}</button>${sortBtn(ui.hardSort === 'new', 'hard-sort')}`;
 
   const customList = custom.map((c) => `<li class="row"><div class="row-main"><span class="hz-sm">${esc(c.hanzi)}</span><span><b>${esc(c.pinyin)}</b><small>${esc(c.pl || c.en)}</small></span></div>
       <button class="icon-btn" data-act="del-custom" data-id="${esc(c.key.slice(2))}" aria-label="Usuń fiszkę ${esc(c.hanzi)}">${ICONS.close}</button></li>`).join('');
@@ -483,10 +498,10 @@ export function hardView(ui) {
       <input id="hq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false"
         placeholder="Szukaj wśród trudnych" value="${esc(ui.hardQuery)}" aria-label="Szukaj wśród trudnych znaków"></div>` : ''}
     <section class="panel quiz-setup">
-      <h2>Ćwicz trudne</h2>
+      <h2>Ćwicz trudne</h2>${newestBtn(Boolean(ui.hardNewest), 'hard-newest', 'trudnych')}
       <div class="chips" role="group" aria-label="Rodzaj ćwiczenia">${HARD_MODES.map(([m, l]) => chip(l, mode === m, 'hard-mode', `data-m="${m}"`)).join('')}</div>
       ${mode === 'listen' ? `<div class="chips" role="group" aria-label="Rodzaj pytań">${LISTEN_CHIPS.map(([m, l]) => chip(l, ui.listenType === m, 'listen-type', `data-m="${m}"`)).join('')}</div>` : ''}
-      <div class="chips" role="group" aria-label="Liczba kart">${HARD_SIZES.map((n) => chip(n === 'all' ? 'Wszystkie' : n === 'custom' ? 'Własna' : n, ui.hardSize === n, 'hard-size', `data-n="${n}"`)).join('')}</div>
+      <div class="chips" role="group" aria-label="Liczba kart">${(ui.hardNewest ? HARD_NEWEST_SIZES : HARD_SIZES).map((n) => chip(n === 'all' ? 'Wszystkie' : n === 'custom' ? 'Własna' : n, ui.hardSize === n, 'hard-size', `data-n="${n}"`)).join('')}</div>
       ${ui.hardSize === 'custom' ? `<label class="num">Liczba kart (1–${total})
         <input id="hard-n" type="number" inputmode="numeric" min="1" max="${total}" value="${esc(ui.hardCustom)}"></label>` : ''}
       <div class="btn-row"><button class="btn primary" type="button" data-act="study-hard" ${total ? '' : 'disabled'}>${total ? hardLabel(ui, false, total) : 'Brak trudnych znaków'}</button>${vhardDeck().length ? `<button class="btn primary vh-btn" type="button" data-act="study-vhard">${hardLabel(ui, true, vhardDeck().length)}</button>` : ''}</div>

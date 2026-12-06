@@ -1,6 +1,6 @@
 // Prosty system Leitnera: 5 pudełek, im wyższe, tym rzadziej karta wraca.
 import { CHARS, BY_HANZI } from './data.js';
-import { state, save, dayStamp, isKnown } from './store.js';
+import { state, save, dayStamp, isKnown, addHard, knownAt, hardAt } from './store.js';
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 16, 35]; // indeks = numer pudełka
 
@@ -17,7 +17,7 @@ export function grade(key, ok) {
     else {
       state.missRun[key] = (state.missRun[key] || 0) + 1;
       if (state.missRun[key] >= VHARD_RUN && !state.vhard.includes(key)) {
-        if (!state.hard.includes(key)) state.hard = [...state.hard, key];
+        addHard(key);
         state.vhard = [...state.vhard, key];
         res = 'vhard';
       }
@@ -98,7 +98,20 @@ export function learnDeck(level, size = 20) {
   return CHARS.filter((c) => c.hsk === level && !isKnown(c.hanzi)).slice(0, size).map(fromChar);
 }
 
-// Quiz: losowe znane znaki.
-export function quizDeck(size) {
-  return knownDeck({ size });
+// Quiz: losowe znane znaki albo `size` ostatnio dodanych (newest), w losowej kolejności.
+export function quizDeck(size, newest = false) {
+  if (!newest) return knownDeck({ size });
+  const pool = CHARS.filter((c) => isKnown(c.hanzi)).sort((a, b) => knownAt(b.hanzi) - knownAt(a.hanzi));
+  return shuffle(pool.slice(0, size).map(fromChar));
+}
+
+// Kiedy element talii trafił do trudnych: znak z bazy wg hardAt, własna fiszka wg czasu w jej id (Date.now w base36).
+export function hardItemAt(item) {
+  if (item.key.startsWith('c:')) return parseInt(item.key.slice(2), 36) || 0;
+  return hardAt(item.hanzi);
+}
+
+// `k` najnowszych z talii trudnych, w losowej kolejności.
+export function newestOf(deck, k) {
+  return shuffle([...deck].sort((a, b) => hardItemAt(b) - hardItemAt(a)).slice(0, k));
 }

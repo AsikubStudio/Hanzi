@@ -854,3 +854,22 @@ body.in-picker { overflow: hidden; }
 .egg-ember i { background: #ff8a8a; box-shadow: 0 0 6px 2px #9b0f24; }
 @keyframes egg-spark { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
 @media (prefers-reduced-motion: reduce) { .egg i { display: none; } .egg, .egg span { animation: none !important; opacity: 1; } }
+
+/* ——— v0.28: „Najnowsze” — zegar w rogu panelu quizu, sortowanie list, kropka „nowe” na kafelku ——— */
+.quiz-setup { position: relative; }
+.quiz-setup h2 { padding-right: 130px; }
+.newest-btn {
+  position: absolute; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 5px;
+  height: 32px; padding: 0 11px 0 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: transparent; color: var(--ink-2); font: inherit; font-size: .8rem; cursor: pointer;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.newest-btn .ico { width: 16px; height: 16px; }
+.newest-btn:hover { border-color: var(--chip-bg); color: var(--ink); }
+.newest-btn.on { background: var(--chip-bg); border-color: var(--chip-bg); color: var(--chip-ink); }
+@media (max-width: 360px) { .newest-btn span { display: none; } .newest-btn { padding: 0 8px; } .quiz-setup h2 { padding-right: 48px; } }
+.tile { position: relative; }
+.tile-new {
+  position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--chip-bg); box-shadow: 0 0 0 2px var(--surface);
+}

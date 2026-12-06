@@ -6,7 +6,7 @@ import {
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
-import { grade as gradeRaw, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck } from './srs.js';
+import { grade as gradeRaw, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer } from './quiz.js';
 import { BY_WORD } from './words.js';
@@ -41,6 +41,8 @@ const ui = {
   quizSize: '10',
   quizCustom: '15',
   quizMode: 'text', hardMode: 'cards', hardSize: 'all', hardCustom: '10',
+  quizNewest: false, hardNewest: false, // zegar „Najnowsze”: quiz z ostatnio dodanych
+  knownSort: 'hsk', hardSort: 'hsk', // kolejność listy: 'hsk' | 'new'
   listenType: 'mix',
   openTiers: new Set(),
   hardLevel: 0,
@@ -150,9 +152,11 @@ function grade(key, ok) {
   if (gradeRaw(key, ok) === 'vhard') toast(`${key} jest teraz bardzo trudny`);
 }
 
-// Przycięcie talii trudnych do wybranej liczby; bardzo trudne mają pierwszeństwo, potem talia jest tasowana.
+// Przycięcie talii trudnych do wybranej liczby. Z zegarem „Najnowsze”: ostatnio dodane;
+// bez niego bardzo trudne mają pierwszeństwo. Potem talia jest tasowana.
 function capHard(deck) {
   const k = hardCap(ui, deck.length);
+  if (ui.hardNewest) return newestOf(deck, k);
   if (k >= deck.length) return deck;
   const vh = deck.filter((c) => isVHard(c.hanzi));
   const rest = deck.filter((c) => !isVHard(c.hanzi));
@@ -716,7 +720,19 @@ const ACTIONS = {
     if (ui.knownSearchOpen) $('#kq')?.focus({ preventScroll: true });
   },
   'quiz-size': (el) => { ui.quizSize = el.dataset.n; render({ keepScroll: true }); },
-  'start-quiz': () => startQuiz(quizDeck(quizCount(ui)), ui.quizMode),
+  'start-quiz': () => startQuiz(quizDeck(quizCount(ui), ui.quizNewest), ui.quizMode),
+  'quiz-newest': () => {
+    ui.quizNewest = !ui.quizNewest;
+    if (ui.quizNewest && !['10', 'custom'].includes(ui.quizSize)) ui.quizSize = '10';
+    render({ keepScroll: true });
+  },
+  'hard-newest': () => {
+    ui.hardNewest = !ui.hardNewest;
+    if (ui.hardNewest && !['10', 'custom'].includes(ui.hardSize)) ui.hardSize = '10';
+    render({ keepScroll: true });
+  },
+  'known-sort': () => { ui.knownSort = ui.knownSort === 'new' ? 'hsk' : 'new'; render({ keepScroll: true }); toast(ui.knownSort === 'new' ? 'Od najnowszych' : 'Kolejność HSK'); },
+  'hard-sort': () => { ui.hardSort = ui.hardSort === 'new' ? 'hsk' : 'new'; render({ keepScroll: true }); toast(ui.hardSort === 'new' ? 'Od najnowszych' : 'Kolejność HSK'); },
   'quiz-mode': (el) => { ui.quizMode = el.dataset.m; render({ keepScroll: true }); },
   'listen-type': (el) => { ui.listenType = el.dataset.m; render({ keepScroll: true }); },
   'listen-pick': (el) => listenPick(Number(el.dataset.i)),
@@ -865,7 +881,7 @@ document.addEventListener('input', (e) => {
   } else if (id === 'quiz-n') {
     ui.quizCustom = e.target.value;
     const btn = $('[data-act="start-quiz"]');
-    if (btn) btn.textContent = `Zacznij quiz (${quizCount(ui)})`;
+    if (btn) btn.textContent = btn.textContent.replace(/\(\d+/, `(${quizCount(ui)}`); // zostaje nazwa trybu i „najnowszych”
   } else if (id === 'qz-py') {
     // Cyfra na końcu (np. „ma3”) ustawia ton, a pole zostaje z samą sylabą.
     const m = e.target.value.match(/^(.*?)([0-5])$/);

@@ -1,6 +1,7 @@
 // Stan aplikacji w localStorage. Jedno źródło prawdy: `state`.
 // known:    { [hanzi]: timestamp }              znaki opanowane
 // hard:     [hanzi]                              znaki z bazy dodane do „trudnych”
+// hardAt:   { [hanzi]: timestamp }              kiedy znak trafił do trudnych (sortowanie „od najnowszych”; starsze zapisy go nie mają)
 // vhard:    [hanzi]                              „bardzo trudne”: podzbiór trudnych (ręcznie albo po 3 błędach z rzędu)
 // missRun:  { [hanzi]: błędy z rzędu }          licznik do automatycznego „bardzo trudnego”
 // custom:   [{ id, hanzi, pinyin, en, pl, note }] własne fiszki
@@ -29,7 +30,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], vhard: [], missRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -162,6 +163,8 @@ export function mergeState(a, b, tsA, tsB) {
   out.known = { ...(b.known || {}), ...(a.known || {}) };
   for (const h of Object.keys(out.known)) out.known[h] = Math.max(a.known?.[h] || 0, b.known?.[h] || 0);
   out.hard = [...new Set([...(a.hard || []), ...(b.hard || [])])];
+  out.hardAt = {};
+  for (const h of out.hard) { const t = Math.max(a.hardAt?.[h] || 0, b.hardAt?.[h] || 0); if (t) out.hardAt[h] = t; }
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
   out.custom = [...(a.custom || []), ...(b.custom || [])].filter((c) => !ids.has(c.id) && ids.add(c.id));
@@ -234,12 +237,32 @@ export function toggleKnown(h) {
   save();
 }
 
+// Dodanie do trudnych z datą (bez zapisu; wołający zapisuje).
+export function addHard(h) {
+  if (isHard(h)) return;
+  state.hard = [...state.hard, h];
+  (state.hardAt ||= {})[h] = Date.now();
+}
+
+// Kiedy element trafił do znanych / trudnych (do sortowania „od najnowszych”).
+// Trudne bez daty (starsze zapisy) dostają swoją pozycję na liście, więc są starsze od każdego datowanego i zachowują kolejność.
+export function knownAt(h) { return state.known[h] || 0; }
+export function hardAt(h) {
+  const t = state.hardAt?.[h];
+  if (t) return t;
+  const i = state.hard.indexOf(h);
+  return i < 0 ? 0 : i + 1;
+}
+export const NEW_DAYS = 7;
+export const isRecent = (t) => t > Date.now() - NEW_DAYS * 864e5;
+
 export function toggleHard(h) {
   if (isHard(h)) {
     state.hard = state.hard.filter((x) => x !== h);
     state.vhard = state.vhard.filter((x) => x !== h); // bez trudnego nie ma bardzo trudnego
+    delete state.hardAt[h];
   } else {
-    state.hard = [...state.hard, h];
+    addHard(h);
   }
   save();
 }
@@ -248,7 +271,7 @@ export function toggleHard(h) {
 export function isVHard(h) { return state.vhard.includes(h); }
 export function setVHard(h, on) {
   if (on) {
-    if (!isHard(h)) state.hard = [...state.hard, h];
+    addHard(h);
     if (!isVHard(h)) state.vhard = [...state.vhard, h];
   } else {
     state.vhard = state.vhard.filter((x) => x !== h);
