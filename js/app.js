@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, setNote, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -18,7 +18,7 @@ import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
 import {
-  badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -84,6 +84,15 @@ function armIgnite() {
   for (const b of boxes) { b.querySelector('.lamp.ign')?.classList.add('go'); b.removeAttribute('data-ign'); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) armIgnite(); });
+
+// Po zapisie notatki: odśwież panel i kreski pod ołówkiem.
+function refreshNotes(box, h, open) {
+  if (!box) return;
+  const panel = box.querySelector('.notes-panel');
+  if (panel) { panel.innerHTML = notesInnerHTML(h); panel.hidden = !open; }
+  const btn = box.querySelector('.notes-btn');
+  if (btn) { btn.outerHTML = notesBtnHTML(h); const nb = box.querySelector('.notes-btn'); nb.classList.toggle('on', open); nb.setAttribute('aria-expanded', String(open)); }
+}
 
 // ——— Ratunek serii: iskra leci łukiem od przycisku do pustego lampionu, który zapala się od środka jak świeca ———
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1333,6 +1342,21 @@ const ACTIONS = {
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
     } finally { el.disabled = false; }
   },
+  'notes-toggle': (el) => {
+    const box = el.closest('.sheet, .session');
+    const panel = box?.querySelector('.notes-panel');
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    el.setAttribute('aria-expanded', String(!panel.hidden));
+    el.classList.toggle('on', !panel.hidden);
+    if (!panel.hidden) { panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  },
+  'note-edit': (el) => {
+    const panel = el.closest('.notes-panel');
+    if (!panel) return;
+    panel.innerHTML = notesInnerHTML(el.dataset.h, true);
+    panel.querySelector('input')?.focus();
+  },
   'rescue-open': (el) => {
     const info = rescueInfo(el.dataset.to, Number(el.dataset.off));
     if (info) openSheet(rescueSheetView(info));
@@ -1444,6 +1468,13 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  if (e.target.classList.contains('note-edit')) {
+    e.preventDefault();
+    const f = e.target, h = f.dataset.h;
+    setNote(h, f.elements.t.value);
+    refreshNotes(f.closest('.sheet, .session'), h, true);
+    return;
+  }
   if (e.target.id === 'hint-form') {
     e.preventDefault();
     const f = e.target;

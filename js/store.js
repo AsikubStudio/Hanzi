@@ -45,7 +45,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], notes: {}, badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -199,6 +199,9 @@ export function mergeState(a, b, tsA, tsB) {
   const sm = new Map();
   for (const x of [...(a.saved || []), ...(b.saved || [])]) { const o = sm.get(x.id); sm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown } : x); }
   out.saved = [...sm.values()].sort((x, y) => x.at - y.at);
+  // Notatki do znaków: nowsza wersja wygrywa (pusty tekst = usunięta, zostaje jako znacznik).
+  out.notes = { ...(b.notes || {}), ...(a.notes || {}) };
+  for (const k of Object.keys(out.notes)) { const x = a.notes?.[k], y = b.notes?.[k]; if (x && y) out.notes[k] = (y.at || 0) > (x.at || 0) ? y : x; }
   out.seenRes = [...new Set([...(a.seenRes || []), ...(b.seenRes || [])])].slice(-60);
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
@@ -263,6 +266,18 @@ export function isKnown(h) { return Boolean(state.known[h]); }
 export const MASTER_RUN = 3; // tyle dobrych odpowiedzi z rzędu w quizach (pisemny, ze słuchu, pisanie) daje opanowanie
 export const masteryOf = (h) => Math.min(MASTER_RUN, state.okRun?.[h] || 0);
 export const isMastered = (h) => masteryOf(h) >= MASTER_RUN;
+// Opanowany przez daną osobę (znany, nie trudny, 3 dobre z rzędu); przez oboje → złota płytka.
+export const masteredBy = (id, h) => { const s = peerState(id); return Boolean(s.known?.[h]) && !(s.hard || []).includes(h) && (s.okRun?.[h] || 0) >= MASTER_RUN; };
+export const masteredByAll = (h) => PROFILE_IDS.every((id) => masteredBy(id, h));
+
+// ——— Notatki do znaków (każdy swoje; widać notatki obu osób) ———
+export const noteOf = (id, h) => { const n = peerState(id).notes?.[h]; return n && n.t ? n : null; };
+export function setNote(h, text) {
+  const t = String(text || '').trim().slice(0, 120);
+  state.notes ||= {};
+  state.notes[h] = { t, at: Date.now() };
+  save();
+}
 
 // ——— Słowa: trudne i opanowanie (niezależne od znaków) ———
 export const isHardWord = (w) => (state.hardWords || []).includes(w);

@@ -4,7 +4,7 @@ import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallSta
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
-import { knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST, hintSentToday, stuckPeer, activeHint } from './store.js';
+import { masteredByAll, noteOf, knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST, hintSentToday, stuckPeer, activeHint } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
@@ -152,7 +152,7 @@ export function glowOf(h, n) {
   if (MYTHIC.has(h)) return { cls: ' mythic', html: sparks(n) + (vh ? '<i class="vh-badge" aria-hidden="true"></i>' : '') };
   if (vh) return { cls: ' vhard', html: embers(n + 1) };
   // Opanowane (znane, nie trudne): złota ramka z oddychającą poświatą (opóźnienie zależne od znaku, żeby nie pulsowały naraz).
-  if (isKnown(h) && !isHard(h) && isMastered(h)) return { cls: ' mastered', html: '', delay: ((h.codePointAt(0) * 37) % 45) / 10 };
+  if (isKnown(h) && !isHard(h) && isMastered(h)) return { cls: masteredByAll(h) ? ' mastered both' : ' mastered', html: '', delay: ((h.codePointAt(0) * 37) % 45) / 10 };
   return { cls: '', html: '' };
 }
 
@@ -1273,6 +1273,27 @@ function wordMasteryHTML(w) {
   return `<p class="mastery${n >= MASTER_RUN ? ' done' : ''}" title="${MASTER_RUN} dobre odpowiedzi z rzędu w quizie słów dają opanowanie; błąd zeruje"><span class="mastery-dots" aria-hidden="true">${dots}</span>${n >= MASTER_RUN ? 'Opanowane' : `Opanowanie ${n}/${MASTER_RUN}`}</p>`;
 }
 
+// ——— Notatki do znaku: ołówek (z kreskami w kolorach autorów) i zwijany panel na papierze ———
+const NOTE_IDS = () => { const me = currentId(); return [...PROFILE_IDS.filter((id) => id !== me), me].filter(Boolean); };
+export function notesBtnHTML(h) {
+  const marks = NOTE_IDS().filter((id) => noteOf(id, h)).map((id) => `<i class="nb-u nb-${id}"></i>`).join('');
+  return `<button class="notes-btn" type="button" data-act="notes-toggle" data-h="${esc(h)}" aria-expanded="false" aria-label="Notatki do znaku${marks ? ' (są notatki)' : ''}">${ICONS.pencil}<span class="nb-marks">${marks}</span></button>`;
+}
+export function notesInnerHTML(h, edit = false) {
+  const me = currentId();
+  const lines = NOTE_IDS().map((id) => {
+    const n = noteOf(id, h);
+    if (id === me) {
+      if (edit || !n) return `<form class="note-edit" data-h="${esc(h)}"><input name="t" maxlength="120" value="${n ? esc(n.t) : ''}" placeholder="Twoja notatka, np. skojarzenie" autocomplete="off" autocapitalize="sentences" class="nt-${id}" aria-label="Twoja notatka">
+        <button class="nb-save" type="submit">Zapisz</button></form>`;
+      return `<button class="note-l nt-${id} mine" type="button" data-act="note-edit" data-h="${esc(h)}">${avatarHTML(id, 'sm')}<span>${esc(n.t)}<small>Ty · dotknij, żeby zmienić</small></span></button>`;
+    }
+    return n ? `<div class="note-l nt-${id}">${avatarHTML(id, 'sm')}<span>${esc(n.t)}<small>${esc(profileInfo(id).name)}</small></span></div>` : '';
+  }).join('');
+  return lines;
+}
+export const notesPanelHTML = (h) => `<div class="notes-panel" data-h="${esc(h)}" hidden>${notesInnerHTML(h)}</div>`;
+
 export function sheetView(c) {
   const lv = LEVELS.find((l) => l.n === c.hsk);
   const known = isKnown(c.hanzi);
@@ -1285,7 +1306,8 @@ export function sheetView(c) {
         <figure class="wbox stroke-box" data-h="${esc(c.hanzi)}"><div class="wframe"></div><figcaption class="stroke-count">Kolejność kresek</figcaption></figure>
       </div>
       <p class="sheet-py">${esc(c.pinyin)}${speakBtn(c.hanzi)}</p>
-      <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p>${whoHTML(c.hanzi)}</div>
+      <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p>${whoHTML(c.hanzi)}${currentId() ? notesBtnHTML(c.hanzi) : ''}</div>
+      ${currentId() ? notesPanelHTML(c.hanzi) : ''}
       ${known ? masteryHTML(c.hanzi) : ''}
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(c.pl)}</dd></div><div><dt>English</dt><dd>${esc(c.en)}</dd></div></dl>
       ${sentenceHTML(c.hanzi)}
@@ -1475,7 +1497,7 @@ export function quizResultView(Q) {
     </div>
     <div class="stage quiz-stage">
       <div class="quiz-hz small${c.word ? ' is-word' : ''}" lang="zh">${esc(c.hanzi)}</div>
-      <p class="quiz-answer">${esc(c.pinyin)}${speakBtn(c.hanzi)}</p>
+      <p class="quiz-answer">${esc(c.pinyin)}${speakBtn(c.hanzi)}${!c.word && BY_HANZI.has(c.hanzi) ? notesBtnHTML(c.hanzi) : ''}</p>
       <p class="quiz-meaning">${esc(c.pl)} · ${esc(c.en)}</p>
     </div>
     <ul class="qrows">
@@ -1483,6 +1505,7 @@ export function quizResultView(Q) {
       ${c.word ? row('Tony', r.tone, r.tone.val.some((x) => x != null) ? toneTxt(r.tone.val) : '', toneTxt(r.tone.want)) : row('Ton', r.tone, r.tone.val ? TONE_LABEL[r.tone.val] : '', TONE_LABEL[t])}
       ${row('Znaczenie', r.meaning, r.meaning.val, `${c.pl}; ${c.en}`, overrideBtn, overrideTag)}
     </ul>
+    ${!c.word && BY_HANZI.has(c.hanzi) ? `<div class="q-notes">${notesPanelHTML(c.hanzi)}</div>` : ''}
     <div class="quiz-form"><button class="btn primary" type="button" data-act="quiz-next" id="qz-next">${last ? 'Zobacz wynik' : 'Dalej'}</button></div>`;
 }
 

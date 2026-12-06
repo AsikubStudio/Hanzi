@@ -1333,3 +1333,32 @@ body.in-story { overflow: hidden; }
 .sheet-rescue.done .rs-done { opacity: 1; transform: none; pointer-events: auto; }
 .rs-ok { padding: 12px; border-radius: 14px; background: rgba(63, 138, 106, .16); border: 1px solid #3f8a6a; font-weight: 600; }
 .rs-cv { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+
+/* ——— Notatki do znaków: ołówek z kreskami autorów, panel jak kartka papieru (ten sam we wszystkich motywach) ——— */
+.notes-btn { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; margin-left: 4px; border-radius: 50%; border: 1.5px solid var(--line); background: none; color: var(--ink-2); cursor: pointer; vertical-align: middle; }
+.notes-btn .ico { width: 17px; height: 17px; }
+.notes-btn.on { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.nb-marks { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; gap: 3px; pointer-events: none; }
+.nb-u { width: 7px; height: 2.5px; border-radius: 2px; }
+.nb-asia { background: #e0457f; }
+.nb-kuba { background: #1a1a1a; box-shadow: 0 0 0 1px rgba(255, 255, 255, .55); }
+.quiz-answer .notes-btn { margin-left: 8px; border-color: rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .8); }
+.quiz-answer .notes-btn.on { background: rgba(255, 255, 255, .12); color: #fff; }
+.notes-panel { width: 100%; margin: 12px 0 4px; padding: 12px 14px; border-radius: 14px; background: #f7f0e1; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); text-align: left; display: grid; gap: 10px; }
+.notes-panel[hidden] { display: none; }
+.note-l { display: grid; grid-template-columns: 24px 1fr; gap: 9px; align-items: start; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: italic 400 1.04rem/1.35 var(--serif); cursor: default; }
+.note-l.mine { cursor: pointer; }
+.note-l .av { --s: 24px; }
+.note-l small { display: block; margin-top: 2px; font: normal .72rem var(--sans); color: #7a6f5e; }
+.nt-asia { color: #c2185b; }
+.nt-kuba { color: #111; }
+.note-edit { display: flex; gap: 8px; align-items: center; }
+.note-edit input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px; border: 1.5px solid #d8ccb4; background: #fffaf0; font: italic 1rem var(--serif); }
+.note-edit input::placeholder { color: #9a8f7c; font-style: normal; font-family: var(--sans); font-size: .85rem; }
+.nb-save { padding: 9px 13px; border-radius: 10px; border: 0; background: #2f2a22; color: #fff; font-weight: 600; cursor: pointer; }
+.q-notes { padding: 0 18px; }
+
+/* ——— Znak opanowany przez oboje: złota płytka ——— */
+.tile.mastered.both, .tile.mastered.both.is-known { background: linear-gradient(160deg, #f6dc8e, #d9a441 55%, #b98126); border-color: #fbe7a6; }
+.tile.mastered.both .hz { color: #5a1a10; }
+.tile.mastered.both .py { color: #6b3a12; }
