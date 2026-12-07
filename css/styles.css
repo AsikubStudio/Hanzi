@@ -1488,3 +1488,22 @@ body.in-story { overflow: hidden; }
 .sq-ans-py { margin: 2px 0 0; opacity: .85; }
 .sq-ans-pl { margin: 6px 0 0; font-weight: 600; }
 .sq-reveal small { display: block; margin-top: 6px; opacity: .75; }
+
+/* ——— „Rozłącz ten telefon”: łańcuch z kłódką, 3 dotknięcia ——— */
+.sync-off { gap: 10px; }
+.sync-off .chain { width: 52px; height: 24px; overflow: visible; flex: none; }
+.sync-off .lk rect { fill: none; stroke: currentColor; stroke-width: 2.6; }
+.sync-off .lk, .sync-off .pad, .sync-off .shackle { transform-box: fill-box; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), opacity .35s; }
+.sync-off .shackle { fill: none; stroke: #d9ae55; stroke-width: 2.6; stroke-linecap: round; transform-origin: 100% 100%; }
+.sync-off .body { fill: #d9ae55; } .sync-off .hole { fill: var(--surface); }
+.sync-off.b1 .lk1 { transform: translate(-4px, 6px) rotate(-28deg); opacity: .45; }
+.sync-off.b2 .lk1, .sync-off.b3 .lk1 { transform: translate(-6px, 10px) rotate(-40deg); opacity: 0; }
+.sync-off.b2 .lk2 { transform: translate(-3px, 7px) rotate(24deg); opacity: .45; }
+.sync-off.b3 .lk2 { transform: translate(-4px, 12px) rotate(40deg); opacity: 0; }
+.sync-off.b3 .lk3 { transform: translate(2px, 12px) rotate(-30deg); opacity: 0; }
+.sync-off.b3 .shackle { transform: translateY(-3px) rotate(28deg); }
+.sync-off.b1, .sync-off.b2 { border-color: color-mix(in srgb, var(--hard, #d8423a) 55%, var(--line)); }
+.sync-off.b1 { animation: so-shake .3s; } .sync-off.b2 { animation: so-shake2 .3s; }
+@keyframes so-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes so-shake2 { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .sync-off, .sync-off * { animation: none !important; transition: none !important; } }

@@ -1229,7 +1229,13 @@ export function syncSheetView(status, code) {
       <div class="btn-col">
         <button class="btn" type="button" data-act="sync-copy">Skopiuj kod</button>
         <button class="btn primary" type="button" data-act="sync-now">Synchronizuj teraz</button>
-        <button class="btn" type="button" data-act="sync-off">Rozłącz ten telefon</button>
+        <button class="btn sync-off" type="button" data-act="sync-off" data-n="0" aria-label="Rozłącz ten telefon (dotknij 3 razy)">
+          <svg class="chain" viewBox="0 0 64 28" aria-hidden="true">
+            <g class="lk lk1"><rect x="2" y="9" width="16" height="10" rx="5"/></g>
+            <g class="lk lk2"><rect x="13" y="9" width="16" height="10" rx="5"/></g>
+            <g class="lk lk3"><rect x="24" y="9" width="16" height="10" rx="5"/></g>
+            <g class="pad"><path class="shackle" d="M44 13v-4a6 6 0 0 1 12 0v4"/><rect class="body" x="41" y="13" width="18" height="13" rx="3"/><circle class="hole" cx="50" cy="19" r="1.8"/></g>
+          </svg><span class="so-t">Rozłącz ten telefon</span></button>
       </div>`;
   }
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>

@@ -1300,7 +1300,22 @@ const ACTIONS = {
   'open-sync': () => openSheet(syncSheetView(getStatus(), getSyncCode())),
   'sync-new': () => { connect(newCode()); refreshSyncSheet(); },
   'sync-now': () => syncNow(),
-  'sync-off': () => { disconnect(); refreshSyncSheet(); },
+  // Rozłączenie wymaga 3 dotknięć w ciągu ~3 s: pękają kolejne ogniwa łańcucha, przy trzecim otwiera się kłódka.
+  'sync-off': (el) => {
+    const n = Number(el.dataset.n || 0) + 1;
+    clearTimeout(el._t);
+    el.dataset.n = n;
+    el.classList.remove('b1', 'b2', 'b3');
+    el.classList.add(`b${n}`);
+    const t = el.querySelector('.so-t');
+    if (n < 3) {
+      t.textContent = n === 1 ? 'Dotknij jeszcze 2 razy' : 'Jeszcze raz, żeby rozłączyć';
+      el._t = setTimeout(() => { el.dataset.n = 0; el.classList.remove('b1', 'b2'); t.textContent = 'Rozłącz ten telefon'; }, 3000);
+      return;
+    }
+    t.textContent = 'Rozłączono';
+    setTimeout(() => { disconnect(); refreshSyncSheet(); toast('Ten telefon jest rozłączony'); }, 650);
+  },
   'sync-copy': async () => {
     const code = prettyCode(getSyncCode());
     try { await navigator.clipboard.writeText(code); toast('Skopiowano kod'); } catch { toast(code); }
