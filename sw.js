@@ -1,5 +1,5 @@
 // Service worker: app shell w cache, działa offline. Podbij VERSION po każdej zmianie plików.
-const VERSION = 'bothanzi-v74';
+const VERSION = 'bothanzi-v75';
 const STROKES_PRECACHE = 700;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
@@ -12,7 +12,11 @@ self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(VERSION)
       .then(async (c) => {
-        await c.addAll(SHELL);
+        // Zawsze świeże pliki z serwera (z pominięciem pamięci podręcznej przeglądarki), a brak jednego pliku
+        // nie blokuje całej aktualizacji.
+        await Promise.all(SHELL.map(async (u) => {
+          try { const r = await fetch(new Request(u, { cache: 'reload' })); if (r.ok) await c.put(u, r); } catch { /* pomiń */ }
+        }));
         // Dane kresek (lista z tools/build-strokes.mjs): pierwsze STROKES_PRECACHE z listy od razu (animacje offline), reszta przy pierwszym użyciu.
         try {
           const res = await fetch('strokes/index.json');

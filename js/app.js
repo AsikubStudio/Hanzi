@@ -76,6 +76,7 @@ function render({ keepScroll = false } = {}) {
   watchUnlock();
   armIgnite();
   celebrate();
+  reloadIfIdle();
 }
 
 // ——— Świętowanie: Nowy Rok i urodziny (tylko Asia, raz), pochwała od drugiej osoby, kamień milowy znanych znaków ———
@@ -544,7 +545,7 @@ function redrawImport() {
 
 function closeSheet() {
   sheetEl.classList.remove('open');
-  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); armIgnite(); celebrate(); } }, 180);
+  setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); armIgnite(); celebrate(); reloadIfIdle(); } }, 180);
   lastFocus?.focus?.({ preventScroll: true });
 }
 
@@ -1769,6 +1770,26 @@ if (currentId()) {
 }
 initSync();
 
+// Aktualizacje: sprawdzaj nową wersję przy każdym powrocie do aplikacji i co 30 min; gdy nowa wersja przejmie
+// stronę, przeładuj ją (od razu albo po skończonej sesji/okienku), żeby nie trzeba było czyścić danych strony.
+var reloadPending = false; // var: render() może zajrzeć tu przed tą linią
+function reloadIfIdle() {
+  if (!reloadPending || S || Q || CHAL || STORY || !sheetEl.hidden || fxOpen()) return;
+  reloadPending = false;
+  try { sessionStorage.setItem('bothanzi:updated', '1'); } catch { /* ignoruj */ }
+  location.reload();
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* offline-cache opcjonalny */ });
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const check = () => reg.update().catch(() => { /* offline */ });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(); reloadIfIdle(); } });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch(() => { /* offline-cache opcjonalny */ });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // pierwsza instalacja: nic do odświeżania
+    reloadPending = true;
+    reloadIfIdle();
+  });
+  try { if (sessionStorage.getItem('bothanzi:updated')) { sessionStorage.removeItem('bothanzi:updated'); setTimeout(() => toast('Zaktualizowano aplikację'), 600); } } catch { /* ignoruj */ }
 }
