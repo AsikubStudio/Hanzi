@@ -109,6 +109,13 @@ function challengeStats(r) {
   for (const c of state.challenges || []) if (inR(r, c.day)) { out.got++; if (c.done) { out.gotDone++; if (c.ok) out.gotOk++; } }
   return out;
 }
+// Powrót po przerwie: dzień nauki w zakresie, przed nim 7 dni bez nauki, a on i 2 kolejne dni z nauką.
+function comebackIn(r) {
+  const act = state.activity || {};
+  const on = (d, k) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() + k); return (act[ds(t)] || 0) > 0; };
+  const before = (d) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() - 7); const lim = ds(t); return Object.keys(act).some((k) => k < lim && act[k] > 0); };
+  return r.days.some((d) => on(d, 0) && on(d, 1) && on(d, 2) && [1, 2, 3, 4, 5, 6, 7].every((k) => !on(d, -k)) && before(d)); // wcześniej musiała być jakaś nauka
+}
 // Dane „we dwoje” do odznak: ratunki serii, wspólnie opanowane znaki, pochwały, wspólne dni nauki.
 function duoStats(r) {
   const me = currentId();
@@ -197,6 +204,15 @@ export const BADGES = [
   { id: 'sixseven', name: 'Six-seven', how: 'Zrób dokładnie 67 kart w jednym dniu.', story: '67, po chińsku 六七.',
     svg: `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="#3a1416" stroke="#d9ae55" stroke-width="4"/><text x="50" y="62" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="700" fill="#f1cf7f">67</text><text x="50" y="82" text-anchor="middle" font-family="serif" font-size="12" fill="#e8794f">六七</text><path d="M30 26l4 4M70 26l-4 4" stroke="#f1cf7f" stroke-width="2" stroke-linecap="round"/></svg>`,
     test: (x) => x.per.includes(67) },
+  { id: 'osemka', name: 'Szczęśliwa ósemka', how: 'Zrób dokładnie 88 kart w jednym dniu.', story: 'Czerwona koperta 红包 z ósemką 八, która w Chinach przynosi szczęście.',
+    svg: B(ring('#3a1416'), '#d9ae55', `<rect x="30" y="20" width="40" height="58" rx="6" fill="#c8302a" stroke="#f1cf7f" stroke-width="2"/><path d="M30 26q20 16 40 0" fill="#a82620" stroke="#f1cf7f" stroke-width="1.6"/><circle cx="50" cy="34" r="7" fill="#f1cf7f"/><circle cx="50" cy="34" r="2.6" fill="#a82620"/><text x="50" y="68" text-anchor="middle" font-family="serif" font-size="22" fill="#f6dc8e">八</text><g fill="#f1cf7f"><circle cx="20" cy="30" r="1.8"/><circle cx="80" cy="66" r="1.8"/><circle cx="78" cy="28" r="1.4"/></g>`),
+    test: (x) => x.per.includes(88) },
+  { id: 'weekend', name: 'Weekendowy wojownik', how: 'Zrób w sobotę i niedzielę więcej kart niż od poniedziałku do piątku (min. 30).', story: 'Miecz i dwa słońca weekendu, 周末.',
+    svg: B(ring('#3a2410'), '#d9ae55', `<circle cx="28" cy="30" r="9" fill="#f6b84a"/><circle cx="72" cy="30" r="9" fill="#f6b84a"/><g stroke="#f6b84a" stroke-width="2" stroke-linecap="round"><path d="M28 16v-3M28 47v-3M14 30h-3M45 30h-3M72 16v-3M72 47v-3M58 30h-3M89 30h-3"/></g><path d="M32 78L66 36" stroke="#e6e9ee" stroke-width="5" stroke-linecap="round"/><path d="M66 36l4-6 2 2-4 6z" fill="#e6e9ee"/><path d="M30 70l10 8" stroke="#f1cf7f" stroke-width="4" stroke-linecap="round"/><path d="M33 75l-6 7" stroke="#7a4a12" stroke-width="4" stroke-linecap="round"/><text x="50" y="92" text-anchor="middle" font-family="serif" font-size="11" fill="#f1cf7f">周末</text>`),
+    test: (x) => x.r.kind === 'week' && x.per.length === 7 && x.per[5] + x.per[6] >= 30 && x.per[5] + x.per[6] > x.per.slice(0, 5).reduce((a, b) => a + b, 0) },
+  { id: 'smok', name: 'Powrót smoka', how: 'Wróć do nauki po co najmniej 7 dniach przerwy i ucz się 3 dni z rzędu.', story: 'Smok 龙 wynurzający się z chmur.',
+    svg: B(ring('#13283a'), '#d9ae55', `<path d="M14 72q8-8 16 0q8-8 16 0q8-8 16 0q8-8 16 0q6-6 10-2" fill="none" stroke="#9fd1ff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><path d="M22 80q8-6 14 0q8-6 14 0" fill="none" stroke="#9fd1ff" stroke-width="2" stroke-linecap="round" opacity=".5"/><path d="M30 70C30 52 40 40 54 36" fill="none" stroke="#d42a1f" stroke-width="9" stroke-linecap="round"/><path d="M30 70C30 52 40 40 54 36" fill="none" stroke="#f2c45a" stroke-width="2.4" stroke-dasharray="3 4"/><path d="M50 30c8-6 20-6 26 2 4 4 4 8 0 9l-18 1c-6 0-10-6-8-12z" fill="#d42a1f"/><path d="M56 30c-2-8-8-12-14-12M60 29c2-6 2-12-2-16" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="62" cy="33" r="2.4" fill="#fff6c9"/><circle cx="62.6" cy="33" r="1.1" fill="#1a0a05"/><path d="M76 38c6 2 10 0 14-4M74 41c6 4 10 4 14 2" stroke="#f6dc8e" stroke-width="1.4" fill="none"/><text x="78" y="68" text-anchor="middle" font-family="serif" font-size="13" fill="#f1cf7f">龙</text>`),
+    test: (x) => x.comeback },
 ];
 export const BADGE = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 
@@ -206,6 +222,7 @@ export function awardWeek(r) {
   x.ch = challengeStats(r);
   x.helped = hintsHelped(r);
   x.duo = duoStats(r);
+  x.comeback = comebackIn(r);
   state.badges ||= {};
   let changed = false;
   for (const b of BADGES) if (!state.badges[b.id] && Boolean(b.month) === (r.kind === 'month') && b.test(x)) { state.badges[b.id] = { at: Date.now(), week: r.key, fresh: true }; changed = true; }

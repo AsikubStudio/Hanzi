@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, statListen, setNote, cel, setCel, MILESTONES, sendBrag, takeBrag, streak, dayStamp, dayStats, PROFILE_IDS, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, statListen, petOn, togglePet, setNote, cel, setCel, MILESTONES, sendBrag, takeBrag, streak, dayStamp, dayStats, PROFILE_IDS, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -17,9 +17,10 @@ import { mountPad, scoreWriting, paintResult, paintReference } from './write.js'
 import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
-import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen } from './fx.js';
+import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet } from './fx.js';
+import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import {
-  fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -718,7 +719,7 @@ const charItem = (h) => { const c = BY_HANZI.get(h); return c && { key: c.hanzi,
 
 // Znaki po błędzie w wyzwaniu dnia trafiają na początek najbliższego ćwiczenia ze znakami (każdego: znane, trudne).
 function withPriority(deck) {
-  if (!deck.length || deck.every((c) => c.word)) return deck; // quizy samych słów bez wtrąceń znaków
+  if (!deck.length || deck.every((c) => c.word || c.sent)) return deck; // quizy samych słów bez wtrąceń znaków
   const pr = takePriority().filter((h) => !deck.some((c) => c.hanzi === h)).map(charItem).filter(Boolean);
   return pr.length ? [...pr, ...deck] : deck;
 }
@@ -956,6 +957,7 @@ function drawQuiz() {
   if (Q.done) { sessionEl.innerHTML = quizSummaryView(Q); return; }
   if (Q.mode === 'listen') return drawListen();
   if (Q.mode === 'write') return drawWrite();
+  if (Q.mode === 'sentence') return drawSentence();
   sessionEl.innerHTML = Q.step === 'ask' ? quizAskView(Q) : quizResultView(Q);
   if (Q.step === 'ask') $('#qz-py')?.focus({ preventScroll: true });
   else $('#qz-next')?.focus({ preventScroll: true });
@@ -965,6 +967,31 @@ const speakMsg = (r) => {
   if (r === 'novoice') toast('Ten telefon nie ma chińskiego głosu. Zainstaluj go w ustawieniach mowy.');
   else if (r === 'unsupported') toast('Ta przeglądarka nie obsługuje czytania na głos.');
 };
+
+// ——— Smok i jeleń: 5 błędów albo 5 dobrych odpowiedzi z rzędu w quizie (nie w wyzwaniach) ———
+function petCheck(ok) {
+  if (!Q || Q.challenge) return;
+  if (ok) { Q.okRun = (Q.okRun || 0) + 1; Q.badRun = 0; } else { Q.badRun = (Q.badRun || 0) + 1; Q.okRun = 0; }
+  if (Q.okRun >= 5) { Q.okRun = 0; if (petOn('deer')) showPet('deer'); }
+  if (Q.badRun >= 5) { Q.badRun = 0; if (petOn('dragon')) showPet('dragon'); }
+}
+
+// ——— Tryb „Zdanie” ———
+function drawSentence() {
+  const c = Q.deck[Q.i];
+  sessionEl.innerHTML = sentenceView(Q);
+  if (Q.step === 'ask' && c.type === 'tr') $('#sq-in')?.focus({ preventScroll: true });
+  if (Q.step === 'result') $('#qz-next')?.focus({ preventScroll: true });
+}
+function sentenceResult(ok, val = '') {
+  const c = Q.deck[Q.i];
+  Q.last = { item: c, ok, auto: ok, val, pending: true };
+  Q.step = 'result';
+  petCheck(ok);
+  clockTick();
+  drawSentence();
+  sayOnce(c.hanzi);
+}
 
 // ——— Quiz ze słuchu ———
 function drawListen() {
@@ -982,6 +1009,7 @@ function listenPick(i) {
   const ok = Boolean(Q.q.options[i]?.ok);
   if (!ok && !c.word && Q.q.options[i]?.hanzi) statPair(c.hanzi, Q.q.options[i].hanzi); // para mylona ze słuchu
   statListen(ok);
+  petCheck(ok);
   grade(c.key, ok, true);
   logReview({ graded: true, ok });
   if (ok) Q.full++; else Q.miss.push(c);
@@ -1073,6 +1101,7 @@ function writeVerdict(ok) {
   const c = Q.deck[Q.i];
   grade(c.key, ok, true);
   logReview({ graded: true, ok });
+  petCheck(ok);
   if (ok) Q.full++; else Q.miss.push(c);
   quizNext();
 }
@@ -1090,6 +1119,7 @@ function quizCheck() {
     : gradeAnswer({ py: $('#qz-py').value, tone: Q.tone, meaning: $('#qz-mean').value }, c);
   // Ocena zapisuje się dopiero przy „Dalej” (commitText), żeby „Zalicz” przy znaczeniu mogło ją jeszcze zmienić.
   Q.last = { ...res, item: c, meaningRaw: res.meaning.ok, override: false, pending: true };
+  petCheck(res.full);
   Q.step = 'result';
   clockTick();
   drawQuiz();
@@ -1112,6 +1142,7 @@ function commitText() {
   const r = Q?.last;
   if (!r || !r.pending) return;
   r.pending = false;
+  if (r.item.sent) { logReview({ graded: true, ok: r.ok }); if (r.ok) Q.full++; else Q.miss.push(r.item); return; }
   // Podsumowania: trafienia tonów (słowo: każda sylaba osobno).
   if (r.item.word) r.tone.want.forEach((w, i) => statTone(r.tone.val[i] === w, r.tone.val[i], w));
   else statTone(r.tone.ok, r.tone.val, toneOf(r.item.pinyin));
@@ -1128,6 +1159,8 @@ function quizNext() {
   Q.tones = [];
   Q.hints = 0;
   Q.q = null;
+  Q.sel = [];
+  Q.showPy = false;
   Q.step = 'ask';
   if (Q.i >= Q.deck.length) Q.done = true;
   clockTick(!Q.done);
@@ -1157,6 +1190,22 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     $('#qz-mean').focus();
   }
+});
+
+// ——— Tajne przełączniki: 5 dotknięć „Odpytaj się” w Znanych = smok, „Ćwicz trudne” w Trudnych = jeleń ———
+let petTaps = { k: '', t: [] };
+document.addEventListener('click', (e) => {
+  const h = e.target.closest?.('h2');
+  if (!h || !currentId()) return;
+  const txt = h.textContent.trim();
+  const kind = ui.tab === 'known' && txt === 'Odpytaj się' ? 'dragon' : ui.tab === 'hard' && txt === 'Ćwicz trudne' ? 'deer' : null;
+  if (!kind) return;
+  const now = Date.now();
+  petTaps = { k: kind, t: [...(petTaps.k === kind ? petTaps.t : []).filter((t) => now - t < 2000), now] };
+  if (petTaps.t.length < 5) return;
+  petTaps.t = [];
+  const on = togglePet(kind);
+  toast(`${kind === 'dragon' ? 'Smok' : 'Jeleń'} ${on ? 'włączony' : 'wyłączony'}`);
 });
 
 // ——— Tajny przełącznik niespodzianek: 5 dotknięć liczby dni serii w ciągu 2 s (bez animacji, tylko komunikat) ———
@@ -1204,7 +1253,20 @@ const ACTIONS = {
   'wquiz-mode': (el) => { ui.wQuizMode = el.dataset.m; render({ keepScroll: true }); },
   'wquiz-size': (el) => { ui.wQuizSize = el.dataset.n; render({ keepScroll: true }); if (ui.wQuizSize === 'custom') $('#wquiz-n')?.focus({ preventScroll: true }); },
   'wquiz-newest': () => { ui.wNewest = !ui.wNewest; if (ui.wNewest && !['10', 'custom'].includes(ui.wQuizSize)) ui.wQuizSize = '10'; render({ keepScroll: true }); },
-  'start-wquiz': () => startQuiz(wordQuizDeck(wQuizCount(ui), ui.wNewest), ui.wQuizMode, 'Najpierw odblokuj słowa, poznając ich znaki.'),
+  'start-wquiz': () => (ui.wQuizMode === 'sentence'
+    ? startQuiz(sentenceDeck(wQuizCount(ui)), 'sentence', 'Jeszcze nie ma zdań tylko z Twoich znanych znaków.')
+    : startQuiz(wordQuizDeck(wQuizCount(ui), ui.wNewest), ui.wQuizMode, 'Najpierw odblokuj słowa, poznając ich znaki.')),
+  'sq-pick': (el) => { if (Q?.mode !== 'sentence' || Q.step !== 'ask') return; (Q.sel ||= []).push(Number(el.dataset.k)); drawSentence(); },
+  'sq-unpick': (el) => { if (Q?.mode !== 'sentence' || Q.step !== 'ask') return; Q.sel.splice(Number(el.dataset.j), 1); drawSentence(); },
+  'sq-clear': () => { if (Q?.mode !== 'sentence' || Q.step !== 'ask') return; Q.sel = []; drawSentence(); },
+  'sq-check': () => {
+    if (Q?.mode !== 'sentence' || Q.step !== 'ask') return;
+    const c = Q.deck[Q.i];
+    const built = (Q.sel || []).map((k) => c.parts[k]).join('');
+    sentenceResult(built === c.parts.join(''));
+  },
+  'sq-py': () => { if (Q?.mode !== 'sentence') return; Q.showPy = true; drawSentence(); },
+  'sq-override': () => { const r = Q?.last; if (!r?.item?.sent || !r.pending || r.auto) return; r.ok = !r.ok; drawSentence(); },
   'wh-mode': (el) => { ui.whMode = el.dataset.m; render({ keepScroll: true }); },
   'wh-size': (el) => { ui.whSize = el.dataset.n; render({ keepScroll: true }); if (ui.whSize === 'custom') $('#wh-n')?.focus({ preventScroll: true }); },
   'wh-newest': () => { ui.whNewest = !ui.whNewest; if (ui.whNewest && !['10', 'custom'].includes(ui.whSize)) ui.whSize = '10'; render({ keepScroll: true }); },
@@ -1515,6 +1577,14 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'sq-form') {
+    e.preventDefault();
+    if (Q?.mode !== 'sentence' || Q.step !== 'ask') return;
+    const val = $('#sq-in').value.trim();
+    if (!val) return toast('Wpisz tłumaczenie.');
+    sentenceResult(gradeTranslation(val, Q.deck[Q.i].pl), val);
+    return;
+  }
   if (e.target.classList.contains('note-edit')) {
     e.preventDefault();
     const f = e.target, h = f.dataset.h;

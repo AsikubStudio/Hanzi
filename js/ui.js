@@ -10,6 +10,7 @@ import { search } from './search.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
+import { readableSentences } from './sentquiz.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
@@ -676,10 +677,10 @@ const meaning1 = (x) => x.pl.split(/[;,]/)[0].trim();
 const wordTile = (x) => `<button class="tile wtile${isHardWord(x.w) ? ' is-hard' : ` is-known${isWordMastered(x.w) ? ' is-mastered' : ''}`}" type="button" data-act="open-word" data-w="${esc(x.w)}">
     <span class="hz" lang="zh">${esc(x.w)}</span><span class="py">${esc(x.pinyin)}</span><span class="wm">${esc(meaning1(x))}</span></button>`;
 
-const WORD_QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu']];
-const WORD_QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie' };
+const WORD_QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['sentence', 'Zdania']];
+const WORD_QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie', sentence: 'Zacznij zdania' };
 export function wQuizCount(ui) {
-  const n = unlockedWords().length;
+  const n = ui.wQuizMode === 'sentence' ? readableSentences().length : unlockedWords().length;
   if (!n) return 0;
   const k = ui.wQuizSize === 'custom' ? Math.max(1, parseInt(ui.wQuizCustom, 10) || 1) : Number(ui.wQuizSize);
   return Math.min(n, k);
@@ -742,7 +743,8 @@ function knownWordsView(ui) {
       <h2>Odpytaj się</h2>${newestBtn(Boolean(ui.wNewest), 'wquiz-newest', 'słów')}
       <div class="chips" role="group" aria-label="Rodzaj quizu">${WORD_QUIZ_MODES.map(([m, l]) => chip(l, ui.wQuizMode === m, 'wquiz-mode', `data-m="${m}"`)).join('')}</div>
       ${ui.wQuizMode === 'listen' ? `<div class="chips" role="group" aria-label="Rodzaj pytań">${LISTEN_CHIPS.map(([m, l]) => chip(m === 'hz' ? 'Słowo' : l, ui.listenType === m, 'listen-type', `data-m="${m}"`)).join('')}</div>` : ''}
-      <div class="chips" role="group" aria-label="Liczba słów w quizie">${sizeChips}</div>
+      ${ui.wQuizMode === 'sentence' ? `<p class="muted sq-info">${readableSentences().length ? `Zdania tylko z Twoich znanych znaków: ${readableSentences().length}. Ułóż zdanie z klocków albo przetłumacz je na polski.` : 'Jeszcze żadne zdanie z bazy nie składa się wyłącznie z Twoich znanych znaków. Poznawaj kolejne znaki.'}</p>` : ''}
+      <div class="chips" role="group" aria-label="Liczba pytań w quizie">${sizeChips}</div>
       ${ui.wQuizSize === 'custom' ? `<label class="num">Liczba słów (1–${n})
         <input id="wquiz-n" type="number" inputmode="numeric" min="1" max="${n}" value="${esc(ui.wQuizCustom)}"></label>` : ''}
       <div class="btn-row"><button class="btn primary" type="button" data-act="start-wquiz">${WORD_QUIZ_START[ui.wQuizMode] || 'Zacznij quiz'} (${wQuizCount(ui)}${ui.wNewest ? ' najnowszych' : ''})</button></div>
@@ -1515,11 +1517,11 @@ export function quizSummaryView(Q) {
   return `<div class="session-top"><button class="icon-btn" data-act="end-session" aria-label="Zamknij">${ICONS.close}</button></div>
     <div class="summary">
       <p class="summary-score">${Q.full}<span>/${Q.deck.length}</span></p>
-      <p class="summary-line">${Q.deck[0]?.word ? 'słów' : 'znaków'} ${text ? 'w pełni poprawnie' : 'poprawnie'}</p>
+      <p class="summary-line">${Q.deck[0]?.sent ? 'zdań' : Q.deck[0]?.word ? 'słów' : 'znaków'} ${text ? 'w pełni poprawnie' : 'poprawnie'}</p>
       ${text ? `<p class="summary-line">Punkty: ${Q.pts} z ${max}</p>` : ''}
       ${Q.miss.length ? `<ul class="miss-list" aria-label="Znaki do powtórki">${Q.miss.map((c) => `<li><span class="hz-sm" lang="zh">${esc(c.hanzi)}</span><span>${esc(c.pinyin)}</span></li>`).join('')}</ul>` : ''}
       <div class="btn-col">
-        ${Q.miss.length ? `<button class="btn primary" data-act="quiz-retry">Powtórz błędne</button>${Q.miss.some((c) => (c.word ? !isHardWord(c.hanzi) : !c.key.startsWith('c:') && !isHard(c.hanzi))) ? '<button class="btn" data-act="quiz-to-hard">Dodaj błędne do trudnych</button>' : ''}` : ''}
+        ${Q.miss.length ? `<button class="btn primary" data-act="quiz-retry">Powtórz błędne</button>${Q.mode !== 'sentence' && Q.miss.some((c) => (c.word ? !isHardWord(c.hanzi) : !c.key.startsWith('c:') && !isHard(c.hanzi))) ? '<button class="btn" data-act="quiz-to-hard">Dodaj błędne do trudnych</button>' : ''}` : ''}
         <button class="btn ${Q.miss.length ? '' : 'primary'}" data-act="end-session">Zamknij</button>
       </div>
     </div>`;
@@ -1555,6 +1557,35 @@ export function listenView(Q) {
     </div>
     <div class="lopts" role="group" aria-label="Odpowiedzi">${opts}</div>
     ${reveal}`;
+}
+
+// ——— Tryb „Zdanie”: ułóż z klocków albo przetłumacz ———
+export function sentenceView(Q) {
+  const c = Q.deck[Q.i];
+  const r = Q.step === 'result' ? Q.last : null;
+  const last = Q.i + 1 >= Q.deck.length;
+  const sel = Q.sel || [];
+  if (c.type === 'build') {
+    const picked = sel.map((k, j) => `<button class="sq-tile on" type="button" data-act="sq-unpick" data-j="${j}" lang="zh" ${r ? 'disabled' : ''}>${esc(c.parts[k])}</button>`).join('');
+    const pool = c.order.map((k) => `<button class="sq-tile" type="button" data-act="sq-pick" data-k="${k}" lang="zh" ${sel.includes(k) || r ? 'disabled' : ''}>${esc(c.parts[k])}</button>`).join('');
+    return `${sessionTop(Q, r ? Q.i + 1 : Q.i, 'Zakończ quiz')}
+      <div class="stage sq-stage"><p class="sq-k">Ułóż zdanie</p><p class="sq-pl">${esc(c.pl)}</p></div>
+      <div class="sq-line${r ? (r.ok ? ' ok' : ' bad') : ''}" aria-label="Twoje zdanie">${picked || '<span class="sq-ph">Dotykaj klocków poniżej</span>'}</div>
+      ${r ? sqReveal(c, r, last) : `<div class="sq-pool">${pool}</div>
+      <div class="sq-btns"><button class="btn" type="button" data-act="sq-clear" ${sel.length ? '' : 'disabled'}>Wyczyść</button><button class="btn primary" type="button" data-act="sq-check" ${sel.length === c.parts.length ? '' : 'disabled'}>Sprawdź</button></div>`}`;
+  }
+  return `${sessionTop(Q, r ? Q.i + 1 : Q.i, 'Zakończ quiz')}
+    <div class="stage sq-stage"><p class="sq-k">Przetłumacz</p><p class="sq-zh" lang="zh">${esc(c.hanzi)}</p>
+      ${Q.showPy || r ? `<p class="sq-py">${esc(c.pinyin)}</p>` : `<button class="sq-pybtn" type="button" data-act="sq-py">Pokaż pinyin</button>`}${speakBtn(c.hanzi)}</div>
+    ${r ? sqReveal(c, r, last) : `<form class="quiz-form sq-form" id="sq-form" autocomplete="off"><label>Po polsku<input id="sq-in" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="np. Uczę się chińskiego."></label>
+      <button class="btn primary" type="submit">Sprawdź</button></form>`}`;
+}
+function sqReveal(c, r, last) {
+  const mine = c.type === 'tr' ? `<small>Twoja odpowiedź: ${r.val ? esc(r.val) : 'brak'}</small>` : '';
+  const over = c.type === 'tr' && !r.auto ? `<button class="q-override${r.ok ? ' on' : ''}" type="button" data-act="sq-override" aria-pressed="${r.ok}">${r.ok ? 'Cofnij' : `${ICONS.check}Zalicz`}</button>` : '';
+  return `<div class="sq-reveal ${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? (r.auto ? 'Dobrze!' : 'Zaliczone ręcznie') : 'Nie tym razem'}</b>${over}
+      <p class="sq-ans" lang="zh">${esc(c.hanzi)}</p><p class="sq-ans-py">${esc(c.pinyin)}</p><p class="sq-ans-pl">${esc(c.pl)}</p>${mine}</div>
+    <div class="quiz-form"><button class="btn primary" type="button" data-act="quiz-next" id="qz-next">${last ? 'Zobacz wynik' : 'Dalej'}</button></div>`;
 }
 
 // ——— Napisz znak ———

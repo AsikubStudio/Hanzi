@@ -252,3 +252,53 @@ export function showBirthday(onClose) {
   });
   p1.querySelector('button').addEventListener('click', (e) => { confettiAt(e.currentTarget); setTimeout(() => o.close(onClose), 500); });
 }
+
+// ——— Smok i jeleń w quizie: wychylają się z rogu na 3 sekundy z losowym komunikatem ———
+const PET_MSG = {
+  dragon: [
+    'Ojojoj...', 'Ehhh...', 'Serio?', 'Niewiarygodne...', 'Na Boga...', 'Pięć razy z rzędu źle?!!', 'Kurwa, tragedia.', 'Bruhu...', 'I ty chcesz być milionerem?', 'A ja w ciebie wierzyłem...',
+    'Smok właśnie spadł z chmury.', 'Czy ja dobrze widzę?', 'Nawet panda by to wiedziała.', 'Tony płaczą w kącie.', 'Konfucjusz przewraca się w grobie.',
+    'Hmm… może przerwa na herbatę?', 'Lampiony przygasły ze wstydu.', 'To było odważne. I błędne.', 'Smok potrzebuje chwili.', 'Chyba ktoś tu klika na ślepo.',
+    'Moja babcia smoczyca by to wiedziała.', 'Ała. Prosto w łuski.', 'Nie tak się umawialiśmy.', 'Zaraz zionę ogniem.', 'Mam tylko jedno pytanie: dlaczego?',
+    'To nie był twój moment.', 'Weź głęboki oddech. Ja też.', 'Pięć? Serio pięć?', 'Cała wioska patrzy z niedowierzaniem.', 'Hańba na trzy pokolenia.',
+    'Idę zapalić kadzidełko na twoje szczęście.', 'Każdy mistrz się mylił. Ale nie aż tak.', 'Spokojnie, ja tylko udaję, że się złoszczę.', 'Może chociaż pomyl się inaczej?', 'Następne pięć ma być dobrze. Patrzę.',
+  ],
+  deer: [
+    'Super!!', 'Jestem dumny!!', 'Pięknie!', 'Trzymasz poziom!', 'Wow', 'Uwuśnie', 'Ale z ciebie mądry jeleń', 'Jeleń zawsze w ciebie wierzył!', 'Jak na przyszłego milionera przystało!', 'Płynie w tobie jelenia krew',
+    'Za taką formę, wybrałbym dla ciebie wszystkie pestki z arbuza!', 'Trzymaj tak dalej, to zrobię ci płatki z lukrem',
+    'Jeleń skacze z radości!', 'Tak się to robi!', 'Czysta klasa.', 'Mistrzostwo świata!', 'Konfucjusz byłby dumny.',
+    'Lampiony świecą jaśniej!', 'Pięć na pięć, szacun.', 'Chińska babcia bije brawo.', 'Rogi mi rosną z dumy.', 'Ty to masz łeb!',
+    'Panda jest pod wrażeniem.', 'Tony jak z radia.', 'Jak z podręcznika!', 'Jeleń robi fikołka.', 'Nie do zatrzymania!',
+    'Idziesz jak burza.', 'Smok w kącie płacze z zazdrości.', 'Brawo, brawo, brawo!', 'Tak trzymać, przyszła legendo!', 'Hanzi drżą przed tobą.',
+    'Kolejne pięć? Dawaj!', 'Piękne jak lampion o zmierzchu.', 'Należy ci się herbatka.', 'Jeleń stawia pierogi.', 'Szybciej niż pociąg w Szanghaju!',
+  ],
+};
+const PET_SVG = {
+  dragon: `<svg viewBox="0 0 150 170" aria-hidden="true"><path class="pet-tail" d="M108 150c22-4 34-20 30-40-4 10-12 16-22 16" fill="#d42a1f" stroke="#8e1510" stroke-width="2"/><path d="M120 112l10-6-2 10z" fill="#ffcf5a"/>
+    <ellipse cx="78" cy="138" rx="40" ry="34" fill="#d42a1f"/><ellipse cx="78" cy="146" rx="24" ry="22" fill="#f2c45a"/><path d="M60 140h36M60 150h36M62 160h32" stroke="#d9a441" stroke-width="2"/>
+    <g class="pet-head"><path d="M40 40l-8-22 16 14zM96 38l10-22-4 22z" fill="#f6dc8e"/><path d="M30 60l-12-6 10 12zM110 60l14-6-10 12z" fill="#ffcf5a"/>
+    <ellipse cx="70" cy="72" rx="44" ry="38" fill="#e2372b"/><ellipse cx="62" cy="90" rx="26" ry="16" fill="#f07a4a"/><circle cx="50" cy="88" r="3" fill="#8e1510"/><circle cx="70" cy="90" r="3" fill="#8e1510"/>
+    <path d="M38 60q10-6 20-1M80 58q10-6 22 0" stroke="#5a0f0a" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M40 68q8 4 16 0M82 66q8 4 16 0" stroke="#1a0a05" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M52 102q10-4 20 0" stroke="#5a0f0a" stroke-width="3" stroke-linecap="round" fill="none"/><ellipse cx="96" cy="84" rx="7" ry="4" fill="#ff8fb4" opacity=".6"/>
+    <circle class="pet-puff" cx="44" cy="84" r="6" fill="#d8d8d8"/><circle class="pet-puff b" cx="40" cy="80" r="5" fill="#cfcfcf"/></g>
+    <path d="M46 128c10 6 52 6 64 0" stroke="#8e1510" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M46 128c10 6 52 6 64 0" stroke="#e2372b" stroke-width="8" stroke-linecap="round" fill="none"/></svg>`,
+  deer: `<svg viewBox="0 0 150 170" aria-hidden="true"><g class="pet-spark" fill="#f6dc8e"><path d="M22 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path d="M124 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>
+    <ellipse cx="86" cy="146" rx="42" ry="30" fill="#c8892b"/><ellipse cx="86" cy="152" rx="24" ry="18" fill="#f3d488"/>
+    <g class="pet-head"><path d="M60 46C52 30 40 22 30 18M48 32l-12-2M56 40l-4-14M100 46c8-16 20-24 30-28M112 32l12-2M104 40l4-14" stroke="#f6dc8e" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M50 64l-20-8 14 18zM112 64l20-8-14 18z" fill="#e0a85a"/><ellipse cx="81" cy="80" rx="32" ry="34" fill="#e2b05a"/><ellipse cx="81" cy="100" rx="18" ry="14" fill="#f6dfa6"/><ellipse cx="81" cy="96" rx="6" ry="4.5" fill="#3a1a10"/>
+    <path d="M62 74q6-6 12 0M88 74q6-6 12 0" stroke="#3a1a10" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M74 106q7 5 14 0" stroke="#3a1a10" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    <ellipse cx="62" cy="88" rx="6" ry="3.5" fill="#ff8fb4" opacity=".55"/><ellipse cx="100" cy="88" rx="6" ry="3.5" fill="#ff8fb4" opacity=".55"/></g></svg>`,
+};
+let petEl = null;
+export function showPet(kind) {
+  petEl?.remove();
+  const list = PET_MSG[kind];
+  const msg = list[Math.floor(Math.random() * list.length)];
+  const el = document.createElement('div');
+  el.className = `pet pet-${kind}`;
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="pet-bub"><b>${kind === 'dragon' ? '哼!' : '厉害!'}</b>${esc(msg)}</div>${PET_SVG[kind]}`;
+  document.body.append(el);
+  petEl = el;
+  setTimeout(() => { if (petEl === el) { el.remove(); petEl = null; } }, 3100);
+}

@@ -370,6 +370,9 @@ export const hardReady = () => charge() >= HARD_COST;
 export function addCharge() { state.charge = (state.charge || 0) + 1; save(); }
 export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }
 export function setEggs(on) { state.eggs = Boolean(on); save(); }
+// Ukryte wyłączniki smoka i jelenia w quizach (domyślnie oba włączone).
+export const petOn = (kind) => !state.petOff?.[kind];
+export function togglePet(kind) { state.petOff = { ...(state.petOff || {}), [kind]: petOn(kind) }; save(); return petOn(kind); }
 export function markHardSeen() { if (!state.hardSeen) { state.hardSeen = true; save(); } }
 // Zapis wyzwania w profilu odbiorcy. ts podbijamy tylko o 1 ponad wersję z chmury: przy scalaniu prawdziwe zmiany
 // odbiorcy (ts = czas) wygrywają w polach pojedynczych, a wyzwanie dochodzi przez sumę list.
