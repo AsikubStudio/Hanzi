@@ -364,7 +364,8 @@ let lastFocus = null;
 const TEXT_INPUT = 'input:not([type=file]):not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea';
 function markDialog() {
   const box = sheetEl.querySelector('.sheet');
-  if (box) box.classList.toggle('is-dialog', box.matches('.sheet-learn') || Boolean(box.querySelector(TEXT_INPUT)));
+  // Pole notatki na karcie znaku się nie liczy: karta zostaje zwykłym arkuszem (przesuwanie w dół zamyka).
+  if (box) box.classList.toggle('is-dialog', box.matches('.sheet-learn') || [...box.querySelectorAll(TEXT_INPUT)].some((el) => !el.closest('.notes-panel')));
 }
 new MutationObserver(markDialog).observe(sheetEl, { childList: true });
 
