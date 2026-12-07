@@ -1507,3 +1507,14 @@ body.in-story { overflow: hidden; }
 @keyframes so-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @keyframes so-shake2 { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .sync-off, .sync-off * { animation: none !important; transition: none !important; } }
+
+/* ——— Trening jednego znaku ——— */
+.solo-btn { gap: 8px; } .solo-btn .ico { width: 18px; height: 18px; }
+.sheet-solo h2 { margin: 6px 0 4px; }
+.solo-hz { font: 400 4.2rem/1.1 var(--hanzi); }
+.solo-py { font: 600 1.2rem var(--serif); opacity: .85; }
+.solo-lab { margin: 14px 0 6px; font-size: .75rem; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-2); }
+.solo-chips { justify-content: center; }
+.solo-custom { display: grid; gap: 6px; margin-top: 12px; font-size: .85rem; color: var(--ink-2); text-align: center; }
+.solo-custom input { width: 110px; margin: 0 auto; text-align: center; font-size: 1.2rem; padding: 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+.sheet-solo .btn-col { margin-top: 18px; }

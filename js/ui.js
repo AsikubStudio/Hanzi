@@ -38,6 +38,7 @@ export const ICONS = {
   chevron: svg('<path d="M7 10l5 5 5-5"/>'),
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   speaker: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
+  target: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>'),
   pencil: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>'),
   camera: svg('<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   palette: svg('<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-.7-.4-1.2-.4-1.9 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/>'),
@@ -1302,6 +1303,25 @@ export function notesInnerHTML(h, edit = false) {
 }
 export const notesPanelHTML = (h) => `<div class="notes-panel" data-h="${esc(h)}" hidden>${notesInnerHTML(h)}</div>`;
 
+// ——— Trening jednego znaku: okienko z trybem i liczbą powtórzeń ———
+const SOLO_MODES = [['cards', 'Fiszka'], ['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
+export function soloSheetView(c, mode, n, custom) {
+  const chip = (on, act, val, label) => `<button class="chip${on ? ' on' : ''}" type="button" data-act="${act}" data-v="${val}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-solo" role="dialog" aria-modal="true" aria-label="Ćwicz znak ${esc(c.hanzi)}">
+      <div class="grab" aria-hidden="true"></div>
+      <span class="solo-hz" lang="zh">${esc(c.hanzi)}</span><span class="solo-py">${esc(c.pinyin)}</span>
+      <h2>Ćwicz ten znak</h2>
+      <p class="solo-lab">Sposób</p>
+      <div class="chips solo-chips">${SOLO_MODES.map(([m, l]) => chip(m === mode, 'solo-mode', m, l)).join('')}</div>
+      <p class="solo-lab">Ile razy</p>
+      <div class="chips solo-chips">${[1, 3, 5].map((k) => chip(!custom && n === k, 'solo-n', k, `${k}×`)).join('')}${chip(custom, 'solo-n', 'custom', 'Własne')}</div>
+      ${custom ? `<label class="solo-custom">Liczba powtórzeń (1–30)<input id="solo-k" type="number" inputmode="numeric" min="1" max="30" value="${n}"></label>` : ''}
+      <div class="btn-col"><button class="btn primary" type="button" data-act="solo-go" data-h="${esc(c.hanzi)}">Zacznij</button>
+        <button class="btn" type="button" data-act="solo-back" data-h="${esc(c.hanzi)}">Wróć do znaku</button></div>
+    </section>`;
+}
+
 export function sheetView(c) {
   const lv = LEVELS.find((l) => l.n === c.hsk);
   const known = isKnown(c.hanzi);
@@ -1321,6 +1341,7 @@ export function sheetView(c) {
       ${sentenceHTML(c.hanzi)}
       ${wordsSectionHTML(c.hanzi)}
       <div class="btn-col">
+        ${currentId() ? `<button class="btn solo-btn" type="button" data-act="solo-open" data-h="${esc(c.hanzi)}">${ICONS.target}Ćwicz ten znak</button>` : ''}
         <button class="btn primary" data-act="toggle-known" data-h="${esc(c.hanzi)}">${known ? 'Usuń ze znanych' : 'Oznacz jako znany'}</button>
         <button class="btn" data-act="toggle-hard" data-h="${esc(c.hanzi)}">${hard ? 'Usuń z trudnych' : 'Dodaj do trudnych'}</button>
         <button class="btn${isVHard(c.hanzi) ? ' vh-on' : ''}" data-act="toggle-vhard" data-h="${esc(c.hanzi)}">${isVHard(c.hanzi) ? 'Już nie bardzo trudny' : 'Bardzo trudny'}</button>

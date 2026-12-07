@@ -20,7 +20,7 @@ import { mountStrokes } from './strokes.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet } from './fx.js';
 import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import {
-  sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -138,6 +138,17 @@ function refreshNotes(box, h, open) {
   if (panel) { panel.innerHTML = notesInnerHTML(h); panel.hidden = !open; }
   const btn = box.querySelector('.notes-btn');
   if (btn) { btn.outerHTML = notesBtnHTML(h); const nb = box.querySelector('.notes-btn'); nb.classList.toggle('on', open); nb.setAttribute('aria-expanded', String(open)); }
+}
+
+const SOLO_KEY = 'bothanzi:solo';
+const SOLO = (() => { try { return { mode: 'cards', n: 3, custom: false, ...JSON.parse(localStorage.getItem(SOLO_KEY)) }; } catch { return { mode: 'cards', n: 3, custom: false }; } })();
+function saveSolo() { try { localStorage.setItem(SOLO_KEY, JSON.stringify({ mode: SOLO.mode, n: SOLO.n, custom: SOLO.custom })); } catch { /* ignoruj */ } }
+function drawSolo() {
+  const c = BY_HANZI.get(SOLO.h);
+  if (!c) return;
+  sheetEl.innerHTML = soloSheetView(c, SOLO.mode, SOLO.n, SOLO.custom);
+  markDialog();
+  if (SOLO.custom) $('#solo-k')?.focus({ preventScroll: true });
 }
 
 // ——— Ratunek serii: iskra leci łukiem od przycisku do pustego lampionu, który zapala się od środka jak świeca ———
@@ -725,9 +736,9 @@ function withPriority(deck) {
   return pr.length ? [...pr, ...deck] : deck;
 }
 
-function startSession(deck, emptyMsg, mode = 'review') {
+function startSession(deck, emptyMsg, mode = 'review', solo = false) {
   if (!deck.length) return toast(emptyMsg);
-  if (mode !== 'learn') deck = withPriority(deck);
+  if (mode !== 'learn' && !solo) deck = withPriority(deck);
   S = { mode, deck, i: 0, flipped: false, hit: 0, miss: [], skipped: 0, done: false };
   openSessionScreen();
   drawSession();
@@ -932,10 +943,10 @@ function bindCard() {
 // ——— Quiz: pinyin → ton → znaczenie ———
 let Q = null;
 
-function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.') {
+function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.', solo = false) {
   if (!deck.length) return toast(emptyMsg);
   if (mode === 'listen' && !canSpeak) return toast('Ta przeglądarka nie obsługuje czytania na głos.');
-  if (!CHAL) deck = withPriority(deck);
+  if (!CHAL && !solo) deck = withPriority(deck);
   Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null, challenge: CHAL?.id || null };
   openSessionScreen();
   drawQuiz();
@@ -1481,6 +1492,20 @@ const ACTIONS = {
     if (!panel) return;
     panel.innerHTML = notesInnerHTML(el.dataset.h, true);
     panel.querySelector('input')?.focus();
+  },
+  // Trening jednego znaku z karty: okienko z trybem i liczbą (ostatni wybór zapamiętany na tym telefonie).
+  'solo-open': (el) => { SOLO.h = el.dataset.h; drawSolo(); },
+  'solo-mode': (el) => { SOLO.mode = el.dataset.v; saveSolo(); drawSolo(); },
+  'solo-n': (el) => { if (el.dataset.v === 'custom') { SOLO.custom = true; } else { SOLO.custom = false; SOLO.n = Number(el.dataset.v); } saveSolo(); drawSolo(); },
+  'solo-back': (el) => openChar(el.dataset.h),
+  'solo-go': (el) => {
+    const c = BY_HANZI.get(el.dataset.h);
+    if (!c) return;
+    let n = SOLO.n;
+    if (SOLO.custom) { n = Math.round(Number($('#solo-k')?.value)); if (!(n >= 1 && n <= 30)) return toast('Wpisz liczbę od 1 do 30.'); SOLO.n = n; saveSolo(); }
+    const deck = Array.from({ length: n }, () => c);
+    closeSheet();
+    setTimeout(() => (SOLO.mode === 'cards' ? startSession(deck, '', 'review', true) : startQuiz(deck, SOLO.mode, '', true)), 200);
   },
   'rescue-open': (el) => {
     const info = rescueInfo(el.dataset.to, Number(el.dataset.off));
