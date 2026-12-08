@@ -56,7 +56,7 @@ export function grade(key, ok) {
   return res;
 }
 
-function fromChar(c) {
+export function fromChar(c) {
   return { key: c.hanzi, hanzi: c.hanzi, pinyin: c.pinyin, en: c.en, pl: c.pl, hsk: c.hsk, note: '' };
 }
 

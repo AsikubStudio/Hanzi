@@ -6,7 +6,7 @@ import {
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
-import { knownCount, grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
+import { fromChar, knownCount, grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
 import { search } from './search.js';
 import { gradeAnswer, toneOf } from './quiz.js';
 import { availableRecaps, buildSlides, markRecapSeen, recapImage } from './recap.js';
@@ -948,7 +948,7 @@ function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.'
   if (!deck.length) return toast(emptyMsg);
   if (mode === 'listen' && !canSpeak) return toast('Ta przeglądarka nie obsługuje czytania na głos.');
   if (!CHAL && !solo) deck = withPriority(deck);
-  Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null, challenge: CHAL?.id || null };
+  Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null, challenge: CHAL?.id || null, solo };
   openSessionScreen();
   drawQuiz();
 }
@@ -1411,7 +1411,7 @@ const ACTIONS = {
   'quiz-tone': (el) => setTone(Number(el.dataset.t), Number(el.dataset.s) || 0),
   'quiz-next': quizNext,
   'quiz-override': quizOverride,
-  'quiz-retry': () => startQuiz(Q.miss, Q.mode),
+  'quiz-retry': () => startQuiz(Q.miss.map((c) => ({ ...c })), Q.mode, undefined, Q.solo),
   'quiz-to-hard': () => {
     Q.miss.forEach((c) => {
       if (c.word) { if (!isHardWord(c.hanzi)) toggleHardWord(c.hanzi); } // słowa trafiają do trudnych słów
@@ -1504,7 +1504,7 @@ const ACTIONS = {
     if (!c) return;
     let n = SOLO.n;
     if (SOLO.custom) { n = Math.round(Number($('#solo-k')?.value)); if (!(n >= 1 && n <= 30)) return toast('Wpisz liczbę od 1 do 30.'); SOLO.n = n; saveSolo(); }
-    const deck = Array.from({ length: n }, () => c);
+    const deck = Array.from({ length: n }, () => fromChar(c)); // pełne karty (z kluczem) jak w zwykłych taliach
     closeSheet();
     setTimeout(() => (SOLO.mode === 'cards' ? startSession(deck, '', 'review', true) : startQuiz(deck, SOLO.mode, '', true)), 200);
   },
