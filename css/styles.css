@@ -1660,3 +1660,6 @@ body.in-story { overflow: hidden; }
 .topic .tw.mythic:not(.lock) { --tb: color-mix(in srgb, var(--tc) 22%, var(--surface)); }
 .topic .tw.mythic .tw-hz { background: linear-gradient(120deg, var(--m1), var(--m2) 40%, var(--m3) 70%, var(--m4)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gold, #d9ae55) 55%, transparent)); }
 @media (prefers-reduced-motion: reduce) { .topic .tw.mythic { animation: none; } }
+/* Słowa spoza listy znaków: kropkowana ramka, nie wyglądają jak znane ani jak do odblokowania */
+.topic .tw.extra { border-style: dotted; border-width: 2px; border-color: color-mix(in srgb, var(--ink) 34%, transparent); color: color-mix(in srgb, var(--ink) 72%, transparent); background: transparent; }
+.lg.ex { border-style: dotted; border-width: 2px; border-color: color-mix(in srgb, var(--ink) 40%, transparent); }

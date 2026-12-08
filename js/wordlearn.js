@@ -55,6 +55,7 @@ export function wordQuizResult(key, ok) {
   state.wordOkRun ||= {};
   const prev = state.wordOkRun[w] || 0;
   if (ok) state.wordOkRun[w] = prev + 1; else delete state.wordOkRun[w];
+  (state.wordRunAt ||= {})[w] = Date.now();
   save();
   if (ok && prev + 1 === MASTER_RUN) return 'mastered';
   if (!ok && prev >= MASTER_RUN) return 'lost';

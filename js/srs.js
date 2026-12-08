@@ -15,6 +15,7 @@ export function quizResult(key, ok) {
   state.okRun ||= {};
   const prev = state.okRun[key] || 0;
   if (ok) state.okRun[key] = prev + 1; else delete state.okRun[key];
+  (state.runAt ||= {})[key] = Date.now(); // znacznik dla synchronizacji: nowsza seria wygrywa przy scalaniu
   state.masteredAt ||= {};
   if (ok && prev + 1 === MASTER_RUN) { state.masteredAt[key] = Date.now(); if (isHard(key)) statHardMaster(); }
   if (!ok && prev >= MASTER_RUN) delete state.masteredAt[key];
@@ -42,6 +43,7 @@ export function grade(key, ok) {
   state.srs[key] = { box, due: dayStamp(days) };
   let res = null;
   if (BY_HANZI.has(key)) {
+    (state.runAt ||= {})[key] = Date.now();
     if (ok) delete state.missRun[key];
     else {
       state.missRun[key] = (state.missRun[key] || 0) + 1;

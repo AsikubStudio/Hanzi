@@ -173,6 +173,21 @@ export function dropLegacy() {
 // ——— Scalanie dwóch wersji tego samego profilu (zmiany na dwóch urządzeniach) ———
 // Znane, trudne i własne fiszki: suma. SRS: dalsze pudełko wygrywa. Aktywność i log: większa wartość dnia.
 // Pola pojedyncze (motyw itd.): wersja o nowszym `ts`.
+// Scalanie obiektów liczników: liczby → większa (poza „first” = wcześniejsza minuta), true wygrywa, obiekty rekurencyjnie.
+function deepMax(x, y) {
+  if (x == null) return clone(y ?? {});
+  if (y == null) return clone(x);
+  const out = {};
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    const p = x[k], q = y[k];
+    if (p == null || q == null) out[k] = clone(p ?? q);
+    else if (typeof p === 'number' && typeof q === 'number') out[k] = k === 'first' ? Math.min(p, q) : Math.max(p, q);
+    else if (Array.isArray(p) || Array.isArray(q)) out[k] = Array.isArray(p) && Array.isArray(q) ? p.map((v, i) => (typeof v === 'number' ? Math.max(v, q[i] || 0) : v)) : clone(p);
+    else if (typeof p === 'object' && typeof q === 'object') out[k] = deepMax(p, q);
+    else out[k] = p === true || q === true ? true : p;
+  }
+  return out;
+}
 export function mergeState(a, b, tsA, tsB) {
   const newer = tsB > tsA ? b : a;
   const out = { ...defaults(), ...clone(newer) };
@@ -217,6 +232,37 @@ export function mergeState(a, b, tsA, tsB) {
   }
   out.activity = { ...(b.activity || {}), ...(a.activity || {}) };
   for (const k of Object.keys(out.activity)) out.activity[k] = Math.max(a.activity?.[k] || 0, b.activity?.[k] || 0);
+  // Serie dobrych odpowiedzi (opanowanie) i błędów: per znak wygrywa nowsza odpowiedź (runAt);
+  // bez znaczników (dane sprzed zmiany) zostaje dłuższa seria dobrych, żeby opanowanie nie znikało.
+  const runs = (okK, missK, atK) => {
+    const ok = {}, miss = {}, at = {};
+    const keys = new Set([...Object.keys(a[okK] || {}), ...Object.keys(b[okK] || {}), ...(missK ? [...Object.keys(a[missK] || {}), ...Object.keys(b[missK] || {})] : []), ...Object.keys(a[atK] || {}), ...Object.keys(b[atK] || {})]);
+    for (const k of keys) {
+      const ta = a[atK]?.[k] || 0, tb = b[atK]?.[k] || 0;
+      const src = ta || tb ? (tb > ta ? b : a) : null;
+      const o = src ? (src[okK]?.[k] || 0) : Math.max(a[okK]?.[k] || 0, b[okK]?.[k] || 0);
+      if (o) ok[k] = o;
+      if (missK) { const m = src ? (src[missK]?.[k] || 0) : (newer[missK]?.[k] || 0); if (m) miss[k] = m; }
+      if (ta || tb) at[k] = Math.max(ta, tb);
+    }
+    out[okK] = ok; if (missK) out[missK] = miss; out[atK] = at;
+  };
+  runs('okRun', 'missRun', 'runAt');
+  runs('wordOkRun', null, 'wordRunAt');
+  out.masteredAt = {};
+  for (const [k, n] of Object.entries(out.okRun)) if (n >= MASTER_RUN) { const t = Math.max(a.masteredAt?.[k] || 0, b.masteredAt?.[k] || 0); if (t) out.masteredAt[k] = t; }
+  // Ładunek: per urządzenie maksimum (każde urządzenie tylko dolicza u siebie).
+  out.chg = {};
+  for (const id of new Set([...Object.keys(a.chg || {}), ...Object.keys(b.chg || {})])) {
+    const x = a.chg?.[id] || {}, y = b.chg?.[id] || {};
+    out.chg[id] = { e: Math.max(x.e || 0, y.e || 0), s: Math.max(x.s || 0, y.s || 0) };
+  }
+  // Statystyki dnia, odznaki, świętowania, obejrzane podsumowania: scalanie zamiast nadpisywania.
+  out.stats = deepMax(a.stats, b.stats);
+  out.cel = a.cel || b.cel ? deepMax(a.cel, b.cel) : null;
+  out.recapSeen = { ...(b.recapSeen || {}), ...(a.recapSeen || {}) };
+  out.badges = { ...(b.badges || {}), ...(a.badges || {}) };
+  for (const k of Object.keys(out.badges)) { const x = a.badges?.[k], y = b.badges?.[k]; if (x && y) { out.badges[k] = { ...((y.at || 0) < (x.at || 0) ? y : x) }; if (!(x.fresh && y.fresh)) delete out.badges[k].fresh; } }
   out.log = { ...(b.log || {}), ...(a.log || {}) };
   for (const k of Object.keys(out.log)) {
     const x = a.log?.[k], y = b.log?.[k];
@@ -363,11 +409,15 @@ export const HARD_COST = 350;
 // Ładunek = dobre odpowiedzi minus wydatki. Koszt ratunku serii u uratowanej osoby liczymy z listy `saved`
 // (pole charge należy do niej i przy scalaniu wygrałaby jej wersja), u ratującego od razu z jego charge.
 export const RESCUE_COST = 50;
-const chargeOfState = (s) => (s.charge || 0) - RESCUE_COST * (s.saved || []).length;
+// Ładunek liczony per urządzenie ({e: zdobyte, s: wydane}), żeby przy scalaniu dwóch urządzeń nic nie ginęło;
+// stare pole charge zostaje jako stan początkowy sprzed tej zmiany.
+const DEV = (() => { try { let d = localStorage.getItem('bothanzi:dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('bothanzi:dev', d); } return d; } catch { return 'x'; } })();
+const chgDev = () => (((state.chg ||= {})[DEV]) ||= { e: 0, s: 0 });
+const chargeOfState = (s) => (s.charge || 0) + Object.values(s.chg || {}).reduce((n, d) => n + (d.e || 0) - (d.s || 0), 0) - RESCUE_COST * (s.saved || []).length;
 export const charge = () => chargeOfState(state);
 export const chargeOf = (id) => chargeOfState(peerState(id));
 export const hardReady = () => charge() >= HARD_COST;
-export function addCharge() { state.charge = (state.charge || 0) + 1; save(); }
+export function addCharge() { chgDev().e++; save(); }
 export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }
 export function setEggs(on) { state.eggs = Boolean(on); save(); }
 // Ukryte wyłączniki smoka i jelenia w quizach (domyślnie oba włączone).
@@ -381,7 +431,7 @@ export function sendChallenge(to, h, mode, hard = false) {
   if (!r || to === me) return null;
   if (hard) {
     if (!hardReady()) return null;
-    state.charge = (state.charge || 0) - HARD_COST; // nadwyżka przechodzi na kolejne
+    chgDev().s += HARD_COST; // nadwyżka przechodzi na kolejne
     state.hardSeen = false;
     save();
   }
@@ -610,7 +660,7 @@ export function sendRescue(to, off) {
   const x = { id: challengeId(), from: me, day: info.day, at: Date.now(), shown: false };
   r.state.saved = [...(r.state.saved || []), x];
   r.ts = Math.max(r.ts, r.base + 1); // jak przy wyzwaniach: prawdziwe zmiany odbiorcy wygrywają, ratunek dochodzi przez sumę listy
-  state.charge = (state.charge || 0) - RESCUE_COST;
+  chgDev().s += RESCUE_COST;
   save();
   return x;
 }

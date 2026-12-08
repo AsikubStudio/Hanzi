@@ -187,9 +187,12 @@ export function entryOf(w) {
   return c ? { w, pinyin: c.pinyin, pl: c.pl, en: c.en, char: true } : null;
 }
 // Odblokowane: znasz wszystkie znaki z bazy (znaki spoza bazy nie blokują).
-// Słowa bez żadnego znaku z bazy (np. 豆腐, 葡萄) są od razu dostępne: nie ma czego odblokować, uczysz się ich w temacie.
-export const topicUnlocked = (w) => [...w].filter((h) => BY_HANZI.has(h)).every((h) => isKnown(h));
+// Słowa bez żadnego znaku z Twojej listy (np. 豆腐, 葡萄) to „dodatkowe”: nie da się ich odblokować,
+// więc nie wyglądają jak znane, nie liczą się do postępu i nie trafiają do quizu; można je otworzyć i dodać do trudnych.
+export const isExtraWord = (w) => ![...w].some((h) => BY_HANZI.has(h));
+export const topicUnlocked = (w) => { const hz = [...w].filter((h) => BY_HANZI.has(h)); return hz.length > 0 && hz.every((h) => isKnown(h)); };
 export function topicProgress(t) {
   const ws = topicWords(t);
-  return { done: ws.filter(topicUnlocked).length, total: ws.length };
+  const core = ws.filter((w) => !isExtraWord(w));
+  return { done: core.filter(topicUnlocked).length, total: core.length, extra: ws.length - core.length };
 }

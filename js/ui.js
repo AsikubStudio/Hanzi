@@ -11,7 +11,7 @@ import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './re
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
-import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW } from './topics.js';
+import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord } from './topics.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
@@ -919,7 +919,8 @@ function tw(s, { cls = '', label = null, style = '', hz = null } = {}) {
   const e = entryOf(w);
   if (!e) return '';
   const on = topicUnlocked(w);
-  return `<button class="tw${on ? '' : ' lock'}${MYTHIC.has(w) ? ' mythic' : ''}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ', jeszcze nieodblokowane'}"><span class="tw-hz${[...(hz ?? w)].length >= 4 ? ' long' : ''}" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
+  const ex = !on && isExtraWord(w);
+  return `<button class="tw${on ? '' : ex ? ' lock extra' : ' lock'}${MYTHIC.has(w) ? ' mythic' : ''}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ex ? ', słowo spoza listy znaków' : ', jeszcze nieodblokowane'}"><span class="tw-hz${[...(hz ?? w)].length >= 4 ? ' long' : ''}" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
 }
 // Reguła: chińskie fragmenty są klikalne (karta znaku/słowa) i mają pinyin obok.
 function ruleSegs(run) {
@@ -982,17 +983,17 @@ export function topicsView(ui) {
     const p = topicProgress(t);
     return `<section class="topic" style="--tc:${t.color}">
       <a class="t-back" href="#/topics">${ICONS.back || '‹'} Tematy</a>
-      <header class="t-head"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><h1>${esc(t.name)}</h1><p class="muted">${p.done} z ${p.total} słów odblokowanych</p><div class="t-bar"><i style="width:${Math.round((p.done / p.total) * 100)}%"></i></div></div></header>
-      <p class="t-legend"><span><i class="lg on"></i>znasz wszystkie znaki</span><span><i class="lg off"></i>jeszcze nie znasz</span><span><i class="lg now"></i>dziś</span></p>
+      <header class="t-head"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><h1>${esc(t.name)}</h1><p class="muted">${p.done} z ${p.total} słów odblokowanych${p.extra ? ` · +${p.extra} spoza listy` : ''}</p><div class="t-bar"><i style="width:${Math.round((p.done / (p.total || 1)) * 100)}%"></i></div></div></header>
+      <p class="t-legend"><span><i class="lg on"></i>znasz wszystkie znaki</span><span><i class="lg off"></i>jeszcze nie znasz</span>${p.extra ? '<span><i class="lg ex"></i>spoza listy znaków</span>' : ''}<span><i class="lg now"></i>dziś</span></p>
       ${t.blocks.map(topicBlock).join('')}
-      <p class="muted t-hint">Każde słowo możesz dotknąć: pokaże wymowę i tłumaczenie.</p>
+      <p class="muted t-hint">Każde słowo możesz dotknąć: pokaże wymowę i tłumaczenie.${p.extra ? ' Słowa w kropkowanej ramce mają znaki spoza Twojej listy, więc nie odblokujesz ich nauką znaków: otwórz je i dodaj do trudnych, jeśli chcesz się ich uczyć.' : ''}</p>
       <div class="panel t-quiz"><h2>Quiz tematu</h2><p class="muted">${p.done >= 2 ? `Pytania z ${p.done} odblokowanych słów tego tematu.` : 'Poznaj co najmniej 2 słowa z tego tematu, żeby zrobić quiz.'}</p>
         <div class="btn-row"><button class="btn primary" type="button" data-act="topic-quiz" data-t="${t.id}" data-m="text" ${p.done >= 2 ? '' : 'disabled'}>Pisemny</button><button class="btn" type="button" data-act="topic-quiz" data-t="${t.id}" data-m="listen" ${p.done >= 2 ? '' : 'disabled'}>Ze słuchu</button></div></div>
     </section>`;
   }
   return `<section class="topics">
     <h1 class="t-title">Tematy</h1><p class="muted">Słowa pogrupowane po znaczeniu, z krótką regułą i ilustracją.</p>
-    <div class="t-list">${TOPICS.map((x) => { const p = topicProgress(x); const pc = Math.round((p.done / p.total) * 100); return `<a class="t-card" href="#/topics/${x.id}" style="--tc:${x.color}"><span class="t-ico" lang="zh">${esc(x.icon)}</span><span class="t-txt"><b>${esc(x.name)}</b><small>${p.done} / ${p.total}${pc === 100 ? ' · ukończony' : pc >= 80 ? ' · prawie!' : ''}</small><span class="t-bar"><i style="width:${pc}%"></i></span></span></a>`; }).join('')}</div>
+    <div class="t-list">${TOPICS.map((x) => { const p = topicProgress(x); const pc = Math.round((p.done / (p.total || 1)) * 100); return `<a class="t-card" href="#/topics/${x.id}" style="--tc:${x.color}"><span class="t-ico" lang="zh">${esc(x.icon)}</span><span class="t-txt"><b>${esc(x.name)}</b><small>${p.done} / ${p.total}${pc === 100 ? ' · ukończony' : pc >= 80 ? ' · prawie!' : ''}</small><span class="t-bar"><i style="width:${pc}%"></i></span></span></a>`; }).join('')}</div>
   </section>`;
 }
 
