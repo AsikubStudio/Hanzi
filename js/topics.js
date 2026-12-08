@@ -25,6 +25,13 @@ const EXTRA = [
   ['厨房', 'chúfáng', 'kitchen', 'kuchnia'], ['公共汽车', 'gōnggòngqìchē', 'bus', 'autobus'],
   ['多少钱', 'duōshaoqián', 'how much does it cost', 'ile to kosztuje?'], ['付钱', 'fùqián', 'to pay', 'płacić'], ['打折', 'dǎzhé', 'discount', 'zniżka; przecena'],
   ['什么时候', 'shénmeshíhou', 'when', 'kiedy'],
+  ['几点', 'jǐdiǎn', 'what time', 'która godzina?; o której?'], ['点钟', 'diǎnzhōng', "o'clock", 'godzina (pełna, na zegarze)'],
+  ['现在几点', 'xiànzàijǐdiǎn', 'what time is it now', 'która jest teraz godzina?'],
+  ['三点半', 'sāndiǎnbàn', 'half past three', '3:30, wpół do czwartej'], ['两点一刻', 'liǎngdiǎnyīkè', 'quarter past two', '2:15, kwadrans po drugiej'],
+  ['差五分三点', 'chàwǔfēnsāndiǎn', 'five to three', '2:55, za pięć trzecia'],
+  ['等一下', 'děngyīxià', 'wait a moment', 'chwileczkę; zaczekaj'],
+  ['一分钟以后', 'yīfēnzhōngyǐhòu', 'in a minute', 'za minutę'], ['一个小时以后', 'yīgèxiǎoshíyǐhòu', 'in an hour', 'za godzinę'],
+  ['五分钟以前', 'wǔfēnzhōngyǐqián', 'five minutes ago', 'pięć minut temu'], ['两天以后', 'liǎngtiānyǐhòu', 'in two days', 'za dwa dni'],
 ];
 for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: 0, en, pl, topic: true });
 
@@ -33,7 +40,11 @@ export const TOPICS = [
   { id: 'czas', name: 'Dni i czas', icon: '星', color: '#2f5d8a', blocks: [
     { kind: 'week', rule: '<b>星期 + liczba</b> = dzień tygodnia: 星期一 to poniedziałek, 星期二 wtorek… Niedziela to wyjątek: <b>星期天</b> (albo 星期日).', words: ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期天'] },
     { kind: 'axis', rule: '<b>前</b> = przed, <b>后</b> = po. Od przedwczoraj do pojutrza: 前天 → 昨天 → 今天 → 明天 → 后天.', words: ['前天', '昨天', '今天', '明天', '后天'] },
-    { kind: 'list', words: ['星期', '星期日', '周末', '每天', '天', '日', '周', '现在', '时候', '小时', '分钟', '以前', '以后', '刚才', '马上', '已经'] },
+    { kind: 'list', words: ['星期|tydzień', '星期日|niedziela', '周末', '每天', '天|dzień', '日|dzień (data)', '周|tydzień', '现在', '时候', '以前', '以后', '已经'] },
+  ] },
+  { id: 'godziny', name: 'Zegar i chwile', icon: '点', color: '#2f6f8a', blocks: [
+    { kind: 'clock', rule: 'Godzina to <b>liczba + 点</b>: 三点 = trzecia. 半 = wpół (三点半 = 3:30), 一刻 = kwadrans (两点一刻 = 2:15), a 差 = „brakuje”: 差五分三点 = za pięć trzecia. Pytanie: 现在几点?', words: ['点|godzina', '几点', '现在几点', '点钟', '半|wpół', '刻|kwadrans', '分|minuta', '差|za… (brakuje)', '三点半', '两点一刻', '差五分三点', '小时', '分钟'] },
+    { kind: 'list', rule: '<b>Czas + 以后</b> = za…: 一分钟以后 za minutę, 一个小时以后 za godzinę. <b>Czas + 以前</b> = …temu. Na „zaraz” mówi się 马上, na „chwileczkę” 等一下.', words: ['马上', '一会儿', '等一下', '刚才', '快|wkrótce; szybko', '一分钟以后', '一个小时以后', '两天以后', '五分钟以前', '前天', '后天'] },
   ] },
   { id: 'pory', name: 'Pory dnia', icon: '早', color: '#8a5a2f', blocks: [
     { kind: 'sun', rule: '<b>上</b> = przed, <b>下</b> = po: 上午 to przedpołudnie, 下午 popołudnie, a 中午 (środek) to południe.', words: ['早上', '上午', '中午', '下午', '晚上', '夜里'] },
@@ -100,7 +111,9 @@ export const TOPICS = [
   ] },
 ];
 export const BY_TOPIC = new Map(TOPICS.map((t) => [t.id, t]));
-export const topicWords = (t) => [...new Set(t.blocks.flatMap((b) => b.words))];
+// Słowo w temacie może mieć własną etykietę: '天|dzień' (znaczenie pasujące do tematu zamiast pierwszego słownikowego).
+export const splitTW = (s) => { const [w, label] = s.split('|'); return { w, label: label || null }; };
+export const topicWords = (t) => [...new Set(t.blocks.flatMap((b) => b.words.map((s) => splitTW(s).w)))];
 
 // Wpis słowa: { w, pinyin, pl, en, char: true dla pojedynczego znaku z bazy }.
 export function entryOf(w) {

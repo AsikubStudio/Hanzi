@@ -11,7 +11,7 @@ import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './re
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
-import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress } from './topics.js';
+import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW } from './topics.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
@@ -58,7 +58,7 @@ export function tabbarHTML(active) {
   return TABS.map(
     ([id, label]) =>
       `<a class="tab" href="#/${id}" ${id === active ? 'aria-current="page"' : ''}>${ICONS[id]}<span>${label}</span></a>`
-  ).join('');
+  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
 }
 
 const RANKS = [
@@ -906,11 +906,30 @@ export function drawerHTML(active, fresh = {}) {
 const WEEK_PL = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'];
 const COLOR_HEX = { 红色: '#d8423a', 黄色: '#f2c94c', 蓝色: '#3b7dd8', 绿色: '#3faa6a', 白色: '#f4f1ea', 黑色: '#1a1a1a', 粉色: '#f59ec0', 紫色: '#8e5bc8', 灰色: '#8c8c8c', 橙色: '#f08a2c' };
 const NUM_AR = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
-function tw(w, { cls = '', label = null, style = '', hz = null } = {}) {
+function tw(s, { cls = '', label = null, style = '', hz = null } = {}) {
+  const { w, label: own } = splitTW(s);
+  label ??= own;
   const e = entryOf(w);
   if (!e) return '';
   const on = topicUnlocked(w);
-  return `<button class="tw${on ? '' : ' lock'}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ', jeszcze nieodblokowane'}"><span class="tw-hz" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
+  return `<button class="tw${on ? '' : ' lock'}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ', jeszcze nieodblokowane'}"><span class="tw-hz${[...(hz ?? w)].length >= 4 ? ' long' : ''}" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
+}
+// Reguła: chińskie fragmenty są klikalne (karta znaku/słowa) i mają pinyin obok.
+function ruleSegs(run) {
+  const out = [];
+  for (let i = 0; i < run.length;) {
+    let len = Math.min(6, run.length - i);
+    while (len > 1 && !entryOf(run.slice(i, i + len))) len--;
+    out.push(run.slice(i, i + len));
+    i += len;
+  }
+  return out;
+}
+function richRule(html) {
+  return html.replace(/<b>|<\/b>/g, '').replace(/\p{Script=Han}+/gu, (run) => ruleSegs(run).map((w) => {
+    const e = entryOf(w);
+    return e ? `<button class="rz" type="button" data-act="topic-word" data-w="${esc(w)}"><span lang="zh">${esc(w)}</span><small>${esc(e.pinyin)}</small></button>` : esc(w);
+  }).join(''));
 }
 function topicBlock(b) {
   const ws = b.words;
@@ -936,12 +955,19 @@ function topicBlock(b) {
   } else if (b.kind === 'cross') {
     const g = (a) => `<div class="tl-cross">${a.map((w) => (w ? (w === '·' ? '<span class="tl-dot" aria-hidden="true"></span>' : tw(w)) : '<span></span>')).join('')}</div>`;
     body = `<div class="tl-crosses">${g(['前', '上', '后', '左', '·', '右', '里', '下', '外'])}${g(['', '北', '', '西', '·', '东', '', '南', ''])}</div>`;
+  } else if (b.kind === 'clock') {
+    const ticks = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return `<line x1="${50 + Math.sin(a) * 40}" y1="${50 - Math.cos(a) * 40}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" stroke="currentColor" stroke-width="${i % 3 ? 1 : 2.2}" opacity=".6"/>`; }).join('');
+    body = `<div class="tl-clock"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2" opacity=".5"/>${ticks}
+      <line x1="50" y1="50" x2="${50 + Math.sin(Math.PI * 2 * 3.5 / 12) * 24}" y2="${50 - Math.cos(Math.PI * 2 * 3.5 / 12) * 24}" stroke="var(--tc)" stroke-width="4" stroke-linecap="round"/>
+      <line x1="50" y1="50" x2="50" y2="86" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="50" cy="50" r="3" fill="var(--tc)"/></svg>
+      <p class="tl-clock-t"><span lang="zh">三点半</span><small>sāndiǎnbàn · 3:30</small></p></div>
+      <div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
   } else if (b.kind === 'colors') {
     body = `<div class="tl-grid c5">${ws.map((w) => tw(w, { cls: 'sw', style: `--sw:${COLOR_HEX[w] || '#888'}` })).join('')}</div>`;
   } else {
     body = `<div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
   }
-  return `${b.rule ? `<p class="t-rule">${b.rule}</p>` : ''}${body}`;
+  return `${b.rule ? `<p class="t-rule">${richRule(b.rule)}</p>` : ''}${body}`;
 }
 export function topicsView(ui) {
   const t = ui.topicId && BY_TOPIC.get(ui.topicId);

@@ -1582,3 +1582,22 @@ body.in-story { overflow: hidden; }
 .tl-week .tw-hz { font-size: 1.35rem; }
 .tl-note { margin: 6px 0 0; text-align: center; font-size: .8rem; color: var(--ink-2); }
 .tl-family .tw { min-width: 0; padding: 4px 6px; } .tl-family .tw-hz { font-size: 1.1rem; } .tl-family .tw-pl { font-size: .6rem; white-space: nowrap; }
+
+/* Tematy: poprawki czytelności, klikalne reguły, zegar, pasek boczny na komputerze */
+.tab-wide { display: none; }
+@media (min-width: 900px) { .tab-wide { display: flex; } .menu-btn { display: none; } }
+.tw { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
+.tw.lock { background: transparent; border-color: color-mix(in srgb, var(--ink) 22%, transparent); color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.tw.lock .tw-pl { opacity: .85; }
+.tw:not(.lock) .tw-hz { font-weight: 500; }
+.tl-week .tw.we { background: color-mix(in srgb, var(--pink) 10%, transparent); }
+.t-rule { line-height: 1.9; }
+.t-rule b { font-family: inherit; }
+.rz { display: inline-flex; align-items: baseline; gap: 3px; margin: 0 1px; padding: 0 5px; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--tc) 30%, transparent); color: var(--ink); font: inherit; cursor: pointer; line-height: 1.5; }
+.rz span { font-family: var(--hanzi); font-size: 1.05em; }
+.rz small { font-size: .78em; color: var(--ink-2); }
+.rz:hover { background: color-mix(in srgb, var(--tc) 45%, transparent); }
+.tl-clock { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; color: var(--ink); }
+.tl-clock svg { width: 110px; height: 110px; flex: none; }
+.tl-clock-t { margin: 0; display: grid; } .tl-clock-t span { font: 400 2rem var(--hanzi); } .tl-clock-t small { color: var(--ink-2); }
+.tw-hz.long { font-size: 1.05rem; letter-spacing: -.02em; white-space: nowrap; }
