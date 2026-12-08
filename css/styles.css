@@ -1655,3 +1655,8 @@ body.in-story { overflow: hidden; }
 .tl-cross { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tl-cross .tw { min-width: 0; }
 @media (max-width: 380px) { .t-blk .tl-crosses { gap: 12px 10px; } .tl-cross { gap: 5px; } .tl-cross .tw-pl { font-size: .56rem; } }
+/* Znaki mityczne (足 脚 鹿) w tematach: ta sama opalizująca ramka i znak co w siatce znaków */
+.topic .tw.mythic, .topic .tw.mythic.lock { --tb: var(--surface); border: 2px solid transparent; background: linear-gradient(var(--tb), var(--tb)) padding-box, var(--ring) border-box; animation: myth-rot 6s linear infinite, myth-aura 3.2s ease-in-out infinite; color: var(--ink); }
+.topic .tw.mythic:not(.lock) { --tb: color-mix(in srgb, var(--tc) 22%, var(--surface)); }
+.topic .tw.mythic .tw-hz { background: linear-gradient(120deg, var(--m1), var(--m2) 40%, var(--m3) 70%, var(--m4)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gold, #d9ae55) 55%, transparent)); }
+@media (prefers-reduced-motion: reduce) { .topic .tw.mythic { animation: none; } }

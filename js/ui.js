@@ -919,7 +919,7 @@ function tw(s, { cls = '', label = null, style = '', hz = null } = {}) {
   const e = entryOf(w);
   if (!e) return '';
   const on = topicUnlocked(w);
-  return `<button class="tw${on ? '' : ' lock'}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ', jeszcze nieodblokowane'}"><span class="tw-hz${[...(hz ?? w)].length >= 4 ? ' long' : ''}" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
+  return `<button class="tw${on ? '' : ' lock'}${MYTHIC.has(w) ? ' mythic' : ''}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ', jeszcze nieodblokowane'}"><span class="tw-hz${[...(hz ?? w)].length >= 4 ? ' long' : ''}" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
 }
 // Reguła: chińskie fragmenty są klikalne (karta znaku/słowa) i mają pinyin obok.
 function ruleSegs(run) {
