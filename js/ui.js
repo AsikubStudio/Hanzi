@@ -936,9 +936,9 @@ function topicBlock(b) {
   let body = '';
   if (b.kind === 'week') {
     const today = (new Date().getDay() + 6) % 7;
-    body = `<div class="tl-week">${ws.map((w, i) => tw(w, { cls: `${i === today ? 'today' : ''}${i >= 5 ? ' we' : ''}`, label: WEEK_PL[i], hz: w.replace('星期', '') })).join('')}</div><p class="tl-note" lang="zh">星期 + …</p>`;
+    body = `<div class="tl-week">${ws.map((w, i) => tw(w, { cls: i === today ? 'today' : '', label: WEEK_PL[i], hz: w.replace('星期', '') })).join('')}</div><p class="tl-note" lang="zh">星期 + …</p>`;
   } else if (b.kind === 'axis') {
-    body = `<div class="tl-axis"><i class="tl-line" aria-hidden="true"></i>${ws.map((w, i) => tw(w, { cls: i === 2 ? 'today' : '' })).join('')}</div>`;
+    body = `<div class="tl-axis">${ws.map((w, i) => (i ? '<span class="tl-arr" aria-hidden="true">›</span>' : '') + tw(w, { cls: i === 2 ? 'today' : '' })).join('')}</div>`;
   } else if (b.kind === 'sun') {
     const pos = [[10, 64], [27, 30], [50, 9], [73, 30], [90, 64], [50, 90]];
     body = `<div class="tl-sun"><svg viewBox="0 0 300 150" aria-hidden="true"><path d="M12 132Q150 -18 288 132" fill="none" stroke="var(--sun-arc, rgba(242,196,90,.5))" stroke-width="3"/><circle cx="150" cy="44" r="10" fill="#f2c45a"/><path d="M4 133h292" stroke="currentColor" opacity=".25"/></svg>
@@ -976,8 +976,9 @@ export function topicsView(ui) {
     return `<section class="topic" style="--tc:${t.color}">
       <a class="t-back" href="#/topics">${ICONS.back || '‹'} Tematy</a>
       <header class="t-head"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><h1>${esc(t.name)}</h1><p class="muted">${p.done} z ${p.total} słów odblokowanych</p><div class="t-bar"><i style="width:${Math.round((p.done / p.total) * 100)}%"></i></div></div></header>
+      <p class="t-legend"><span><i class="lg on"></i>znasz wszystkie znaki</span><span><i class="lg off"></i>jeszcze nie znasz</span><span><i class="lg now"></i>dziś</span></p>
       ${t.blocks.map(topicBlock).join('')}
-      <p class="muted t-hint">Szare słowa są jeszcze nieodblokowane, bo nie znasz wszystkich ich znaków. Po dotknięciu pokażą wymowę i tłumaczenie.</p>
+      <p class="muted t-hint">Każde słowo możesz dotknąć: pokaże wymowę i tłumaczenie.</p>
       <div class="panel t-quiz"><h2>Quiz tematu</h2><p class="muted">${p.done >= 2 ? `Pytania z ${p.done} odblokowanych słów tego tematu.` : 'Poznaj co najmniej 2 słowa z tego tematu, żeby zrobić quiz.'}</p>
         <div class="btn-row"><button class="btn primary" type="button" data-act="topic-quiz" data-t="${t.id}" data-m="text" ${p.done >= 2 ? '' : 'disabled'}>Pisemny</button><button class="btn" type="button" data-act="topic-quiz" data-t="${t.id}" data-m="listen" ${p.done >= 2 ? '' : 'disabled'}>Ze słuchu</button></div></div>
     </section>`;
