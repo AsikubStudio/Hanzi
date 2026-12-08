@@ -1627,3 +1627,15 @@ body.in-story { overflow: hidden; }
 .tl-axis .tw-pl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 @media (max-width: 520px) { .tl-arr { display: none; } .tl-axis { gap: 5px; } .tl-axis .tw-pl { font-size: .58rem; } }
 @media (max-width: 520px) { .tl-axis .tw { padding-inline: 1px; } .tl-axis .tw-pl { font-size: .56rem; letter-spacing: -.02em; overflow: visible; text-overflow: clip; } }
+/* v80: odstępy między blokami tematów */
+.t-legend { margin: 12px 0 16px; }
+.t-blk { margin-bottom: 22px; }
+.t-blk .t-rule { margin-top: 0; margin-bottom: 12px; }
+.t-blk .tl-grid, .t-blk .tl-week, .t-blk .tl-cross { gap: 8px; }
+.t-blk .tl-crosses { gap: 16px 18px; }
+.tl-axis { margin-bottom: 0; }
+.topic .tw.abs { background: var(--surface); }
+.topic .tw.abs:not(.lock) { background: color-mix(in srgb, var(--tc) 22%, var(--surface)); }
+.topic .tw.abs.lock { background: var(--bg, var(--surface)); }
+.t-hint { margin-top: 4px; }
+.topic .tw.lock { color: color-mix(in srgb, var(--ink) 62%, transparent); border-color: color-mix(in srgb, var(--ink) 30%, transparent); }

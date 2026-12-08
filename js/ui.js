@@ -967,7 +967,7 @@ function topicBlock(b) {
   } else {
     body = `<div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
   }
-  return `${b.rule ? `<p class="t-rule">${richRule(b.rule)}</p>` : ''}${body}`;
+  return `<div class="t-blk">${b.rule ? `<p class="t-rule">${richRule(b.rule)}</p>` : ''}${body}</div>`;
 }
 export function topicsView(ui) {
   const t = ui.topicId && BY_TOPIC.get(ui.topicId);
