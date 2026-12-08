@@ -13,6 +13,7 @@ import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
 import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord } from './topics.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
+import { LESSONS, BY_LESSON, LEVELS as GLEVELS, ROLES, parseSent } from './grammar.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
 
@@ -26,6 +27,7 @@ export const ICONS = {
   home: svg('<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>'),
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
+  grammar: svg('<path d="M4 6h10M4 12h7M4 18h10"/><path d="M16 9l2 2 3-4"/><path d="M15 16h6"/>'),
   topics: svg('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
   menu: svg('<path d="M4 7h16M4 12h16M4 17h11"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
@@ -58,7 +60,7 @@ export function tabbarHTML(active) {
   return TABS.map(
     ([id, label]) =>
       `<a class="tab" href="#/${id}" ${id === active ? 'aria-current="page"' : ''}>${ICONS[id]}<span>${label}</span></a>`
-  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
+  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a><a class="tab tab-wide" href="#/grammar" ${active === 'grammar' ? 'aria-current="page"' : ''}>${ICONS.grammar}<span>Gramatyka</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
 }
 
 const RANKS = [
@@ -893,7 +895,7 @@ function hardWordsView(ui) {
 }
 
 // ——— Szuflada (☰): pełna lista sekcji; na dole zostają 3 zakładki szybkiego dostępu ———
-const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy']];
+const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy'], ['grammar', 'Gramatyka']];
 export function drawerHTML(active, fresh = {}) {
   return `<div class="drawer-scrim" data-act="drawer-close"></div>
     <nav class="drawer-panel" aria-label="Wszystkie sekcje">
@@ -1769,4 +1771,84 @@ export function writeView(Q) {
       <div class="wpad result"><canvas id="wres" aria-label="Wzór znaku i Twój rysunek"></canvas></div>
     </div>
     ${body}`;
+}
+
+// ——— Gramatyka ———
+// Zdanie jako rząd kafelków: znak, pinyin i (opcjonalnie) rola w zdaniu w kolorze roli.
+function gramSent(segs, { roles = true, act = 'gram-word', picked = null } = {}) {
+  return `<div class="g-sent">${segs.map((x, i) => {
+    if (!x.py && /^[，。？！,.?!]$/.test(x.t)) return `<span class="g-punct" lang="zh">${esc(x.t)}</span>`;
+    const R = ROLES[x.r] || ROLES.X;
+    const st = roles && R.name ? ` style="--rc:${R.c}"` : '';
+    return `<button class="gw${roles && R.name ? ' has-r' : ''}${picked === i ? ' on' : ''}" type="button" data-act="${act}" data-i="${i}" data-t="${esc(x.t)}"${st}><span lang="zh">${esc(x.t)}</span><small>${esc(x.py)}</small>${roles && R.name ? `<em>${esc(R.name)}</em>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+const gramBest = (id) => state.gram?.[id] || 0;
+export function gramWordSheet(t) {
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Słowa w ${esc(t)}"><div class="grab" aria-hidden="true"></div>
+      <p class="word-hz" lang="zh">${esc(t)}</p><p class="muted" style="text-align:center">Dotknij słowa, żeby zobaczyć tłumaczenie.</p>
+      <p class="t-rule g-split">${richRule(t)}</p>
+      <button class="btn" type="button" data-act="close-sheet">Zamknij</button></section>`;
+}
+function gramExercise(l, g) {
+  const it = g.items[g.i];
+  const head = `<div class="g-ex-top"><span>Zadanie ${g.i + 1} / ${g.items.length}</span><span class="g-score">✓ ${g.ok}</span><button class="g-x" type="button" data-act="gram-exit" aria-label="Zakończ ćwiczenie">✕</button></div><div class="g-prog"><i style="width:${(g.i / g.items.length) * 100}%"></i></div>`;
+  const done = g.res != null;
+  const verdict = done ? `<p class="g-verdict ${g.res ? 'ok' : 'bad'}">${g.res ? 'Dobrze!' : 'Nie tym razem.'}</p>` : '';
+  const next = done ? `<button class="btn primary g-next" type="button" data-act="gram-next">${g.i + 1 < g.items.length ? 'Dalej' : 'Wynik'}</button>` : '';
+  let body = '';
+  if (it.k === 'order') {
+    const pool = g.pool.map((si, j) => (g.pick.includes(j) ? `<span class="gw ghost"></span>` : `<button class="gw" type="button" data-act="gram-pick" data-j="${j}"><span lang="zh">${esc(it.segs[si].t)}</span></button>`)).join('');
+    const ans = g.pick.map((j, k) => `<button class="gw" type="button" data-act="gram-unpick" data-k="${k}" ${done ? 'disabled' : ''}><span lang="zh">${esc(it.segs[g.pool[j]].t)}</span></button>`).join('');
+    body = `<p class="g-q">Ułóż zdanie: <b>„${esc(it.pl)}”</b></p>
+      <div class="g-answer${done ? (g.res ? ' ok' : ' bad') : ''}">${ans || '<span class="muted">Dotykaj kafelków poniżej w dobrej kolejności</span>'}</div>
+      ${done ? `<p class="g-sub">Poprawnie:</p>${gramSent(it.segs)}` : `<div class="g-pool">${pool}</div><div class="btn-row"><button class="btn" type="button" data-act="gram-clear" ${g.pick.length ? '' : 'disabled'}>Wyczyść</button><button class="btn primary" type="button" data-act="gram-check" ${g.pick.length === g.pool.length ? '' : 'disabled'}>Sprawdź</button></div>`}`;
+  } else if (it.k === 'role') {
+    const R = ROLES[it.want];
+    body = `<p class="g-q">Wskaż w zdaniu: <b style="color:${R.c}">${esc(R.name)}</b><br><small class="muted">${esc(R.tip)}</small></p>
+      ${done ? gramSent(it.segs) : gramSent(it.segs, { roles: false, act: 'gram-role' })}<p class="g-sub">${esc(it.pl)}</p>`;
+  } else if (it.k === 'fill') {
+    const [a, b] = it.q.split('___');
+    body = `<p class="g-q">Uzupełnij lukę: <small class="muted">„${esc(it.pl)}”</small></p>
+      <p class="g-fillq" lang="zh">${esc(a)}<span class="g-gap${done ? (g.res ? ' ok' : ' bad') : ''}">${done ? esc(it.a) : '？'}</span>${esc(b)}</p>
+      <div class="g-opts">${it.o.map((o) => `<button class="btn${done && o === it.a ? ' g-right' : ''}${done && o === g.val && !g.res ? ' g-wrong' : ''}" type="button" data-act="gram-opt" data-v="${esc(o)}" ${done ? 'disabled' : ''} lang="zh">${esc(o)}</button>`).join('')}</div>`;
+  } else {
+    body = `<p class="g-q">Które zdanie jest poprawne?</p>
+      <div class="g-opts col">${it.o.map((o) => `<button class="btn g-fix${done && o === it.good ? ' g-right' : ''}${done && o === g.val && !g.res ? ' g-wrong' : ''}" type="button" data-act="gram-opt" data-v="${esc(o)}" ${done ? 'disabled' : ''} lang="zh">${esc(o)}</button>`).join('')}</div>
+      ${done ? `<p class="g-why">${richRule(esc(it.why))}</p>` : ''}`;
+  }
+  return `<div class="panel g-ex">${head}${body}${verdict}${next}</div>`;
+}
+export function grammarView(ui) {
+  const l = ui.gramId && BY_LESSON.get(ui.gramId);
+  if (l) {
+    const g = ui.gr && ui.gr.id === l.id ? ui.gr : null;
+    const best = gramBest(l.id);
+    if (g && g.end) {
+      const pct = Math.round((g.ok / g.items.length) * 100);
+      return `<section class="topic gram"><a class="t-back" href="#/grammar">${ICONS.back || '‹'} Gramatyka</a>
+        <div class="panel g-end"><p class="g-end-hz" lang="zh">${esc(l.icon)}</p><h2>${g.ok} / ${g.items.length}</h2><p class="muted">${pct >= 90 ? 'Świetnie, ta lekcja jest opanowana.' : pct >= 60 ? 'Dobrze! Jeszcze jedna runda i będzie pewnie.' : 'Przeczytaj jeszcze raz regułę i spróbuj ponownie.'}</p>
+        <div class="btn-row"><button class="btn primary" type="button" data-act="gram-start" data-id="${l.id}">Jeszcze raz</button><button class="btn" type="button" data-act="gram-exit">Wróć do lekcji</button></div></div></section>`;
+    }
+    if (g) return `<section class="topic gram"><a class="t-back" href="#/grammar">${ICONS.back || '‹'} Gramatyka</a>
+      <header class="t-head"><span class="t-ico g-ico" lang="zh">${esc(l.icon)}</span><div><h1>${esc(l.title)}</h1><p class="muted">Ćwiczenia (schemat i reguła są ukryte, żeby nie podpowiadać)</p></div></header>
+      ${gramExercise(l, g)}</section>`;
+    const used = [...new Set(l.ex.flatMap((e) => parseSent(e.s).map((x) => x.r)))].filter((r) => ROLES[r]?.name);
+    return `<section class="topic gram">
+      <a class="t-back" href="#/grammar">${ICONS.back || '‹'} Gramatyka</a>
+      <header class="t-head"><span class="t-ico g-ico" lang="zh">${esc(l.icon)}</span><div><h1>${esc(l.title)}</h1><p class="muted">${esc(l.sub)}${best ? ` · najlepszy wynik ${best}%` : ''}</p></div></header>
+      <p class="t-rule">${richRule(l.rule)}</p>
+      <h3 class="t-more">Schemat zdania</h3>
+      ${l.ex.map((e) => `<div class="g-exm">${gramSent(parseSent(e.s))}<p class="g-pl">${esc(e.pl)}</p></div>`).join('')}
+      <div class="g-legend">${used.map((r) => `<p><i style="background:${ROLES[r].c}"></i><b>${esc(ROLES[r].name)}</b> <span>${esc(ROLES[r].tip)}</span></p>`).join('')}</div>
+      ${l.points?.length ? `<h3 class="t-more">Warto wiedzieć</h3><ul class="g-points">${l.points.map((p) => `<li>${richRule(esc(p))}</li>`).join('')}</ul>` : ''}
+      ${`<div class="panel t-quiz"><h2>Ćwiczenia</h2><p class="muted">Ułóż zdania, wskaż części zdania, uzupełnij luki i popraw błędy.${best ? ` Twój najlepszy wynik: ${best}%.` : ''}</p>
+        <div class="btn-row"><button class="btn primary" type="button" data-act="gram-start" data-id="${l.id}">Ćwicz</button></div></div>`}
+    </section>`;
+  }
+  return `<section class="topics gram"><h1 class="t-title">Gramatyka</h1>
+    <p class="muted">Jak budować chińskie zdania: szyk, 了, 把, porównania i inne. Każda lekcja ma kolorowy schemat zdania i ćwiczenia.</p>
+    ${GLEVELS.map(([lv, name]) => `<h3 class="t-more">${esc(name)}</h3><div class="t-list g-list">${LESSONS.filter((x) => x.lv === lv).map((x) => { const b = gramBest(x.id); return `<a class="t-card g-card" href="#/grammar/${x.id}"><span class="t-ico g-ico" lang="zh">${esc(x.icon)}</span><span class="t-txt"><b>${esc(x.title)}</b><small>${esc(x.sub)}${b ? ` · ${b}%` : ''}</small><span class="t-bar"><i style="width:${b}%"></i></span></span></a>`; }).join('')}</div>`).join('')}
+  </section>`;
 }

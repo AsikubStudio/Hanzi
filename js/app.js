@@ -1,6 +1,6 @@
 import { BY_HANZI } from './data.js';
 import {
-  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, statListen, petOn, togglePet, setNote, cel, setCel, MILESTONES, sendBrag, takeBrag, streak, dayStamp, dayStats, PROFILE_IDS, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
+  state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, setGramBest, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, statListen, petOn, togglePet, setNote, cel, setCel, MILESTONES, sendBrag, takeBrag, streak, dayStamp, dayStats, PROFILE_IDS, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
 import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
@@ -20,8 +20,9 @@ import { mountStrokes } from './strokes.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet } from './fx.js';
 import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
+import { BY_LESSON, lessonExercises } from './grammar.js';
 import {
-  drawerHTML, topicsView, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  drawerHTML, topicsView, grammarView, gramWordSheet, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -59,7 +60,7 @@ const ui = {
   hardSearchOpen: false,
 };
 
-const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView };
+const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView, grammar: grammarView };
 
 // ——— Router ———
 function currentTab() {
@@ -67,6 +68,9 @@ function currentTab() {
   if (id === 'cards') id = 'hard'; // stary adres zakładki „Fiszki”
   ui.topicId = null;
   if (id.startsWith('topics/')) { ui.topicId = decodeURIComponent(id.slice(7)); id = 'topics'; }
+  ui.gramId = null;
+  if (id.startsWith('grammar/')) { ui.gramId = decodeURIComponent(id.slice(8)); id = 'grammar'; }
+  if (!ui.gramId || ui.gr?.id !== ui.gramId) ui.gr = null; // wyjście z lekcji kończy ćwiczenie
   return VIEWS[id] ? id : 'home';
 }
 
@@ -76,6 +80,7 @@ function render({ keepScroll = false } = {}) {
   view.innerHTML = VIEWS[ui.tab](ui);
   tabbar.innerHTML = tabbarHTML(ui.tab);
   if (ui.tab === 'topics') markSeen('topics');
+  if (ui.tab === 'grammar') markSeen('grammar');
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
   armIgnite();
@@ -166,7 +171,7 @@ const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || 
 function markSeen(k) { const s = seen(); if (s[k]) return; s[k] = 1; try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* ignoruj */ } }
 function openDrawer() {
   if (!currentId() || S || Q || CHAL) return;
-  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics });
+  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics, grammar: !seen().grammar });
   drawerEl.hidden = false;
   requestAnimationFrame(() => drawerEl.classList.add('open'));
   drawerEl.querySelector('.drawer-it.on, .drawer-it')?.focus({ preventScroll: true });
@@ -1562,6 +1567,36 @@ const ACTIONS = {
     openSheet(wordSheetView(e));
     sayOnce(w);
   },
+  // ——— Gramatyka ———
+  'gram-word': (el) => {
+    const t = el.dataset.t;
+    const e = entryOf(t);
+    if (e) { if (e.char) return openChar(t, true); openSheet(wordSheetView(e)); return sayOnce(t); }
+    openSheet(gramWordSheet(t));
+  },
+  'gram-start': (el) => {
+    const l = BY_LESSON.get(el.dataset.id);
+    if (!l) return;
+    ui.gr = { id: l.id, items: lessonExercises(l), i: 0, ok: 0, res: null, end: false };
+    gramPrep();
+    render(); document.querySelector('.g-ex, .g-end')?.scrollIntoView({ block: 'start' });
+  },
+  'gram-exit': () => { ui.gr = null; render(); window.scrollTo(0, 0); },
+  'gram-pick': (el) => { const g = ui.gr; if (!g || g.res != null) return; const j = Number(el.dataset.j); if (!g.pick.includes(j)) g.pick.push(j); render({ keepScroll: true }); },
+  'gram-unpick': (el) => { const g = ui.gr; if (!g || g.res != null) return; g.pick.splice(Number(el.dataset.k), 1); render({ keepScroll: true }); },
+  'gram-clear': () => { const g = ui.gr; if (!g) return; g.pick = []; render({ keepScroll: true }); },
+  'gram-check': () => {
+    const g = ui.gr; if (!g || g.res != null) return;
+    const it = g.items[g.i];
+    gramAnswer(g.pick.map((j) => it.segs[g.pool[j]].t).join('') === it.segs.map((x) => x.t).join(''));
+  },
+  'gram-role': (el) => { const g = ui.gr; if (!g || g.res != null) return; const it = g.items[g.i]; gramAnswer(it.segs[Number(el.dataset.i)]?.r === it.want); },
+  'gram-opt': (el) => { const g = ui.gr; if (!g || g.res != null) return; const it = g.items[g.i]; g.val = el.dataset.v; gramAnswer(g.val === (it.k === 'fix' ? it.good : it.a)); },
+  'gram-next': () => {
+    const g = ui.gr; if (!g) return;
+    if (g.i + 1 >= g.items.length) { g.end = true; setGramBest(g.id, Math.round((g.ok / g.items.length) * 100)); render(); window.scrollTo(0, 0); return; }
+    g.i++; gramPrep(); render({ keepScroll: true });
+  },
   'topic-quiz': (el) => {
     const t = BY_TOPIC.get(el.dataset.t);
     if (!t) return;
@@ -1853,4 +1888,18 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     reloadIfIdle();
   });
   try { if (sessionStorage.getItem('bothanzi:updated')) { sessionStorage.removeItem('bothanzi:updated'); setTimeout(() => toast('Zaktualizowano aplikację'), 600); } } catch { /* ignoruj */ }
+}
+
+// ——— Gramatyka: stan ćwiczenia ———
+function gramPrep() {
+  const g = ui.gr; const it = g.items[g.i];
+  g.res = null; g.val = null; g.pick = [];
+  g.pool = it.k === 'order' ? shuffle(it.segs.map((_, i) => i)) : [];
+  if (it.k === 'order' && g.pool.every((v, i) => v === i) && g.pool.length > 1) g.pool.reverse(); // nigdy od razu w dobrej kolejności
+}
+function gramAnswer(ok) {
+  const g = ui.gr;
+  g.res = ok; if (ok) { g.ok++; addCharge(); }
+  if (navigator.vibrate) try { navigator.vibrate(ok ? 15 : [30, 40, 30]); } catch { /* brak */ }
+  render({ keepScroll: true });
 }

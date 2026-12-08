@@ -261,6 +261,7 @@ export function mergeState(a, b, tsA, tsB) {
   out.stats = deepMax(a.stats, b.stats);
   out.cel = a.cel || b.cel ? deepMax(a.cel, b.cel) : null;
   out.recapSeen = { ...(b.recapSeen || {}), ...(a.recapSeen || {}) };
+  out.gram = deepMax(a.gram, b.gram);
   out.badges = { ...(b.badges || {}), ...(a.badges || {}) };
   for (const k of Object.keys(out.badges)) { const x = a.badges?.[k], y = b.badges?.[k]; if (x && y) { out.badges[k] = { ...((y.at || 0) < (x.at || 0) ? y : x) }; if (!(x.fresh && y.fresh)) delete out.badges[k].fresh; } }
   out.log = { ...(b.log || {}), ...(a.log || {}) };
@@ -418,6 +419,8 @@ export const charge = () => chargeOfState(state);
 export const chargeOf = (id) => chargeOfState(peerState(id));
 export const hardReady = () => charge() >= HARD_COST;
 export function addCharge() { chgDev().e++; save(); }
+// Gramatyka: najlepszy wynik lekcji w procentach.
+export function setGramBest(id, pct) { state.gram ||= {}; if (pct > (state.gram[id] || 0)) { state.gram[id] = pct; save(); } }
 export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }
 export function setEggs(on) { state.eggs = Boolean(on); save(); }
 // Ukryte wyłączniki smoka i jelenia w quizach (domyślnie oba włączone).
