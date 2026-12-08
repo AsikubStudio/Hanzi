@@ -11,6 +11,7 @@ import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './re
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
+import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress } from './topics.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
@@ -25,6 +26,9 @@ export const ICONS = {
   home: svg('<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>'),
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
+  topics: svg('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h11"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
   users: svg('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17 14.2c2 .5 3.2 2.2 3.6 4.8"/>'),
   clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
@@ -886,6 +890,76 @@ function hardWordsView(ui) {
     </section>
     ${n ? `${wordLevelChips(list, ui)}<div id="word-grid">${hardWordsGridHTML(ui)}</div>`
       : '<div class="empty small"><p>Tu pojawią się słowa, które sprawiają Ci kłopot. Otwórz słowo i wybierz „Dodaj do trudnych”.</p></div>'}`;
+}
+
+// ——— Szuflada (☰): pełna lista sekcji; na dole zostają 3 zakładki szybkiego dostępu ———
+const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy']];
+export function drawerHTML(active, fresh = {}) {
+  return `<div class="drawer-scrim" data-act="drawer-close"></div>
+    <nav class="drawer-panel" aria-label="Wszystkie sekcje">
+      <p class="drawer-h">BotHanzi</p>
+      ${DRAWER.map((x) => (x ? `<a class="drawer-it${x[0] === active ? ' on' : ''}" href="#/${x[0]}" ${x[0] === active ? 'aria-current="page"' : ''}>${ICONS[x[0]]}<span>${x[1]}</span>${fresh[x[0]] ? '<small>nowe</small>' : ''}</a>` : '<i class="drawer-sep" aria-hidden="true"></i>')).join('')}
+    </nav>`;
+}
+
+// ——— Tematy ———
+const WEEK_PL = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'];
+const COLOR_HEX = { 红色: '#d8423a', 黄色: '#f2c94c', 蓝色: '#3b7dd8', 绿色: '#3faa6a', 白色: '#f4f1ea', 黑色: '#1a1a1a', 粉色: '#f59ec0', 紫色: '#8e5bc8', 灰色: '#8c8c8c', 橙色: '#f08a2c' };
+const NUM_AR = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+function tw(w, { cls = '', label = null, style = '', hz = null } = {}) {
+  const e = entryOf(w);
+  if (!e) return '';
+  const on = topicUnlocked(w);
+  return `<button class="tw${on ? '' : ' lock'}${cls ? ` ${cls}` : ''}" type="button" data-act="topic-word" data-w="${esc(w)}" ${style ? `style="${style}"` : ''} aria-label="${esc(w)}, ${esc(e.pl)}${on ? '' : ', jeszcze nieodblokowane'}"><span class="tw-hz" lang="zh">${esc(hz ?? w)}</span><span class="tw-pl">${esc(label ?? e.pl.split(/[;,(]/)[0].trim())}</span></button>`;
+}
+function topicBlock(b) {
+  const ws = b.words;
+  let body = '';
+  if (b.kind === 'week') {
+    const today = (new Date().getDay() + 6) % 7;
+    body = `<div class="tl-week">${ws.map((w, i) => tw(w, { cls: `${i === today ? 'today' : ''}${i >= 5 ? ' we' : ''}`, label: WEEK_PL[i], hz: w.replace('星期', '') })).join('')}</div><p class="tl-note" lang="zh">星期 + …</p>`;
+  } else if (b.kind === 'axis') {
+    body = `<div class="tl-axis"><i class="tl-line" aria-hidden="true"></i>${ws.map((w, i) => tw(w, { cls: i === 2 ? 'today' : '' })).join('')}</div>`;
+  } else if (b.kind === 'sun') {
+    const pos = [[10, 64], [27, 30], [50, 9], [73, 30], [90, 64], [50, 90]];
+    body = `<div class="tl-sun"><svg viewBox="0 0 300 150" aria-hidden="true"><path d="M12 132Q150 -18 288 132" fill="none" stroke="var(--sun-arc, rgba(242,196,90,.5))" stroke-width="3"/><circle cx="150" cy="44" r="10" fill="#f2c45a"/><path d="M4 133h292" stroke="currentColor" opacity=".25"/></svg>
+      ${ws.map((w, i) => tw(w, { cls: 'abs', style: `left:${pos[i][0]}%;top:${pos[i][1]}%` })).join('')}</div>`;
+  } else if (b.kind === 'months') {
+    body = `<div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
+  } else if (b.kind === 'numbers') {
+    body = `<div class="tl-grid c6">${ws.map((w, i) => tw(w, { label: NUM_AR[i] })).join('')}</div>`;
+  } else if (b.kind === 'family') {
+    const P = { 爷爷: [32, 8], 奶奶: [68, 8], 爸爸: [32, 34], 妈妈: [68, 34], 哥哥: [10, 62], 姐姐: [30, 62], 弟弟: [70, 62], 妹妹: [90, 62], 儿子: [36, 90], 女儿: [64, 90] };
+    body = `<div class="tl-family"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M32 8H68M50 8V34M32 34H68M50 34V50M10 50H90M10 50V62M30 50V62M70 50V62M90 50V62M50 62V76M36 76H64M36 76V90M64 76V90" fill="none" stroke="currentColor" stroke-width=".5" opacity=".3" vector-effect="non-scaling-stroke"/></svg>
+      <span class="tw me abs" style="left:50%;top:62%"><span class="tw-hz" lang="zh">我</span><span class="tw-pl">ja</span></span>
+      ${ws.map((w) => (P[w] ? tw(w, { cls: 'abs', style: `left:${P[w][0]}%;top:${P[w][1]}%` }) : '')).join('')}</div>`;
+  } else if (b.kind === 'cross') {
+    const g = (a) => `<div class="tl-cross">${a.map((w) => (w ? (w === '·' ? '<span class="tl-dot" aria-hidden="true"></span>' : tw(w)) : '<span></span>')).join('')}</div>`;
+    body = `<div class="tl-crosses">${g(['前', '上', '后', '左', '·', '右', '里', '下', '外'])}${g(['', '北', '', '西', '·', '东', '', '南', ''])}</div>`;
+  } else if (b.kind === 'colors') {
+    body = `<div class="tl-grid c5">${ws.map((w) => tw(w, { cls: 'sw', style: `--sw:${COLOR_HEX[w] || '#888'}` })).join('')}</div>`;
+  } else {
+    body = `<div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
+  }
+  return `${b.rule ? `<p class="t-rule">${b.rule}</p>` : ''}${body}`;
+}
+export function topicsView(ui) {
+  const t = ui.topicId && BY_TOPIC.get(ui.topicId);
+  if (t) {
+    const p = topicProgress(t);
+    return `<section class="topic" style="--tc:${t.color}">
+      <a class="t-back" href="#/topics">${ICONS.back || '‹'} Tematy</a>
+      <header class="t-head"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><h1>${esc(t.name)}</h1><p class="muted">${p.done} z ${p.total} słów odblokowanych</p><div class="t-bar"><i style="width:${Math.round((p.done / p.total) * 100)}%"></i></div></div></header>
+      ${t.blocks.map(topicBlock).join('')}
+      <p class="muted t-hint">Szare słowa są jeszcze nieodblokowane, bo nie znasz wszystkich ich znaków. Po dotknięciu pokażą wymowę i tłumaczenie.</p>
+      <div class="panel t-quiz"><h2>Quiz tematu</h2><p class="muted">${p.done >= 2 ? `Pytania z ${p.done} odblokowanych słów tego tematu.` : 'Poznaj co najmniej 2 słowa z tego tematu, żeby zrobić quiz.'}</p>
+        <div class="btn-row"><button class="btn primary" type="button" data-act="topic-quiz" data-t="${t.id}" data-m="text" ${p.done >= 2 ? '' : 'disabled'}>Pisemny</button><button class="btn" type="button" data-act="topic-quiz" data-t="${t.id}" data-m="listen" ${p.done >= 2 ? '' : 'disabled'}>Ze słuchu</button></div></div>
+    </section>`;
+  }
+  return `<section class="topics">
+    <h1 class="t-title">Tematy</h1><p class="muted">Słowa pogrupowane po znaczeniu, z krótką regułą i ilustracją.</p>
+    <div class="t-list">${TOPICS.map((x) => { const p = topicProgress(x); const pc = Math.round((p.done / p.total) * 100); return `<a class="t-card" href="#/topics/${x.id}" style="--tc:${x.color}"><span class="t-ico" lang="zh">${esc(x.icon)}</span><span class="t-txt"><b>${esc(x.name)}</b><small>${p.done} / ${p.total}${pc === 100 ? ' · ukończony' : pc >= 80 ? ' · prawie!' : ''}</small><span class="t-bar"><i style="width:${pc}%"></i></span></span></a>`; }).join('')}</div>
+  </section>`;
 }
 
 export function hardView(ui) {

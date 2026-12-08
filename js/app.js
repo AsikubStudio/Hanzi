@@ -10,7 +10,7 @@ import { fromChar, knownCount, grade as gradeRaw, quizResult, importCandidates, 
 import { search } from './search.js';
 import { gradeAnswer, toneOf } from './quiz.js';
 import { availableRecaps, buildSlides, markRecapSeen, recapImage } from './recap.js';
-import { wordQuizResult, wordQuizDeck, hardWordDeck, hardWordList, buildWordQuestion, randomWordType, gradeWordAnswer, unlockedWords } from './wordlearn.js';
+import { wordItem, wordQuizResult, wordQuizDeck, hardWordDeck, hardWordList, buildWordQuestion, randomWordType, gradeWordAnswer, unlockedWords } from './wordlearn.js';
 import { BY_WORD } from './words.js';
 import { buildQuestion, randomType } from './listen.js';
 import { mountPad, scoreWriting, paintResult, paintReference } from './write.js';
@@ -19,8 +19,9 @@ import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js
 import { mountStrokes } from './strokes.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet } from './fx.js';
 import { sentenceDeck, gradeTranslation } from './sentquiz.js';
+import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import {
-  soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  drawerHTML, topicsView, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -58,12 +59,14 @@ const ui = {
   hardSearchOpen: false,
 };
 
-const VIEWS = { home: homeView, known: knownView, hard: hardView };
+const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView };
 
 // ——— Router ———
 function currentTab() {
   let id = location.hash.replace('#/', '');
   if (id === 'cards') id = 'hard'; // stary adres zakładki „Fiszki”
+  ui.topicId = null;
+  if (id.startsWith('topics/')) { ui.topicId = decodeURIComponent(id.slice(7)); id = 'topics'; }
   return VIEWS[id] ? id : 'home';
 }
 
@@ -72,6 +75,7 @@ function render({ keepScroll = false } = {}) {
   const y = window.scrollY;
   view.innerHTML = VIEWS[ui.tab](ui);
   tabbar.innerHTML = tabbarHTML(ui.tab);
+  if (ui.tab === 'topics') markSeen('topics');
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
   armIgnite();
@@ -150,6 +154,46 @@ function drawSolo() {
   sheetEl.innerHTML = soloSheetView(c, SOLO.mode, SOLO.n, SOLO.custom);
   markDialog();
   if (SOLO.custom) $('#solo-k')?.focus({ preventScroll: true });
+}
+
+// ——— Szuflada z sekcjami: przycisk ☰ albo przesunięcie palcem od lewej krawędzi ———
+const drawerEl = document.createElement('div');
+drawerEl.className = 'drawer';
+drawerEl.hidden = true;
+document.body.append(drawerEl);
+const SEEN_KEY = 'bothanzi:seen';
+const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { return {}; } };
+function markSeen(k) { const s = seen(); if (s[k]) return; s[k] = 1; try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* ignoruj */ } }
+function openDrawer() {
+  if (!currentId() || S || Q || CHAL) return;
+  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics });
+  drawerEl.hidden = false;
+  requestAnimationFrame(() => drawerEl.classList.add('open'));
+  drawerEl.querySelector('.drawer-it.on, .drawer-it')?.focus({ preventScroll: true });
+}
+function closeDrawer() {
+  if (drawerEl.hidden) return;
+  drawerEl.classList.remove('open');
+  setTimeout(() => { if (!drawerEl.classList.contains('open')) drawerEl.hidden = true; }, 260);
+}
+window.addEventListener('hashchange', closeDrawer);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+{
+  let g = null;
+  document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    if (e.touches.length !== 1) { g = null; return; }
+    if (!drawerEl.hidden) { g = { x: t.clientX, y: t.clientY, close: true }; return; }
+    g = t.clientX < 22 && !S && !Q && !CHAL && sheetEl.hidden && currentId() ? { x: t.clientX, y: t.clientY, open: true } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!g) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - g.x, dy = Math.abs(t.clientY - g.y);
+    if (g.open && dx > 50 && dy < 60) openDrawer();
+    if (g.close && dx < -50 && dy < 60) closeDrawer();
+    g = null;
+  }, { passive: true });
 }
 
 // ——— Ratunek serii: iskra leci łukiem od przycisku do pustego lampionu, który zapala się od środka jak świeca ———
@@ -1507,6 +1551,23 @@ const ACTIONS = {
     const deck = Array.from({ length: n }, () => fromChar(c)); // pełne karty (z kluczem) jak w zwykłych taliach
     closeSheet();
     setTimeout(() => (SOLO.mode === 'cards' ? startSession(deck, '', 'review', true) : startQuiz(deck, SOLO.mode, '', true)), 200);
+  },
+  'drawer-open': () => openDrawer(),
+  'drawer-close': () => closeDrawer(),
+  'topic-word': (el) => {
+    const w = el.dataset.w;
+    const e = entryOf(w);
+    if (!e) return;
+    if (e.char) return openChar(w, true);
+    openSheet(wordSheetView(e));
+    sayOnce(w);
+  },
+  'topic-quiz': (el) => {
+    const t = BY_TOPIC.get(el.dataset.t);
+    if (!t) return;
+    const deck = shuffle(topicWords(t).filter(topicUnlocked).map((w) => { const e = entryOf(w); return e.char ? fromChar(BY_HANZI.get(w)) : wordItem(e); })).slice(0, 20);
+    if (deck.length < 2) return toast('Poznaj co najmniej 2 słowa z tego tematu.');
+    startQuiz(deck, el.dataset.m, '', true);
   },
   'rescue-open': (el) => {
     const info = rescueInfo(el.dataset.to, Number(el.dataset.off));
