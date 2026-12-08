@@ -32,6 +32,25 @@ const EXTRA = [
   ['等一下', 'děngyīxià', 'wait a moment', 'chwileczkę; zaczekaj'],
   ['一分钟以后', 'yīfēnzhōngyǐhòu', 'in a minute', 'za minutę'], ['一个小时以后', 'yīgèxiǎoshíyǐhòu', 'in an hour', 'za godzinę'],
   ['五分钟以前', 'wǔfēnzhōngyǐqián', 'five minutes ago', 'pięć minut temu'], ['两天以后', 'liǎngtiānyǐhòu', 'in two days', 'za dwa dni'],
+  ['金', 'jīn', 'gold; metal', 'złoto; metal'],
+  ['粉红色', 'fěnhóngsè', 'pink', 'różowy'], ['橘色', 'júsè', 'orange', 'pomarańczowy'], ['金黄色', 'jīnhuángsè', 'golden yellow', 'złocistożółty'],
+  ['雪白', 'xuěbái', 'snow-white', 'śnieżnobiały'], ['漆黑', 'qīhēi', 'pitch-black', 'czarny jak smoła'], ['碧绿', 'bìlǜ', 'jade green', 'szmaragdowy'],
+  ['紫红色', 'zǐhóngsè', 'magenta, plum', 'śliwkowy, amarantowy'], ['宝蓝色', 'bǎolánsè', 'royal blue', 'szafirowy'], ['墨绿色', 'mòlǜsè', 'dark green', 'butelkowa zieleń'],
+  ['军绿色', 'jūnlǜsè', 'army green', 'wojskowa zieleń'], ['咖色', 'kāsè', 'brown (colloquial)', 'brązowy (potocznie)'], ['杏色', 'xìngsè', 'apricot, beige', 'morelowy, ciepły beż'],
+  ['驼色', 'tuósè', 'camel', 'karmelowy (camel)'], ['奶白色', 'nǎibáisè', 'cream white', 'kremowy, mleczny'], ['香槟色', 'xiāngbīnsè', 'champagne', 'szampański'],
+  ['雾霾蓝', 'wùmáilán', 'dusty blue', 'przydymiony niebieski'], ['牛仔蓝', 'niúzǎilán', 'denim blue', 'dżinsowy'], ['透明', 'tòumíng', 'transparent', 'przezroczysty'],
+  ['红酒', 'hóngjiǔ', 'red wine', 'czerwone wino'], ['白酒', 'báijiǔ', 'baijiu (Chinese liquor)', 'chińska wódka'], ['红包', 'hóngbāo', 'red envelope (money gift)', 'czerwona koperta z pieniędzmi'],
+  ['红绿灯', 'hónglǜdēng', 'traffic lights', 'światła drogowe'], ['青菜', 'qīngcài', 'green vegetables', 'zielone warzywa'], ['白菜', 'báicài', 'Chinese cabbage', 'kapusta pekińska'],
+  ['蓝天', 'lántiān', 'blue sky', 'błękitne niebo'], ['白云', 'báiyún', 'white clouds', 'białe chmury'], ['黑眼圈', 'hēiyǎnquān', 'dark circles under eyes', 'cienie pod oczami'],
+  ['白头发', 'báitóufa', 'grey hair', 'siwe włosy'], ['红人', 'hóngrén', 'popular person', 'osoba na topie, ulubieniec'], ['深', 'shēn', 'dark (color); deep', 'ciemny (kolor); głęboki'], ['浅', 'qiǎn', 'light (color); shallow', 'jasny (kolor); płytki'],
+  ['深蓝色', 'shēnlánsè', 'dark blue', 'ciemnoniebieski'], ['浅蓝色', 'qiǎnlánsè', 'light blue', 'jasnoniebieski'], ['天蓝色', 'tiānlánsè', 'sky blue', 'błękitny'],
+  ['藏青色', 'zàngqīngsè', 'navy blue', 'granatowy'], ['深绿色', 'shēnlǜsè', 'dark green', 'ciemnozielony'], ['浅绿色', 'qiǎnlǜsè', 'light green', 'jasnozielony'],
+  ['深红色', 'shēnhóngsè', 'dark red', 'ciemnoczerwony'], ['酒红色', 'jiǔhóngsè', 'burgundy', 'bordowy (kolor wina)'], ['深灰色', 'shēnhuīsè', 'dark grey', 'ciemnoszary'],
+  ['浅灰色', 'qiǎnhuīsè', 'light grey', 'jasnoszary'], ['浅粉色', 'qiǎnfěnsè', 'light pink', 'jasnoróżowy'], ['深紫色', 'shēnzǐsè', 'dark purple', 'ciemnofioletowy'],
+  ['棕色', 'zōngsè', 'brown', 'brązowy'], ['咖啡色', 'kāfēisè', 'coffee brown', 'brązowy (kawowy)'], ['深棕色', 'shēnzōngsè', 'dark brown', 'ciemnobrązowy'],
+  ['米色', 'mǐsè', 'beige', 'beżowy'], ['卡其色', 'kǎqísè', 'khaki', 'khaki'], ['青绿色', 'qīnglǜsè', 'turquoise', 'turkusowy'],
+  ['橄榄绿', 'gǎnlǎnlǜ', 'olive green', 'oliwkowy'], ['薄荷绿', 'bòhelǜ', 'mint green', 'miętowy'], ['金色', 'jīnsè', 'gold', 'złoty'],
+  ['银色', 'yínsè', 'silver', 'srebrny'], ['彩色', 'cǎisè', 'colorful', 'kolorowy'], ['深色', 'shēnsè', 'dark color', 'ciemny kolor'], ['浅色', 'qiǎnsè', 'light color', 'jasny kolor'],
 ];
 for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: 0, en, pl, topic: true });
 
@@ -68,6 +87,10 @@ export const TOPICS = [
   ] },
   { id: 'kolory', name: 'Kolory', icon: '色', color: '#8a2f7a', blocks: [
     { kind: 'colors', rule: '<b>Kolor + 色</b> = nazwa koloru: 红 czerwony → 红色. Samo 色 znaczy „kolor”, a 颜色 to „barwa”.', words: ['红色', '黄色', '蓝色', '绿色', '白色', '黑色', '粉色', '紫色', '灰色', '橙色'] },
+    { kind: 'colors', cols: 4, rule: '<b>深</b> = ciemny, <b>浅</b> = jasny. Stawiasz je przed kolorem: 深 + 蓝色 = 深蓝色 (ciemnoniebieski), 浅 + 绿色 = 浅绿色 (jasnozielony).', words: ['深蓝色|ciemnoniebieski', '藏青色|granatowy', '浅蓝色|jasnoniebieski', '天蓝色|błękitny', '深绿色|ciemnozielony', '浅绿色|jasnozielony', '深红色|ciemnoczerwony', '酒红色|bordowy', '深灰色|ciemnoszary', '浅灰色|jasnoszary', '浅粉色|jasnoróżowy', '深紫色|ciemnofioletowy'] },
+    { kind: 'colors', cols: 4, rule: 'Brązowy to 棕色 albo 咖啡色 (咖啡 = kawa). Kolory z rzeczy: 金 złoto → 金色, 米 ryż → 米色 beżowy. Turkus to „zielononiebieski”: 青绿色.', words: ['棕色|brązowy', '咖啡色|kawowy brąz', '深棕色|ciemnobrązowy', '米色|beżowy', '卡其色|khaki', '青绿色|turkusowy', '橄榄绿|oliwkowy', '薄荷绿|miętowy', '金色|złoty', '银色|srebrny', '彩色|kolorowy', '深色|ciemny kolor', '浅色|jasny kolor'] },
+    { kind: 'colors', cols: 4, rule: 'Na co dzień częściej usłyszysz 粉红色 niż 粉色 i 橘色 zamiast 橙色. Odcienie bierze się z rzeczy: 雪 śnieg → 雪白, 墨 tusz → 墨绿色, 宝 klejnot → 宝蓝色. W sklepach z ubraniami: 杏色, 驼色, 香槟色, 雾霾蓝.', words: ['粉红色|różowy', '橘色|pomarańczowy', '金黄色|złocistożółty', '雪白|śnieżnobiały', '漆黑|czarny jak smoła', '碧绿|szmaragdowy', '紫红色|śliwkowy', '宝蓝色|szafirowy', '墨绿色|butelkowa zieleń', '军绿色|wojskowa zieleń', '咖色|brązowy (pot.)', '奶白色|kremowy', '杏色|morelowy beż', '驼色|karmelowy', '香槟色|szampański', '雾霾蓝|przydymiony nieb.', '牛仔蓝|dżinsowy', '透明|przezroczysty'] },
+    { kind: 'list', rule: 'Uwaga na pułapki: 红茶 to czarna herbata (dosłownie „czerwona”), 白酒 to wódka, a 青菜 to zielone warzywa. 红包 to koperta z pieniędzmi na święta i wesela, a 红人 to ktoś „na topie”.', words: ['红茶|czarna herbata', '绿茶|zielona herbata', '红酒|czerwone wino', '白酒|chińska wódka', '红包|koperta z pieniędzmi', '红绿灯|światła', '青菜|zielenina', '白菜|kapusta pekińska', '黑板|tablica', '蓝天|błękitne niebo', '白云|białe chmury', '黑眼圈|cienie pod oczami', '白头发|siwe włosy', '红人|osoba na topie'] },
     { kind: 'list', words: ['颜色'] },
   ] },
   { id: 'jedzenie', name: 'Jedzenie', icon: '饭', color: '#a0522d', blocks: [

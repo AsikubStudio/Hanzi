@@ -904,7 +904,14 @@ export function drawerHTML(active, fresh = {}) {
 
 // ——— Tematy ———
 const WEEK_PL = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'];
-const COLOR_HEX = { 红色: '#d8423a', 黄色: '#f2c94c', 蓝色: '#3b7dd8', 绿色: '#3faa6a', 白色: '#f4f1ea', 黑色: '#1a1a1a', 粉色: '#f59ec0', 紫色: '#8e5bc8', 灰色: '#8c8c8c', 橙色: '#f08a2c' };
+const COLOR_HEX = { 红色: '#d8423a', 黄色: '#f2c94c', 蓝色: '#3b7dd8', 绿色: '#3faa6a', 白色: '#f4f1ea', 黑色: '#1a1a1a', 粉色: '#f59ec0', 紫色: '#8e5bc8', 灰色: '#8c8c8c', 橙色: '#f08a2c',
+  深蓝色: '#1f3f8a', 藏青色: '#1b2440', 浅蓝色: '#9cc4f0', 天蓝色: '#5ab4ea', 深绿色: '#1f6b3e', 浅绿色: '#9fe0a8', 深红色: '#8e1f1f', 酒红色: '#6e1830',
+  深灰色: '#4a4a4a', 浅灰色: '#cfcfcf', 浅粉色: '#fbd3e2', 深紫色: '#4b2470', 棕色: '#8a5a2b', 咖啡色: '#6f4a2e', 深棕色: '#4a2e18', 米色: '#e8dcc0',
+  卡其色: '#b9a36a', 青绿色: '#2ec4b6', 橄榄绿: '#6b7a2e', 薄荷绿: '#a8e6cf', 金色: 'linear-gradient(135deg,#f7e08a,#c9a227 55%,#f2d36b)', 银色: 'linear-gradient(135deg,#f2f2f2,#a9a9a9 55%,#e0e0e0)',
+  彩色: 'conic-gradient(#e74c3c,#f1c40f,#2ecc71,#3498db,#9b59b6,#e74c3c)', 深色: '#2a2a2a', 浅色: '#efeae0',
+  粉红色: '#f4a6c0', 橘色: '#f28c28', 金黄色: '#f0b429', 雪白: '#ffffff', 漆黑: '#050505', 碧绿: '#13a87a', 紫红色: '#9b2c5e', 宝蓝色: '#1e4fd0',
+  墨绿色: '#1c3b2e', 军绿色: '#4b5320', 咖色: '#7b5236', 奶白色: '#f8f1e0', 杏色: '#f2c9a0', 驼色: '#c19a6b', 香槟色: '#f1ddb1', 雾霾蓝: '#8fa3b8', 牛仔蓝: '#3e5f8a',
+  透明: 'repeating-conic-gradient(#cfcfcf 0 25%, #ffffff 0 50%) 0 0/8px 8px' };
 const NUM_AR = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
 function tw(s, { cls = '', label = null, style = '', hz = null } = {}) {
   const { w, label: own } = splitTW(s);
@@ -963,7 +970,7 @@ function topicBlock(b) {
       <p class="tl-clock-t"><span lang="zh">三点半</span><small>sāndiǎnbàn · 3:30</small></p></div>
       <div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
   } else if (b.kind === 'colors') {
-    body = `<div class="tl-grid c5">${ws.map((w) => tw(w, { cls: 'sw', style: `--sw:${COLOR_HEX[w] || '#888'}` })).join('')}</div>`;
+    body = `<div class="tl-grid c${b.cols || 5}">${ws.map((s) => tw(s, { cls: 'sw', style: `--sw:${COLOR_HEX[splitTW(s).w] || '#888'}` })).join('')}</div>`;
   } else {
     body = `<div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
   }
