@@ -262,6 +262,7 @@ export function mergeState(a, b, tsA, tsB) {
   out.cel = a.cel || b.cel ? deepMax(a.cel, b.cel) : null;
   out.recapSeen = { ...(b.recapSeen || {}), ...(a.recapSeen || {}) };
   out.gram = deepMax(a.gram, b.gram);
+  out.weekTry = deepMax(a.weekTry, b.weekTry);
   out.weekly = { ...(b.weekly || {}), ...(a.weekly || {}) };
   for (const k of Object.keys(out.weekly)) { const x = a.weekly?.[k], y = b.weekly?.[k]; if (x && y) out.weekly[k] = (y.at || 0) < (x.at || 0) ? y : x; }
   const pm = new Map();
@@ -433,6 +434,9 @@ export const WEEKLY_PCT = 80;
 export const WEEKLY_BONUS = 50;
 export const weekKey = () => { const d = (new Date().getDay() + 6) % 7; return dayStamp(-d); }; // poniedziałek bieżącego tygodnia
 export const weeklyOf = (id, wk = weekKey()) => peerState(id)?.weekly?.[wk] || null;
+// Jedno podejście w tygodniu: zapisywane już przy starcie quizu (pct null = przerwany), potem wynik.
+export const weeklyTryOf = (id, wk = weekKey()) => peerState(id)?.weekTry?.[wk] || null;
+export function setWeeklyTry(wk, pct = null) { state.weekTry ||= {}; state.weekTry[wk] = { at: state.weekTry[wk]?.at || Date.now(), pct }; save(); }
 // Zapisuje zaliczenie (raz w tygodniu): +50 punktów do trudnego wyzwania. Zwraca { first } albo null, gdy już zaliczone.
 export function setWeeklyDone(wk, pct, topic) {
   state.weekly ||= {};

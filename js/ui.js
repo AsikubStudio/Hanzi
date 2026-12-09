@@ -12,7 +12,7 @@ import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
 import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord, weeklyTopic } from './topics.js';
-import { weekKey, weeklyOf, WEEKLY_PCT, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
+import { weekKey, weeklyOf, weeklyTryOf, WEEKLY_PCT, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { LESSONS, BY_LESSON, LEVELS as GLEVELS, ROLES, parseSent } from './grammar.js';
 import { bestSentence } from './sentences.js';
@@ -1864,12 +1864,13 @@ export function weeklyCardHTML() {
   const t = weeklyTopic(wk);
   if (!t) return '';
   const left = 7 - ((new Date().getDay() + 6) % 7);
-  const mine = weeklyOf(me, wk);
+  const mine = weeklyOf(me, wk) || weeklyTryOf(me, wk);
   const firstId = PROFILE_IDS.filter((id) => weeklyOf(id, wk)).sort((a, b) => weeklyOf(a, wk).at - weeklyOf(b, wk).at)[0];
   const row = (id) => { const w = weeklyOf(id, wk); const info = profileInfo(id);
-    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${w ? `<span class="wk-ok">✓ ${w.pct}%${id === firstId && PROFILE_IDS.length > 1 ? ' · pierwsze miejsce' : ''}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
+    const tr = !w && weeklyTryOf(id, wk);
+    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${w ? `<span class="wk-ok">✓ ${w.pct}%${id === firstId && PROFILE_IDS.length > 1 ? ' · pierwsze miejsce' : ''}</span>` : tr ? `<span class="wk-bad">✗ ${tr.pct == null ? 'przerwany' : `${tr.pct}%`}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
   return `<section class="wk-card" style="--tc:${t.color}">
-    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz tematu na min. ${WEEKLY_PCT}% · +${WEEKLY_BONUS} pkt. Kto pierwszy, ten wymyśla karę.</span></div></div>
+    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz tematu na min. ${WEEKLY_PCT}% · +${WEEKLY_BONUS} pkt. Masz jedno podejście w tygodniu, a wyjście z quizu też je zużywa.</span></div></div>
     <div class="wk-rows">${PROFILE_IDS.map(row).join('')}</div>
     <div class="btn-row">${mine ? '' : `<button class="btn primary" type="button" data-act="weekly-quiz">Quiz tygodnia</button>`}<a class="btn" href="#/topics/${t.id}">Zobacz temat</a></div>
   </section>`;

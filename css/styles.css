@@ -1845,3 +1845,4 @@ body.in-story { overflow: hidden; }
 .thud { animation: fx-thud .35s; }
 @keyframes fx-thud { 20% { transform: translate(3px, 2px); } 40% { transform: translate(-3px, -1px); } 60% { transform: translate(2px, -2px); } 80% { transform: translate(-1px, 1px); } }
 @media (prefers-reduced-motion: reduce) { .wz, .wz * { transition: none !important; animation: none !important; } }
+.wk-bad { margin-left: auto; color: #e24b4a; font-weight: 600; font-size: .8rem; }

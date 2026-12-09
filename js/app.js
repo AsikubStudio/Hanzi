@@ -22,7 +22,7 @@ import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
-import { weekKey, setWeeklyDone, sendPunish, takePunish, WEEKLY_PCT, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
+import { weekKey, weeklyTryOf, setWeeklyTry, setWeeklyDone, sendPunish, takePunish, WEEKLY_PCT, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
 import {
   drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
@@ -1589,6 +1589,8 @@ const ACTIONS = {
     if (!t) return;
     const deck = weeklyWords(t).map((w) => { const e = entryOf(w); return e.char ? fromChar(BY_HANZI.get(w)) : wordItem(e); });
     if (deck.length < 2) return;
+    if (weeklyTryOf(currentId(), wk)) return toast('Quiz tygodnia można zrobić tylko raz.');
+    setWeeklyTry(wk);
     startQuiz(deck, 'text', '', true);
     if (Q) Q.weekly = { wk, id: t.id };
   },
@@ -1951,7 +1953,8 @@ function refreshBoard(text) {
 function weeklyDone(q) {
   const pct = Math.round((q.full / q.deck.length) * 100);
   const t = BY_TOPIC.get(q.weekly.id);
-  if (pct < WEEKLY_PCT) { setTimeout(() => toast(`Wyzwanie tygodnia: ${pct}%. Potrzeba ${WEEKLY_PCT}%, spróbuj jeszcze raz.`), 400); return; }
+  setWeeklyTry(q.weekly.wk, pct);
+  if (pct < WEEKLY_PCT) { setTimeout(() => toast(`Wyzwanie tygodnia: ${pct}%. Potrzeba było ${WEEKLY_PCT}%. Następna szansa w nowym tygodniu.`), 400); return; }
   const r = setWeeklyDone(q.weekly.wk, pct, q.weekly.id);
   if (!r) return;
   const me = currentId();
