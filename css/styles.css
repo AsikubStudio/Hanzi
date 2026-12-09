@@ -1895,3 +1895,7 @@ body.in-story { overflow: hidden; }
 .bk-g { display: inline-flex; align-items: flex-end; white-space: nowrap; vertical-align: bottom; }
 .bk-g .bk-p { margin-bottom: 6px; line-height: 1.3; }
 .bk-reader { max-width: 560px; }
+.tile.is-extra { border-style: dotted; opacity: .9; } div.tile.is-extra { cursor: default; }
+/* Pinyin w arkuszach: Palatino na Windowsie nie ma ǎ ǐ ǒ ǔ, więc najpierw kroje z pełnym zestawem znaków tonów */
+.sheet-py { font-family: "Iowan Old Style", Cambria, "Noto Serif", "DejaVu Serif", Georgia, serif; }
+.wk-mid { margin-left: auto; color: var(--ink); font-weight: 600; font-size: .8rem; }

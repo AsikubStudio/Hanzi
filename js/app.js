@@ -23,7 +23,7 @@ import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
 import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
-import { setBookProgress, weekKey, weeklyTryOf, setWeeklyTry, setWeeklyDone, sendPunish, takePunish, WEEKLY_PCT, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
+import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
 import {
   drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
@@ -109,6 +109,7 @@ function celebrate() {
   const now = new Date();
   if (me === 'asia' && !c.ny2027 && now >= new Date(2027, 0, 1)) { setCel({ ny2027: true }); return showNewYear(celebrateLater); }
   if (me === 'asia' && !c.bd2027 && now >= new Date(2027, 5, 2) && now < new Date(2027, 6, 1)) { setCel({ bd2027: true }); return showBirthday(celebrateLater); }
+  if (weeklyCheck(celebrateLater)) return;
   const pu = takePunish();
   if (pu && PROFILE_IDS.includes(pu.from)) return showPunish(profileInfo(pu.from).name, avatarHTML(pu.from, 'md'), BY_TOPIC.get(pu.topic)?.name || 'temat tygodnia', pu.text, celebrateLater);
   const b = takeBrag();
@@ -1608,7 +1609,7 @@ const ACTIONS = {
     const wk = weekKey();
     const t = weeklyTopic(wk);
     if (!t) return;
-    const deck = weeklyWords(t).map((w) => { const e = entryOf(w); return e.char ? fromChar(BY_HANZI.get(w)) : wordItem(e); });
+    const deck = weeklyWords(t, wk).map((w) => { const e = entryOf(w); return e.char ? fromChar(BY_HANZI.get(w)) : wordItem(e); });
     if (deck.length < 2) return;
     if (weeklyTryOf(currentId(), wk)) return toast('Quiz tygodnia można zrobić tylko raz.');
     setWeeklyTry(wk);
@@ -1975,16 +1976,29 @@ function weeklyDone(q) {
   const pct = Math.round((q.full / q.deck.length) * 100);
   const t = BY_TOPIC.get(q.weekly.id);
   setWeeklyTry(q.weekly.wk, pct);
-  if (pct < WEEKLY_PCT) { setTimeout(() => toast(`Wyzwanie tygodnia: ${pct}%. Potrzeba było ${WEEKLY_PCT}%. Następna szansa w nowym tygodniu.`), 400); return; }
-  const r = setWeeklyDone(q.weekly.wk, pct, q.weekly.id);
-  if (!r) return;
+  const peer = PROFILE_IDS.find((id) => id !== currentId());
+  setTimeout(() => { if (!weeklyCheck()) toast(`Wyzwanie tygodnia: ${pct}%.${peer ? ` Czekamy na wynik: ${profileInfo(peer).name}.` : ''}`); }, 500);
+}
+// Sprawdza bieżący i poprzedni tydzień: zwycięzca dostaje okienko z karą i +50 punktów (raz), remis zamyka tydzień.
+function weeklyCheck(onClose) {
   const me = currentId();
   const peer = PROFILE_IDS.find((id) => id !== me);
-  const ZH = ['太棒了', '厉害', '加油'];
-  setTimeout(() => showWeekly(t?.name || 'Temat tygodnia', ZH[Math.floor(Math.random() * ZH.length)], {
-    first: r.first && Boolean(peer), peerName: peer ? profileInfo(peer).name : '', bonus: WEEKLY_BONUS, fem: me === 'asia',
-    onPunish: (txt) => { sendPunish(peer, q.weekly.wk, q.weekly.id, txt); toast('Kara wysłana.'); },
-  }), 500);
+  if (!me || !peer) return false;
+  for (const wk of [weekKey(), prevWeekKey()]) {
+    const r = weeklyResult(wk);
+    if (!r) continue;
+    if (r.tie) { if (claimWeekly(wk, false)) { toast(`Remis w wyzwaniu tygodnia (${r.pct[me] ?? 0}% : ${r.pct[peer] ?? 0}%).`); render({ keepScroll: true }); } continue; }
+    if (r.winner !== me || !claimWeekly(wk, true)) continue;
+    const t = weeklyTopic(wk);
+    const ZH = ['太棒了', '厉害', '赢了'];
+    render({ keepScroll: true });
+    showWeekly(`${t?.name || 'Temat tygodnia'} · ${r.pct[me] ?? 0}% : ${r.pct[peer] ?? 0}%`, ZH[Math.floor(Math.random() * ZH.length)], {
+      first: true, peerName: profileInfo(peer).name, bonus: WEEKLY_BONUS, fem: me === 'asia',
+      onPunish: (txt) => { sendPunish(peer, wk, t?.id, txt); toast('Kara wysłana.'); },
+    }, onClose);
+    return true;
+  }
+  return false;
 }
 
 // ——— Książki: przewijanie stron palcem i strzałkami ———

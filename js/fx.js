@@ -314,9 +314,9 @@ export function showWeekly(topicName, zh, { first, peerName, bonus, fem, onPunis
   const pun = first && peerName;
   const o = overlay('fx-wk', `<div class="fx-ink" aria-hidden="true"></div>
     <div class="wk-stage">
-      <p class="wk-t1 wk-hide">Wyzwanie tygodnia zaliczone</p><p class="wk-zh wk-hide">${esc(zh)}</p>
+      <p class="wk-t1 wk-hide">${pun ? 'Wygrywasz wyzwanie tygodnia' : 'Wyzwanie tygodnia'}</p><p class="wk-zh wk-hide">${esc(zh)}</p>
       <p class="wk-t2 wk-hide">${esc(topicName)} · <b>+${bonus}</b> punktów</p>
-      ${pun ? `<p class="wk-t2 wk-hide">Jesteś ${fem ? 'pierwsza' : 'pierwszy'}! Wymyśl karę dla: <b>${esc(peerName)}</b></p>
+      ${pun ? `<p class="wk-t2 wk-hide">Masz lepszy wynik! Wymyśl karę dla: <b>${esc(peerName)}</b></p>
         <div class="wk-scroll">${scrollHTML('', `<textarea class="fx-pun-in" rows="3" maxlength="120" placeholder="Twoja kara…" aria-label="Kara dla: ${esc(peerName)}"></textarea><small class="fx-cnt">0 / 120</small>`)}</div>` : ''}
       <div class="wk-btns wk-hide">${pun ? `<button class="fx-btn fx-send" type="button"><span class="fx-send-seal" aria-hidden="true">罚</span>Wyślij karę</button><button class="fx-link fx-ok" type="button">Bez kary</button>` : '<button class="fx-btn fx-ok" type="button">Dalej</button>'}</div>
       <p class="wk-sent" aria-live="polite"></p>

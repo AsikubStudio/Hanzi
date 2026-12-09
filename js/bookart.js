@@ -33,9 +33,10 @@ const EL = {
   oldman: (k) => `<circle cy="-22" r="10" fill="${k.f('#ffe0cc')}"${k.s}/><path d="M-6-14 Q0-4 6-14Z" fill="${k.f('#ffffff', true)}"${k.s}/>
     <path d="M-12-10 L12-10 L14 16 L-14 16Z" fill="${k.f('#c9b48a')}"${k.s}/><path d="M-6 16 L-6 34 M6 16 L6 34" ${k.ln(4)}/><path d="M16-4 L20 34" ${k.ln(2)}/>
     ${k.ink ? '' : '<path d="M-6-24 h3 M3-24 h3" stroke="#3d3027" stroke-width="1.5"/>'}`,
-  cat: (k) => `<ellipse cx="0" cy="6" rx="16" ry="11" fill="${k.f('#ffffff')}"${k.s}/><circle cx="12" cy="-8" r="9" fill="${k.f('#ffffff')}"${k.s}/>
-    <path d="M6-14 L7-23 L12-16 M14-16 L19-23 L19-13" fill="${k.f('#ffffff')}"${k.s}/><path d="M-15 8 Q-28 4-22-10" ${k.ln(3)}/>
-    ${k.ink ? `<circle cx="9" cy="-9" r="1.6" fill="${INK.acc}"/><circle cx="15" cy="-9" r="1.6" fill="${INK.acc}"/>` : '<path d="M8-9 q1.5-2 3 0 M13-9 q1.5-2 3 0" stroke="#3d3027" stroke-width="1.4" fill="none"/>'}`,
+  // Baibai jest biały także w stylu tuszu (jasna sylwetka zamiast czarnej).
+  cat: (k) => { const w = k.ink ? '#ece6d6' : '#ffffff'; return `<ellipse cx="0" cy="6" rx="16" ry="11" fill="${w}"${k.s}/><circle cx="12" cy="-8" r="9" fill="${w}"${k.s}/>
+    <path d="M6-14 L7-23 L12-16 M14-16 L19-23 L19-13" fill="${w}"${k.s}/><path d="M-15 8 Q-28 4-22-10" fill="none" stroke="${k.ink ? w : LINE.line}" stroke-width="${k.ink ? 4 : 3}" stroke-linecap="round"/>
+    ${k.ink ? '<circle cx="9" cy="-9" r="1.7" fill="#2a3436"/><circle cx="15" cy="-9" r="1.7" fill="#2a3436"/><path d="M11.5-5 l1 1 l1-1" stroke="#c98a8a" stroke-width="1.2" fill="none"/>' : '<path d="M8-9 q1.5-2 3 0 M13-9 q1.5-2 3 0" stroke="#3d3027" stroke-width="1.4" fill="none"/>'}`; },
   dragon: (k) => `<path d="M-40 18 Q-30-10-8 0 Q10 10 18-10 Q24-24 36-22" fill="none" stroke="${k.ink ? INK.sil : LINE.line}" stroke-width="13" stroke-linecap="round"/>
     <path d="M-40 18 Q-30-10-8 0 Q10 10 18-10 Q24-24 36-22" fill="none" stroke="${k.ink ? INK.sil : '#9fe0a8'}" stroke-width="${k.ink ? 12 : 9}" stroke-linecap="round"/>
     <ellipse cx="40" cy="-24" rx="13" ry="9" fill="${k.f('#9fe0a8')}"${k.s}/><path d="M36-31 L32-42 M44-31 L46-42" ${k.ln(2)}/><circle cx="44" cy="-26" r="2" fill="${k.ink ? INK.acc : '#3d3027'}"/>

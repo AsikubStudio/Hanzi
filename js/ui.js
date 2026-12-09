@@ -8,14 +8,15 @@ import { masteredByAll, noteOf, knownAt, hardAt, masteryOf, isMastered, MASTER_R
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
-import { wordsWith, searchWords } from './words.js';
+import { wordsWith, searchWords, BY_WORD } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
 import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord, weeklyTopic } from './topics.js';
-import { weekKey, weeklyOf, weeklyTryOf, WEEKLY_PCT, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
+import { weekKey, weeklyTryOf, weeklyResult, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { LESSONS, BY_LESSON, LEVELS as GLEVELS, ROLES, parseSent } from './grammar.js';
 import { BOOKS, BY_BOOK, tokenize, plainZh } from './books.js';
+import { wordSyllables } from './pinyin.js';
 import { sceneSVG } from './bookart.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
@@ -1108,9 +1109,20 @@ export function wordsSectionHTML(hanzi) {
     ${list.length > 8 ? `<p class="muted words-more">i ${list.length - 8} więcej: wpisz znak w wyszukiwarce</p>` : ''}</section>`;
 }
 
+// Sylaby słowa z zachowanymi znakami tonów (do kafelków znaków spoza listy): 小美 Xiǎoměi → ['xiǎo', 'měi'].
+function sylMarked(w, py) {
+  const low = String(py || '').toLowerCase();
+  const list = wordSyllables(w, low);
+  if (!list) return null;
+  const groups = [];
+  for (const ch of low.replace(/['’\s-]/g, '').normalize('NFD')) { if (/[\u0300-\u036f]/.test(ch) && groups.length) groups[groups.length - 1] += ch; else if (/[a-z]/.test(ch)) groups.push(ch); }
+  let i = 0;
+  return list.map(({ s }) => { const g = groups.slice(i, i + s.length).join('').normalize('NFC'); i += s.length; return g; });
+}
 export function wordSheetView(x) {
   const lv = LEVELS.find((l) => l.n === x.hsk);
-  const chars = [...new Set(x.w)].map((h) => BY_HANZI.get(h)).filter(Boolean);
+  const sy = sylMarked(x.w, x.pinyin);
+  const chars = [...new Set(x.w)].filter((h) => /\p{Script=Han}/u.test(h));
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-label="Słowo ${esc(x.w)}">
       <div class="grab" aria-hidden="true"></div>
@@ -1121,7 +1133,10 @@ export function wordSheetView(x) {
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(x.pl)}</dd></div><div><dt>English</dt><dd>${esc(x.en)}</dd></div></dl>
       ${sentenceHTML(x.w)}
       <h3 class="res-h">Znaki w tym słowie</h3>
-      <div class="grid word-chars">${chars.map((c) => tile(c)).join('')}</div>
+      <div class="grid word-chars">${chars.map((h) => { const c = BY_HANZI.get(h); if (c) return tile(c);
+        const e = BY_WORD.get(h); const py = e?.pinyin || sy?.[[...x.w].indexOf(h)] || '';
+        return e ? `<button class="tile is-extra" type="button" data-act="book-word" data-w="${esc(h)}"><span class="hz">${esc(h)}</span><span class="py">${esc(py)}</span></button>`
+          : `<div class="tile is-extra" title="Znak spoza listy znaków"><span class="hz">${esc(h)}</span><span class="py">${esc(py)}</span></div>`; }).join('')}</div>
       <div class="btn-col">
         <button class="btn${isHardWord(x.w) ? '' : ' primary'}" type="button" data-act="toggle-hard-word" data-w="${esc(x.w)}">${isHardWord(x.w) ? 'Usuń z trudnych słów' : 'Dodaj do trudnych'}</button>
         <button class="btn" type="button" data-act="close-sheet">Zamknij</button>
@@ -1867,13 +1882,14 @@ export function weeklyCardHTML() {
   const t = weeklyTopic(wk);
   if (!t) return '';
   const left = 7 - ((new Date().getDay() + 6) % 7);
-  const mine = weeklyOf(me, wk) || weeklyTryOf(me, wk);
-  const firstId = PROFILE_IDS.filter((id) => weeklyOf(id, wk)).sort((a, b) => weeklyOf(a, wk).at - weeklyOf(b, wk).at)[0];
-  const row = (id) => { const w = weeklyOf(id, wk); const info = profileInfo(id);
-    const tr = !w && weeklyTryOf(id, wk);
-    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${w ? `<span class="wk-ok">✓ ${w.pct}%${id === firstId && PROFILE_IDS.length > 1 ? ' · pierwsze miejsce' : ''}</span>` : tr ? `<span class="wk-bad">✗ ${tr.pct == null ? 'przerwany' : `${tr.pct}%`}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
+  const mine = weeklyTryOf(me, wk);
+  const res = weeklyResult(wk);
+  const row = (id) => { const info = profileInfo(id);
+    const tr = weeklyTryOf(id, wk);
+    const win = res && res.winner === id;
+    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${tr ? `<span class="${win ? 'wk-ok' : res && !res.tie ? 'wk-bad' : 'wk-mid'}">${win ? '👑 ' : ''}${tr.pct == null ? (res ? '0% (przerwany)' : 'w trakcie…') : `${tr.pct}%`}${res?.tie ? ' · remis' : ''}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
   return `<section class="wk-card" style="--tc:${t.color}">
-    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz tematu na min. ${WEEKLY_PCT}% · +${WEEKLY_BONUS} pkt. Masz jedno podejście w tygodniu, a wyjście z quizu też je zużywa.</span></div></div>
+    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz z podstawowych słów tematu. Wygrywa lepszy wynik: +${WEEKLY_BONUS} pkt i wymyśla karę. Masz jedno podejście w tygodniu, a wyjście z quizu też je zużywa.</span></div></div>
     <div class="wk-rows">${PROFILE_IDS.map(row).join('')}</div>
     <div class="btn-row">${mine ? '' : `<button class="btn primary" type="button" data-act="weekly-quiz">Quiz tygodnia</button>`}<a class="btn" href="#/topics/${t.id}">Zobacz temat</a></div>
   </section>`;

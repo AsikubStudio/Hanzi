@@ -33,6 +33,14 @@ const EXTRA = [
   ['一分钟以后', 'yīfēnzhōngyǐhòu', 'in a minute', 'za minutę'], ['一个小时以后', 'yīgèxiǎoshíyǐhòu', 'in an hour', 'za godzinę'],
   ['五分钟以前', 'wǔfēnzhōngyǐqián', 'five minutes ago', 'pięć minut temu'], ['两天以后', 'liǎngtiānyǐhòu', 'in two days', 'za dwa dni'],
   ['金', 'jīn', 'gold; metal', 'złoto; metal'],
+  // Pojedyncze znaki z nazw kolorów, których nie ma na liście znaków (żeby karta słowa pokazywała każdy znak z tłumaczeniem).
+  ['粉', 'fěn', 'powder; pink', 'róż (kolor); proszek'], ['紫', 'zǐ', 'purple', 'fiolet'], ['灰', 'huī', 'ash; grey', 'popiół; szary'], ['橙', 'chéng', 'orange', 'pomarańcza'],
+  ['藏', 'zàng', 'Tibet; (cáng) to hide', 'Tybet; (cáng) chować'], ['青', 'qīng', 'blue-green; young', 'zielononiebieski; młody'], ['棕', 'zōng', 'brown; palm', 'brązowy; palma'],
+  ['橄', 'gǎn', 'olive (in 橄榄)', 'oliwka (w 橄榄)'], ['榄', 'lǎn', 'olive (in 橄榄)', 'oliwka (w 橄榄)'], ['薄', 'bò', 'mint (in 薄荷); (báo) thin', 'mięta (w 薄荷); (báo) cienki'],
+  ['荷', 'hé', 'lotus', 'lotos'], ['彩', 'cǎi', 'colour', 'barwa'], ['橘', 'jú', 'tangerine', 'mandarynka'], ['漆', 'qī', 'lacquer', 'lakier'], ['碧', 'bì', 'jade green', 'jadeitowa zieleń'],
+  ['宝', 'bǎo', 'treasure', 'skarb, klejnot'], ['墨', 'mò', 'ink', 'tusz'], ['军', 'jūn', 'army', 'wojsko'], ['杏', 'xìng', 'apricot', 'morela'], ['驼', 'tuó', 'camel', 'wielbłąd'],
+  ['槟', 'bīn', '(in 香槟) champagne', '(w 香槟) szampan'], ['雾', 'wù', 'fog', 'mgła'], ['霾', 'mái', 'haze, smog', 'smog'], ['仔', 'zǎi', 'young; (牛仔) cowboy, denim', 'młody; (牛仔) kowboj, dżins'],
+  ['透', 'tòu', 'to pass through', 'przenikać, na wskroś'], ['云', 'yún', 'cloud', 'chmura'], ['圈', 'quān', 'circle', 'kółko, krąg'],
   ['粉红色', 'fěnhóngsè', 'pink', 'różowy'], ['橘色', 'júsè', 'orange', 'pomarańczowy'], ['金黄色', 'jīnhuángsè', 'golden yellow', 'złocistożółty'],
   ['雪白', 'xuěbái', 'snow-white', 'śnieżnobiały'], ['漆黑', 'qīhēi', 'pitch-black', 'czarny jak smoła'], ['碧绿', 'bìlǜ', 'jade green', 'szmaragdowy'],
   ['紫红色', 'zǐhóngsè', 'magenta, plum', 'śliwkowy, amarantowy'], ['宝蓝色', 'bǎolánsè', 'royal blue', 'szafirowy'], ['墨绿色', 'mòlǜsè', 'dark green', 'butelkowa zieleń'],
@@ -117,9 +125,9 @@ export const TOPICS = [
     { kind: 'colors', rule: '<b>Kolor + 色</b> = nazwa koloru: 红 czerwony → 红色. Samo 色 znaczy „kolor”, a 颜色 to „barwa”.', words: ['红色', '黄色', '蓝色', '绿色', '白色', '黑色', '粉色', '紫色', '灰色', '橙色'] },
     { kind: 'colors', cols: 4, rule: '<b>深</b> = ciemny, <b>浅</b> = jasny. Stawiasz je przed kolorem: 深 + 蓝色 = 深蓝色 (ciemnoniebieski), 浅 + 绿色 = 浅绿色 (jasnozielony).', words: ['深蓝色|ciemnoniebieski', '藏青色|granatowy', '浅蓝色|jasnoniebieski', '天蓝色|błękitny', '深绿色|ciemnozielony', '浅绿色|jasnozielony', '深红色|ciemnoczerwony', '酒红色|bordowy', '深灰色|ciemnoszary', '浅灰色|jasnoszary', '浅粉色|jasnoróżowy', '深紫色|ciemnofioletowy'] },
     { kind: 'colors', cols: 4, rule: 'Brązowy to 棕色 albo 咖啡色 (咖啡 = kawa). Kolory z rzeczy: 金 złoto → 金色, 米 ryż → 米色 beżowy. Turkus to „zielononiebieski”: 青绿色.', words: ['棕色|brązowy', '咖啡色|kawowy brąz', '深棕色|ciemnobrązowy', '米色|beżowy', '卡其色|khaki', '青绿色|turkusowy', '橄榄绿|oliwkowy', '薄荷绿|miętowy', '金色|złoty', '银色|srebrny', '彩色|kolorowy', '深色|ciemny kolor', '浅色|jasny kolor'] },
-    { kind: 'colors', cols: 4, rule: 'Na co dzień częściej usłyszysz 粉红色 niż 粉色 i 橘色 zamiast 橙色. Odcienie bierze się z rzeczy: 雪 śnieg → 雪白, 墨 tusz → 墨绿色, 宝 klejnot → 宝蓝色. W sklepach z ubraniami: 杏色, 驼色, 香槟色, 雾霾蓝.', words: ['粉红色|różowy', '橘色|pomarańczowy', '金黄色|złocistożółty', '雪白|śnieżnobiały', '漆黑|czarny jak smoła', '碧绿|szmaragdowy', '紫红色|śliwkowy', '宝蓝色|szafirowy', '墨绿色|butelkowa zieleń', '军绿色|wojskowa zieleń', '咖色|brązowy (pot.)', '奶白色|kremowy', '杏色|morelowy beż', '驼色|karmelowy', '香槟色|szampański', '雾霾蓝|przydymiony nieb.', '牛仔蓝|dżinsowy', '透明|przezroczysty'] },
-    { kind: 'list', rule: 'Uwaga na pułapki: 红茶 to czarna herbata (dosłownie „czerwona”), 白酒 to wódka, a 青菜 to zielone warzywa. 红包 to koperta z pieniędzmi na święta i wesela, a 红人 to ktoś „na topie”.', words: ['红茶|czarna herbata', '绿茶|zielona herbata', '红酒|czerwone wino', '白酒|chińska wódka', '红包|koperta z pieniędzmi', '红绿灯|światła', '青菜|zielenina', '白菜|kapusta pekińska', '黑板|tablica', '蓝天|błękitne niebo', '白云|białe chmury', '黑眼圈|cienie pod oczami', '白头发|siwe włosy', '红人|osoba na topie'] },
-    { kind: 'list', words: ['颜色'] },
+    { kind: 'colors', cols: 4, adv: true, rule: 'Różowy to 粉色 albo 粉红色, a pomarańczowy 橙色 albo 橘色: obie formy są w użyciu (粉色 jest krótsze i bardzo potoczne, 橘色 częste zwłaszcza na Tajwanie). Odcienie bierze się z rzeczy: 雪 śnieg → 雪白, 墨 tusz → 墨绿色, 宝 klejnot → 宝蓝色. W sklepach z ubraniami: 杏色, 驼色, 香槟色, 雾霾蓝.', words: ['粉红色|różowy', '橘色|pomarańczowy', '金黄色|złocistożółty', '雪白|śnieżnobiały', '漆黑|czarny jak smoła', '碧绿|szmaragdowy', '紫红色|śliwkowy', '宝蓝色|szafirowy', '墨绿色|butelkowa zieleń', '军绿色|wojskowa zieleń', '咖色|brązowy (pot.)', '奶白色|kremowy', '杏色|morelowy beż', '驼色|karmelowy', '香槟色|szampański', '雾霾蓝|przydymiony nieb.', '牛仔蓝|dżinsowy', '透明|przezroczysty'] },
+    { kind: 'list', adv: true, rule: 'Uwaga na pułapki: 红茶 to czarna herbata (dosłownie „czerwona”), 白酒 to wódka, a 青菜 to zielone warzywa. 红包 to koperta z pieniędzmi na święta i wesela, a 红人 to ktoś „na topie”.', words: ['红茶|czarna herbata', '绿茶|zielona herbata', '红酒|czerwone wino', '白酒|chińska wódka', '红包|koperta z pieniędzmi', '红绿灯|światła', '青菜|zielenina', '白菜|kapusta pekińska', '黑板|tablica', '蓝天|błękitne niebo', '白云|białe chmury', '黑眼圈|cienie pod oczami', '白头发|siwe włosy', '红人|osoba na topie'] },
+    { kind: 'list', adv: true, words: ['颜色'] },
   ] },
   { id: 'jedzenie', name: 'Jedzenie', icon: '饭', color: '#a0522d', blocks: [
     { kind: 'list', rule: '<b>饭</b> to „posiłek”: 早饭 śniadanie, 午饭 obiad, 晚饭 kolacja.', words: ['饭', '早饭', '午饭', '晚饭', '米饭', '面条', '饺子', '包子', '面包', '鸡蛋', '肉', '鱼', '菜', '吃', '饿', '好吃', '餐厅'] },
@@ -205,10 +213,10 @@ export function weeklyTopic(wk) {
   return BY_TOPIC.get(n === 0 ? 'kolory' : WEEK_ORDER[i]); // pierwszy tydzień: Kolory
 }
 // Talia quizu tygodnia: najpierw odblokowane słowa tematu, potem pozostałe (bez słów spoza listy znaków), maks. 12.
-export function weeklyWords(t) {
-  const ws = topicWords(t).filter((w) => !isExtraWord(w));
-  const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-  const basic = new Set(t.blocks.filter((b) => !b.more).flatMap((b) => b.words.map((s) => splitTW(s).w)));
-  const rest = ws.filter((w) => !topicUnlocked(w));
-  return [...mix(ws.filter(topicUnlocked)), ...mix(rest.filter((w) => basic.has(w))), ...mix(rest.filter((w) => !basic.has(w)))].slice(0, 12);
+// Ten sam zestaw dla obojga (losowanie z ziarnem tygodnia), tylko z podstawowych bloków tematu (bez „Częste i trudniejsze” i bloków adv).
+export function weeklyWords(t, wk = '') {
+  const base = [...new Set(t.blocks.filter((b) => !b.more && !b.adv).flatMap((b) => b.words.map((s) => splitTW(s).w)))].filter((w) => !isExtraWord(w));
+  let s = [...wk].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7);
+  const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  return base.map((w) => [rnd(), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 12);
 }

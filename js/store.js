@@ -264,6 +264,7 @@ export function mergeState(a, b, tsA, tsB) {
   out.gram = deepMax(a.gram, b.gram);
   out.books = deepMax(a.books, b.books);
   out.weekTry = deepMax(a.weekTry, b.weekTry);
+  out.weekWin = deepMax(a.weekWin, b.weekWin);
   out.weekly = { ...(b.weekly || {}), ...(a.weekly || {}) };
   for (const k of Object.keys(out.weekly)) { const x = a.weekly?.[k], y = b.weekly?.[k]; if (x && y) out.weekly[k] = (y.at || 0) < (x.at || 0) ? y : x; }
   const pm = new Map();
@@ -430,24 +431,35 @@ export const charge = () => chargeOfState(state);
 export const chargeOf = (id) => chargeOfState(peerState(id));
 export const hardReady = () => charge() >= HARD_COST;
 export function addCharge() { chgDev().e++; save(); }
-// ——— Wyzwanie tygodnia: co tydzień inny temat, cel: quiz tematu na min. 80% (każdy osobno) ———
-export const WEEKLY_PCT = 80;
+// ——— Wyzwanie tygodnia: co tydzień inny temat, jedno podejście do quizu, wygrywa lepszy wynik ———
 export const WEEKLY_BONUS = 50;
 export const weekKey = () => { const d = (new Date().getDay() + 6) % 7; return dayStamp(-d); }; // poniedziałek bieżącego tygodnia
+export const prevWeekKey = () => { const d = (new Date().getDay() + 6) % 7; return dayStamp(-d - 7); };
 export const weeklyOf = (id, wk = weekKey()) => peerState(id)?.weekly?.[wk] || null;
 // Jedno podejście w tygodniu: zapisywane już przy starcie quizu (pct null = przerwany), potem wynik.
 export const weeklyTryOf = (id, wk = weekKey()) => peerState(id)?.weekTry?.[wk] || null;
 export function setWeeklyTry(wk, pct = null) { state.weekTry ||= {}; state.weekTry[wk] = { at: state.weekTry[wk]?.at || Date.now(), pct }; save(); }
-// Zapisuje zaliczenie (raz w tygodniu): +50 punktów do trudnego wyzwania. Zwraca { first } albo null, gdy już zaliczone.
-export function setWeeklyDone(wk, pct, topic) {
-  state.weekly ||= {};
-  if (state.weekly[wk]) return null;
-  const others = PROFILE_IDS.filter((id) => id !== me);
-  const first = others.every((id) => !weeklyOf(id, wk));
-  state.weekly[wk] = { at: Date.now(), pct, topic };
-  chgDev().e += WEEKLY_BONUS;
+// Wynik tygodnia: rozstrzygnięty, gdy oboje mają wynik, albo po końcu tygodnia (kto nie zagrał, przegrywa).
+// Podejście bez wyniku (przerwany quiz) liczy się jako 0%, gdy ma ponad godzinę albo tydzień się skończył.
+export function weeklyResult(wk = weekKey()) {
+  if (PROFILE_IDS.length < 2) return null;
+  const over = wk < weekKey();
+  const pc = (id) => { const t = weeklyTryOf(id, wk); if (!t) return null; if (t.pct != null) return t.pct; return over || Date.now() - (t.at || 0) > 36e5 ? 0 : undefined; };
+  const [a, b] = PROFILE_IDS.map(pc);
+  if (a === undefined || b === undefined) return null;      // ktoś właśnie robi quiz
+  if (a == null && b == null) return null;
+  if ((a == null || b == null) && !over) return null;
+  const sa = a ?? -1, sb = b ?? -1;
+  return { tie: sa === sb, winner: sa > sb ? PROFILE_IDS[0] : sb > sa ? PROFILE_IDS[1] : null, pct: { [PROFILE_IDS[0]]: a, [PROFILE_IDS[1]]: b } };
+}
+// Odebranie wyniku (raz na tydzień): zwycięzca dostaje +50 punktów; remis tylko zamyka tydzień.
+export function claimWeekly(wk, bonus) {
+  state.weekWin ||= {};
+  if (state.weekWin[wk]) return false;
+  state.weekWin[wk] = Date.now();
+  if (bonus) chgDev().e += WEEKLY_BONUS;
   save();
-  return { first };
+  return true;
 }
 // Kara od zwycięzcy tygodnia: zapis w profilu przegranego (jak pochwały), pokazywana mu raz.
 export function sendPunish(to, wk, topic, text) {
