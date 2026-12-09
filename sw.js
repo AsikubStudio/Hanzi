@@ -1,5 +1,5 @@
 // Service worker: app shell w cache, działa offline. Podbij VERSION po każdej zmianie plików.
-const VERSION = 'bothanzi-v87';
+const VERSION = 'bothanzi-v90';
 const STROKES_PRECACHE = 700;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',

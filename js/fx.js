@@ -302,3 +302,112 @@ export function showPet(kind) {
   petEl = el;
   setTimeout(() => { if (petEl === el) { el.remove(); petEl = null; } }, 3100);
 }
+
+// ——— Wyzwanie tygodnia: zaliczone (+ kara dla drugiej osoby, gdy jesteś pierwszy/a) ———
+// Zwój: papier zwija się do góry w tubę, czerwona wstęga oplata tubę, na wstęgę spada pieczęć 罚, zwój odlatuje.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const scrollHTML = (cls, inner) => `<div class="wz ${cls}"><i class="wz-rod wz-rt"></i><div class="wz-paper">${inner}</div><i class="wz-rod wz-rb"></i>
+  <i class="wz-tube" aria-hidden="true"></i><span class="wz-band" aria-hidden="true"><i></i><i></i></span><span class="wz-seal" aria-hidden="true"><b>罚</b></span></div>`;
+const setH = (wz) => wz.style.setProperty('--h', `${wz.querySelector('.wz-paper').offsetHeight}px`);
+export function showWeekly(topicName, zh, { first, peerName, bonus, fem, onPunish }, onClose) {
+  loadFonts();
+  const pun = first && peerName;
+  const o = overlay('fx-wk', `<div class="fx-ink" aria-hidden="true"></div>
+    <div class="wk-stage">
+      <p class="wk-t1 wk-hide">Wyzwanie tygodnia zaliczone</p><p class="wk-zh wk-hide">${esc(zh)}</p>
+      <p class="wk-t2 wk-hide">${esc(topicName)} · <b>+${bonus}</b> punktów</p>
+      ${pun ? `<p class="wk-t2 wk-hide">Jesteś ${fem ? 'pierwsza' : 'pierwszy'}! Wymyśl karę dla: <b>${esc(peerName)}</b></p>
+        <div class="wk-scroll">${scrollHTML('', `<textarea class="fx-pun-in" rows="3" maxlength="120" placeholder="Twoja kara…" aria-label="Kara dla: ${esc(peerName)}"></textarea><small class="fx-cnt">0 / 120</small>`)}</div>` : ''}
+      <div class="wk-btns wk-hide">${pun ? `<button class="fx-btn fx-send" type="button"><span class="fx-send-seal" aria-hidden="true">罚</span>Wyślij karę</button><button class="fx-link fx-ok" type="button">Bez kary</button>` : '<button class="fx-btn fx-ok" type="button">Dalej</button>'}</div>
+      <p class="wk-sent" aria-live="polite"></p>
+    </div>`);
+  let fired = 0;
+  o.start((t) => {
+    if (calm()) return;
+    if (t > 150 && fired === 0) { fired = 1; burst(o, o.W / 2, o.H * 0.22, 60, 6, true); }
+    if (t > 600 && fired < 5 && t > 600 + (fired - 1) * 550) { burst(o, 40 + Math.random() * (o.W - 80), 40 + Math.random() * o.H * 0.2); fired++; }
+  });
+  const inp = o.root.querySelector('.fx-pun-in');
+  const cnt = o.root.querySelector('.fx-cnt');
+  inp?.addEventListener('input', () => { cnt.textContent = `${inp.value.length} / 120`; inp.classList.remove('err'); });
+  o.root.querySelector('.fx-send')?.addEventListener('click', async () => {
+    const v = inp.value.trim();
+    if (!v) { inp.focus(); inp.classList.add('err'); return; }
+    onPunish?.(v);
+    inp.blur();
+    const wz = o.root.querySelector('.wz');
+    const holder = o.root.querySelector('.wk-scroll');
+    wz.querySelector('.wz-paper').innerHTML = `<p class="wz-text">${esc(v)}</p>`;
+    o.root.classList.add('sending');
+    const sent = o.root.querySelector('.wk-sent');
+    if (calm()) { sent.innerHTML = `Kara poleciała do: <b>${esc(peerName)}</b>`; sent.classList.add('on'); wz.classList.add('hidden'); await wait(1800); return o.close(onClose); }
+    // zwój jedzie na środek ekranu
+    const r0 = holder.getBoundingClientRect();
+    holder.style.transform = `translateY(${Math.round(o.H / 2 - (r0.top + r0.height / 2))}px)`;
+    await wait(500);
+    setH(wz);
+    wz.classList.add('rolled');                         // papier zwija się do góry
+    await wait(560); wz.classList.add('tubed');         // zostaje tuba
+    await wait(220); wz.classList.add('banded');        // czerwona wstęga
+    await wait(300); wz.classList.add('stamping');      // pieczęć 罚
+    await wait(260);
+    const r = wz.querySelector('.wz-seal').getBoundingClientRect();
+    o.root.querySelector('.wk-stage').classList.add('thud');
+    burst(o, r.left + r.width / 2, r.top + r.height / 2, 36, 4.2);
+    await wait(650); wz.classList.add('flying');        // odlot ze smugą iskier
+    const t0 = performance.now();
+    const trail = setInterval(() => {
+      const q = wz.querySelector('.wz-seal').getBoundingClientRect();
+      burst(o, q.left + q.width / 2, q.top + q.height / 2, 5, 1.4);
+      if (performance.now() - t0 > 950) clearInterval(trail);
+    }, 50);
+    await wait(1000);
+    sent.innerHTML = `Kara poleciała do: <b>${esc(peerName)}</b>`;
+    sent.classList.add('on');
+    for (let k = 0; k < 3; k++) setTimeout(() => burst(o, o.W * (0.25 + k * 0.25), o.H * 0.3, 40, 5, true), k * 220);
+    await wait(2000);
+    o.close(onClose);
+  });
+  o.root.querySelector('.fx-ok').addEventListener('click', () => o.close(onClose));
+}
+// ——— U przegranego: zwinięty, zapieczętowany zwój spada, pieczęć i wstęga pękają, zwój się rozwija; potem pieczątka 输了 ———
+const MOCK = ['Smok widział wszystko. Smok jest rozczarowany.', 'Jeleń mówi, że w przyszłym tygodniu też nie dasz rady.', 'Nawet pandy uczą się szybciej, a one cały dzień jedzą.', '慢慢来… ale nie AŻ tak wolno.', 'Gratulacje za zdobycie srebra (w dwuosobowym wyścigu).', 'Twoje znaki tęsknią. Bardzo.', 'Brawo za udział! Liczy się zabawa (nie liczy się).'];
+const APPEAL = ['Odwołuję się', 'Na pewno?', 'Sąd nie słucha', 'Odwołanie odrzucone'];
+export function showPunish(fromName, avatarHTML, topicName, text, onClose) {
+  loadFonts();
+  const mock = MOCK[Math.floor(Math.random() * MOCK.length)];
+  const o = overlay('fx-lose', `<div class="fx-ink" aria-hidden="true"></div>
+    <div class="wk-stage lz">
+      <div class="wk-who"><div class="fx-av">${avatarHTML}</div><p class="wk-t1">Wyzwanie tygodnia</p><p class="wk-t2"><b>${esc(fromName)}</b> wygrywa „${esc(topicName)}”</p></div>
+      ${scrollHTML('rolled tubed banded sealed hidden', `<small class="wz-lbl">Twoja kara</small><p class="wz-text"></p>`)}
+      <div class="lz-bottom"><span class="lz-stamp" aria-hidden="true">输了</span><p class="fx-mock">${esc(mock)}</p>
+        <div class="wk-btns"><button class="fx-btn fx-ok" type="button">Przyjmuję karę</button><button class="fx-link fx-appeal" type="button">${APPEAL[0]}</button></div></div>
+    </div>`);
+  o.start(() => {});
+  const box = o.root.querySelector('.lz');
+  const wz = o.root.querySelector('.wz');
+  const tx = o.root.querySelector('.wz-text');
+  (async () => {
+    if (calm()) { tx.textContent = text; wz.className = 'wz'; box.classList.add('done'); return; }
+    tx.textContent = text; setH(wz); tx.style.minHeight = `${tx.offsetHeight}px`; tx.textContent = ''; // wysokość papieru z pełnym tekstem
+    await wait(450); wz.classList.remove('hidden'); wz.classList.add('dropin');
+    await wait(1100); wz.classList.add('cracked');      // pieczęć i wstęga pękają
+    const r = wz.querySelector('.wz-seal').getBoundingClientRect();
+    burst(o, r.left + r.width / 2, r.top + r.height / 2, 30, 3.5);
+    await wait(500); wz.classList.remove('tubed', 'banded');
+    await wait(120); wz.classList.remove('rolled');     // rozwijanie w dół
+    await wait(600);
+    for (const ch of [...text]) { tx.textContent += ch; await wait(ch === ' ' ? 25 : 45); }
+    await wait(300); box.classList.add('done');
+    await wait(130); box.classList.add('thud');
+  })();
+  let ap = 0;
+  const appeal = o.root.querySelector('.fx-appeal');
+  appeal.addEventListener('click', () => {
+    ap = Math.min(ap + 1, APPEAL.length - 1);
+    appeal.textContent = APPEAL[ap];
+    appeal.style.transform = ap < APPEAL.length - 1 ? `translate(${(Math.random() - 0.5) * 120}px, ${(Math.random() - 0.5) * 30}px)` : '';
+    if (ap === APPEAL.length - 1) appeal.disabled = true;
+  });
+  o.root.querySelector('.fx-ok').addEventListener('click', () => o.close(onClose));
+}

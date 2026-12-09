@@ -11,7 +11,8 @@ import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './re
 import { wordsWith, searchWords } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences } from './sentquiz.js';
-import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord } from './topics.js';
+import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord, weeklyTopic } from './topics.js';
+import { weekKey, weeklyOf, WEEKLY_PCT, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { LESSONS, BY_LESSON, LEVELS as GLEVELS, ROLES, parseSent } from './grammar.js';
 import { bestSentence } from './sentences.js';
@@ -623,9 +624,11 @@ export function homeView(ui) {
         <p class="hero-next">${r.next ? `${r.left} do rangi „${r.next}”` : 'Najwyższa ranga osiągnięta'}</p>
       </div>
       ${heroBadgesHTML()}
+      ${heroNotesBtn()}
     </section>
     ${recapHTML}
     ${ctas ? `<div class="cta-row">${ctas}</div>` : ''}
+    ${weeklyCardHTML()}
     ${weekCardHTML()}
     <section class="stats" aria-label="Statystyki">
       <div class="stat"><b>${known}</b><span>znane</span></div>
@@ -1851,4 +1854,53 @@ export function grammarView(ui) {
     <p class="muted">Jak budować chińskie zdania: szyk, 了, 把, porównania i inne. Każda lekcja ma kolorowy schemat zdania i ćwiczenia.</p>
     ${GLEVELS.map(([lv, name]) => `<h3 class="t-more">${esc(name)}</h3><div class="t-list g-list">${LESSONS.filter((x) => x.lv === lv).map((x) => { const b = gramBest(x.id); return `<a class="t-card g-card" href="#/grammar/${x.id}"><span class="t-ico g-ico" lang="zh">${esc(x.icon)}</span><span class="t-txt"><b>${esc(x.title)}</b><small>${esc(x.sub)}${b ? ` · ${b}%` : ''}</small><span class="t-bar"><i style="width:${b}%"></i></span></span></a>`; }).join('')}</div>`).join('')}
   </section>`;
+}
+
+// ——— Wyzwanie tygodnia (karta na Start) ———
+export function weeklyCardHTML() {
+  const me = currentId();
+  if (!me) return '';
+  const wk = weekKey();
+  const t = weeklyTopic(wk);
+  if (!t) return '';
+  const left = 7 - ((new Date().getDay() + 6) % 7);
+  const mine = weeklyOf(me, wk);
+  const firstId = PROFILE_IDS.filter((id) => weeklyOf(id, wk)).sort((a, b) => weeklyOf(a, wk).at - weeklyOf(b, wk).at)[0];
+  const row = (id) => { const w = weeklyOf(id, wk); const info = profileInfo(id);
+    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${w ? `<span class="wk-ok">✓ ${w.pct}%${id === firstId && PROFILE_IDS.length > 1 ? ' · pierwsze miejsce' : ''}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
+  return `<section class="wk-card" style="--tc:${t.color}">
+    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz tematu na min. ${WEEKLY_PCT}% · +${WEEKLY_BONUS} pkt. Kto pierwszy, ten wymyśla karę.</span></div></div>
+    <div class="wk-rows">${PROFILE_IDS.map(row).join('')}</div>
+    <div class="btn-row">${mine ? '' : `<button class="btn primary" type="button" data-act="weekly-quiz">Quiz tygodnia</button>`}<a class="btn" href="#/topics/${t.id}">Zobacz temat</a></div>
+  </section>`;
+}
+
+// ——— Wspólne notatki ———
+const NOTE_ICON = svg('<path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/>');
+export function heroNotesBtn() {
+  const n = boardUnseen();
+  return `<button class="hero-notes" type="button" data-act="board-open" aria-label="Notatki${n ? `, ${n} nowe` : ''}">${NOTE_ICON}${n ? `<i>${n}</i>` : ''}</button>`;
+}
+const fmtNoteTime = (t) => { const d = new Date(t); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+export function boardSheetView(f = {}) {
+  const me = currentId();
+  const list = boardAll().filter((n) => !f.filter || n.cat === f.filter);
+  const ed = f.edit ? boardAll().find((n) => n.id === f.edit && n.by === me) : null;
+  const cat = f.cat || ed?.cat || 'idea';
+  const catName = Object.fromEntries(NOTE_CATS);
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet board" role="dialog" aria-modal="true" aria-label="Notatki"><div class="grab" aria-hidden="true"></div>
+      <h2>Notatki</h2><p class="muted">Pomysły na zmiany, błędy i słowa do dodania. Widzicie je oboje.</p>
+      <form class="bd-form" id="bd-form">
+        <div class="bd-cats">${NOTE_CATS.map(([k, n]) => `<button type="button" class="bd-cat c-${k}${k === cat ? ' on' : ''}" data-act="board-cat" data-c="${k}">${n}</button>`).join('')}</div>
+        <textarea id="bd-text" rows="3" maxlength="1000" placeholder="Np. dodać temat „Sport”">${ed ? esc(ed.text) : ''}</textarea>
+        <div class="btn-row">${ed ? `<button class="btn" type="button" data-act="board-cancel">Anuluj</button>` : ''}<button class="btn primary" type="submit">${ed ? 'Zapisz zmiany' : 'Dodaj notatkę'}</button></div>
+      </form>
+      <div class="bd-filter"><button type="button" class="bd-f${!f.filter ? ' on' : ''}" data-act="board-filter" data-c="">Wszystkie</button>${NOTE_CATS.map(([k, n]) => `<button type="button" class="bd-f${f.filter === k ? ' on' : ''}" data-act="board-filter" data-c="${k}">${n}</button>`).join('')}</div>
+      <div class="bd-list">${list.length ? list.map((n) => `<article class="bd-note${n.by === me ? ' mine' : ''}">
+        <header>${avatarHTML(n.by, 'sm')}<b>${esc(profileInfo(n.by).name)}</b><span class="bd-cat c-${n.cat}">${esc(catName[n.cat] || 'Inne')}</span><time>${fmtNoteTime(n.at)}${n.edAt ? ' · edytowano' : ''}</time></header>
+        <p>${esc(n.text).replace(/\n/g, '<br>')}</p>
+        ${n.by === me ? `<div class="bd-acts"><button type="button" data-act="board-edit" data-id="${n.id}">Edytuj</button><button type="button" class="${f.confirm === n.id ? 'sure' : ''}" data-act="board-del" data-id="${n.id}">${f.confirm === n.id ? 'Na pewno usunąć?' : 'Usuń'}</button></div>` : ''}
+      </article>`).join('') : '<p class="muted bd-empty">Jeszcze nie ma notatek.</p>'}</div>
+    </section>`;
 }

@@ -262,6 +262,15 @@ export function mergeState(a, b, tsA, tsB) {
   out.cel = a.cel || b.cel ? deepMax(a.cel, b.cel) : null;
   out.recapSeen = { ...(b.recapSeen || {}), ...(a.recapSeen || {}) };
   out.gram = deepMax(a.gram, b.gram);
+  out.weekly = { ...(b.weekly || {}), ...(a.weekly || {}) };
+  for (const k of Object.keys(out.weekly)) { const x = a.weekly?.[k], y = b.weekly?.[k]; if (x && y) out.weekly[k] = (y.at || 0) < (x.at || 0) ? y : x; }
+  const pm = new Map();
+  for (const x of [...(a.punish || []), ...(b.punish || [])]) { const o = pm.get(x.id); pm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown } : x); }
+  out.punish = [...pm.values()].sort((x, y) => x.at - y.at).slice(-20);
+  const nm = new Map();
+  for (const x of [...(a.board || []), ...(b.board || [])]) { const o = nm.get(x.id); nm.set(x.id, !o ? x : (o.del || x.del) ? { ...((x.edAt || 0) > (o.edAt || 0) ? x : o), del: true, text: '' } : ((x.edAt || 0) > (o.edAt || 0) ? x : o)); }
+  out.board = [...nm.values()].sort((x, y) => x.at - y.at).slice(-200);
+  out.boardSeen = Math.max(a.boardSeen || 0, b.boardSeen || 0);
   out.badges = { ...(b.badges || {}), ...(a.badges || {}) };
   for (const k of Object.keys(out.badges)) { const x = a.badges?.[k], y = b.badges?.[k]; if (x && y) { out.badges[k] = { ...((y.at || 0) < (x.at || 0) ? y : x) }; if (!(x.fresh && y.fresh)) delete out.badges[k].fresh; } }
   out.log = { ...(b.log || {}), ...(a.log || {}) };
@@ -419,6 +428,59 @@ export const charge = () => chargeOfState(state);
 export const chargeOf = (id) => chargeOfState(peerState(id));
 export const hardReady = () => charge() >= HARD_COST;
 export function addCharge() { chgDev().e++; save(); }
+// ——— Wyzwanie tygodnia: co tydzień inny temat, cel: quiz tematu na min. 80% (każdy osobno) ———
+export const WEEKLY_PCT = 80;
+export const WEEKLY_BONUS = 50;
+export const weekKey = () => { const d = (new Date().getDay() + 6) % 7; return dayStamp(-d); }; // poniedziałek bieżącego tygodnia
+export const weeklyOf = (id, wk = weekKey()) => peerState(id)?.weekly?.[wk] || null;
+// Zapisuje zaliczenie (raz w tygodniu): +50 punktów do trudnego wyzwania. Zwraca { first } albo null, gdy już zaliczone.
+export function setWeeklyDone(wk, pct, topic) {
+  state.weekly ||= {};
+  if (state.weekly[wk]) return null;
+  const others = PROFILE_IDS.filter((id) => id !== me);
+  const first = others.every((id) => !weeklyOf(id, wk));
+  state.weekly[wk] = { at: Date.now(), pct, topic };
+  chgDev().e += WEEKLY_BONUS;
+  save();
+  return { first };
+}
+// Kara od zwycięzcy tygodnia: zapis w profilu przegranego (jak pochwały), pokazywana mu raz.
+export function sendPunish(to, wk, topic, text) {
+  const r = db.profiles[to];
+  if (!r || to === me) return;
+  r.state.punish = [...(r.state.punish || []), { id: challengeId(), from: me, wk, topic, text: String(text || '').slice(0, 200), at: Date.now(), shown: false }].slice(-20);
+  r.ts = Math.max(r.ts, r.base + 1);
+  persist();
+  emit('local');
+}
+export function takePunish() {
+  const x = (state.punish || []).find((y) => !y.shown);
+  if (x) { x.shown = true; save(); }
+  return x || null;
+}
+
+// ——— Wspólne notatki (pomysły na zmiany): każdy trzyma swoje, widać notatki obojga ———
+export const NOTE_CATS = [['idea', 'Pomysł'], ['bug', 'Błąd'], ['word', 'Słowo'], ['other', 'Inne']];
+export function boardAll() {
+  return PROFILE_IDS.flatMap((id) => (peerState(id)?.board || []).filter((n) => !n.del).map((n) => ({ ...n, by: id }))).sort((a, b) => b.at - a.at);
+}
+export const boardUnseen = () => boardAll().filter((n) => n.by !== me && Math.max(n.at, n.edAt || 0) > (state.boardSeen || 0)).length;
+export function markBoardSeen() { state.boardSeen = Date.now(); save(); }
+export function boardSave(id, cat, text) {
+  text = String(text || '').trim().slice(0, 1000);
+  if (!text) return false;
+  state.board ||= [];
+  const n = id && state.board.find((x) => x.id === id);
+  if (n) Object.assign(n, { cat, text, edAt: Date.now() });
+  else state.board.push({ id: challengeId(), at: Date.now(), cat, text });
+  save();
+  return true;
+}
+export function boardDel(id) {
+  const n = (state.board || []).find((x) => x.id === id);
+  if (n) { Object.assign(n, { del: true, text: '', edAt: Date.now() }); save(); }
+}
+
 // Gramatyka: najlepszy wynik lekcji w procentach.
 export function setGramBest(id, pct) { state.gram ||= {}; if (pct > (state.gram[id] || 0)) { state.gram[id] = pct; save(); } }
 export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }

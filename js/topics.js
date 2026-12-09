@@ -196,3 +196,19 @@ export function topicProgress(t) {
   const core = ws.filter((w) => !isExtraWord(w));
   return { done: core.filter(topicUnlocked).length, total: core.length, extra: ws.length - core.length };
 }
+
+// Temat tygodnia: ta sama kolejność na obu telefonach (stałe tasowanie), co tydzień kolejny temat.
+const WEEK_ORDER = (() => { const ids = TOPICS.map((t) => t.id); let s = 20261207; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids; })();
+export function weeklyTopic(wk) {
+  const n = Math.round((new Date(`${wk}T12:00:00`) - new Date('2026-12-07T12:00:00')) / (7 * 864e5));
+  const i = ((n % WEEK_ORDER.length) + WEEK_ORDER.length) % WEEK_ORDER.length;
+  return BY_TOPIC.get(n === 0 ? 'kolory' : WEEK_ORDER[i]); // pierwszy tydzień: Kolory
+}
+// Talia quizu tygodnia: najpierw odblokowane słowa tematu, potem pozostałe (bez słów spoza listy znaków), maks. 12.
+export function weeklyWords(t) {
+  const ws = topicWords(t).filter((w) => !isExtraWord(w));
+  const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const basic = new Set(t.blocks.filter((b) => !b.more).flatMap((b) => b.words.map((s) => splitTW(s).w)));
+  const rest = ws.filter((w) => !topicUnlocked(w));
+  return [...mix(ws.filter(topicUnlocked)), ...mix(rest.filter((w) => basic.has(w))), ...mix(rest.filter((w) => !basic.has(w)))].slice(0, 12);
+}

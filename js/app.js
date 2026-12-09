@@ -17,12 +17,14 @@ import { mountPad, scoreWriting, paintResult, paintReference } from './write.js'
 import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
 import { mountStrokes } from './strokes.js';
-import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet } from './fx.js';
+import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish } from './fx.js';
 import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
+import { weeklyTopic, weeklyWords } from './topics.js';
+import { weekKey, setWeeklyDone, sendPunish, takePunish, WEEKLY_PCT, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
 import {
-  drawerHTML, topicsView, grammarView, gramWordSheet, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -96,6 +98,8 @@ function celebrate() {
   const now = new Date();
   if (me === 'asia' && !c.ny2027 && now >= new Date(2027, 0, 1)) { setCel({ ny2027: true }); return showNewYear(celebrateLater); }
   if (me === 'asia' && !c.bd2027 && now >= new Date(2027, 5, 2) && now < new Date(2027, 6, 1)) { setCel({ bd2027: true }); return showBirthday(celebrateLater); }
+  const pu = takePunish();
+  if (pu && PROFILE_IDS.includes(pu.from)) return showPunish(profileInfo(pu.from).name, avatarHTML(pu.from, 'md'), BY_TOPIC.get(pu.topic)?.name || 'temat tygodnia', pu.text, celebrateLater);
   const b = takeBrag();
   if (b && PROFILE_IDS.includes(b.from)) return showBrag(profileInfo(b.from).name, avatarHTML(b.from, 'md'), b.n, celebrateLater);
   const n = knownCount();
@@ -1015,7 +1019,7 @@ function drawQuiz() {
     setTimeout(() => { if (CHAL?.id === id) closeChallenge(); }, still ? 2600 : 3200);
     return;
   }
-  if (Q.done && !Q.logged) { Q.logged = true; if (Q.deck.length >= 5 && Q.full === Q.deck.length) statPerfect(); }
+  if (Q.done && !Q.logged) { Q.logged = true; if (Q.deck.length >= 5 && Q.full === Q.deck.length) statPerfect(); if (Q.weekly) weeklyDone(Q); }
   if (Q.done) { sessionEl.innerHTML = quizSummaryView(Q); return; }
   if (Q.mode === 'listen') return drawListen();
   if (Q.mode === 'write') return drawWrite();
@@ -1567,6 +1571,27 @@ const ACTIONS = {
     openSheet(wordSheetView(e));
     sayOnce(w);
   },
+  // ——— Notatki ———
+  'board-open': () => { BOARD = {}; markBoardSeen(); render({ keepScroll: true }); openSheet(boardSheetView(BOARD)); },
+  'board-cat': (el) => { BOARD.cat = el.dataset.c; const t = $('#bd-text')?.value; refreshBoard(t); },
+  'board-filter': (el) => { BOARD.filter = el.dataset.c || null; refreshBoard($('#bd-text')?.value); },
+  'board-edit': (el) => { BOARD = { filter: BOARD.filter, edit: el.dataset.id }; openSheet(boardSheetView(BOARD)); $('#bd-text')?.focus(); },
+  'board-cancel': () => { BOARD = { filter: BOARD.filter }; openSheet(boardSheetView(BOARD)); },
+  'board-del': (el) => {
+    const id = el.dataset.id;
+    if (BOARD.confirm !== id) { BOARD.confirm = id; return refreshBoard($('#bd-text')?.value); }
+    boardDel(id); BOARD.confirm = null; refreshBoard($('#bd-text')?.value); toast('Notatka usunięta.');
+  },
+  // ——— Wyzwanie tygodnia ———
+  'weekly-quiz': () => {
+    const wk = weekKey();
+    const t = weeklyTopic(wk);
+    if (!t) return;
+    const deck = weeklyWords(t).map((w) => { const e = entryOf(w); return e.char ? fromChar(BY_HANZI.get(w)) : wordItem(e); });
+    if (deck.length < 2) return;
+    startQuiz(deck, 'text', '', true);
+    if (Q) Q.weekly = { wk, id: t.id };
+  },
   // ——— Gramatyka ———
   'gram-word': (el) => {
     const t = el.dataset.t;
@@ -1715,6 +1740,15 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'bd-form') {
+    e.preventDefault();
+    const txt = $('#bd-text').value;
+    if (!txt.trim()) { $('#bd-text').focus(); return toast('Wpisz treść notatki.'); }
+    boardSave(BOARD.edit, BOARD.cat || 'idea', txt);
+    BOARD = { filter: BOARD.filter };
+    openSheet(boardSheetView(BOARD));
+    return;
+  }
   if (e.target.id === 'sq-form') {
     e.preventDefault();
     if (Q?.mode !== 'sentence' || Q.step !== 'ask') return;
@@ -1902,4 +1936,29 @@ function gramAnswer(ok) {
   g.res = ok; if (ok) { g.ok++; addCharge(); }
   if (navigator.vibrate) try { navigator.vibrate(ok ? 15 : [30, 40, 30]); } catch { /* brak */ }
   render({ keepScroll: true });
+}
+
+// ——— Notatki: stan arkusza ———
+let BOARD = {};
+function refreshBoard(text) {
+  const y = sheetEl.querySelector('.sheet')?.scrollTop || 0;
+  openSheet(boardSheetView(BOARD));
+  const ta = $('#bd-text'); if (ta && text != null) ta.value = text;
+  const s = sheetEl.querySelector('.sheet'); if (s) s.scrollTop = y;
+}
+
+// ——— Wyzwanie tygodnia: wynik quizu ———
+function weeklyDone(q) {
+  const pct = Math.round((q.full / q.deck.length) * 100);
+  const t = BY_TOPIC.get(q.weekly.id);
+  if (pct < WEEKLY_PCT) { setTimeout(() => toast(`Wyzwanie tygodnia: ${pct}%. Potrzeba ${WEEKLY_PCT}%, spróbuj jeszcze raz.`), 400); return; }
+  const r = setWeeklyDone(q.weekly.wk, pct, q.weekly.id);
+  if (!r) return;
+  const me = currentId();
+  const peer = PROFILE_IDS.find((id) => id !== me);
+  const ZH = ['太棒了', '厉害', '加油'];
+  setTimeout(() => showWeekly(t?.name || 'Temat tygodnia', ZH[Math.floor(Math.random() * ZH.length)], {
+    first: r.first && Boolean(peer), peerName: peer ? profileInfo(peer).name : '', bonus: WEEKLY_BONUS, fem: me === 'asia',
+    onPunish: (txt) => { sendPunish(peer, q.weekly.wk, q.weekly.id, txt); toast('Kara wysłana.'); },
+  }), 500);
 }
