@@ -109,7 +109,6 @@ function celebrate() {
   const now = new Date();
   if (me === 'asia' && !c.ny2027 && now >= new Date(2027, 0, 1)) { setCel({ ny2027: true }); return showNewYear(celebrateLater); }
   if (me === 'asia' && !c.bd2027 && now >= new Date(2027, 5, 2) && now < new Date(2027, 6, 1)) { setCel({ bd2027: true }); return showBirthday(celebrateLater); }
-  if (weeklyCheck(celebrateLater)) return;
   const pu = takePunish();
   if (pu && PROFILE_IDS.includes(pu.from)) return showPunish(profileInfo(pu.from).name, avatarHTML(pu.from, 'md'), BY_TOPIC.get(pu.topic)?.name || 'temat tygodnia', pu.text, celebrateLater);
   const b = takeBrag();
@@ -1975,11 +1974,11 @@ function refreshBoard(text) {
 function weeklyDone(q) {
   const pct = Math.round((q.full / q.deck.length) * 100);
   const t = BY_TOPIC.get(q.weekly.id);
-  setWeeklyTry(q.weekly.wk, pct);
-  const peer = PROFILE_IDS.find((id) => id !== currentId());
-  setTimeout(() => { if (!weeklyCheck()) toast(`Wyzwanie tygodnia: ${pct}%.${peer ? ` Czekamy na wynik: ${profileInfo(peer).name}.` : ''}`); }, 500);
+  const paid = setWeeklyTry(q.weekly.wk, pct);
+  setTimeout(() => toast(`Wyzwanie tygodnia: ${pct}%${paid ? ` · +${WEEKLY_BONUS} pkt` : ''}`), 500);
 }
-// Sprawdza bieżący i poprzedni tydzień: zwycięzca dostaje okienko z karą i +50 punktów (raz), remis zamyka tydzień.
+// Nieużywane od v96 (wyzwanie tygodnia bez kar). Zostawione na przyszłość: schemat „lepszy wynik wygrywa i wysyła karę”
+// razem z animacjami showWeekly (zwój z pieczęcią) i showPunish w fx.js.
 function weeklyCheck(onClose) {
   const me = currentId();
   const peer = PROFILE_IDS.find((id) => id !== me);

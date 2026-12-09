@@ -1883,13 +1883,11 @@ export function weeklyCardHTML() {
   if (!t) return '';
   const left = 7 - ((new Date().getDay() + 6) % 7);
   const mine = weeklyTryOf(me, wk);
-  const res = weeklyResult(wk);
   const row = (id) => { const info = profileInfo(id);
     const tr = weeklyTryOf(id, wk);
-    const win = res && res.winner === id;
-    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${tr ? `<span class="${win ? 'wk-ok' : res && !res.tie ? 'wk-bad' : 'wk-mid'}">${win ? '👑 ' : ''}${tr.pct == null ? (res ? '0% (przerwany)' : 'w trakcie…') : `${tr.pct}%`}${res?.tie ? ' · remis' : ''}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
+    return `<p class="wk-row">${avatarHTML(id, 'sm')}<b>${esc(info.name)}</b>${tr ? `<span class="wk-mid">${tr.pct == null ? (Date.now() - (tr.at || 0) > 36e5 ? 'przerwany' : 'w trakcie…') : `${tr.pct}%`}</span>` : '<span class="wk-no">jeszcze nie</span>'}</p>`; };
   return `<section class="wk-card" style="--tc:${t.color}">
-    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz z podstawowych słów tematu. Wygrywa lepszy wynik: +${WEEKLY_BONUS} pkt i wymyśla karę. Masz jedno podejście w tygodniu, a wyjście z quizu też je zużywa.</span></div></div>
+    <div class="wk-top"><span class="t-ico" lang="zh">${esc(t.icon)}</span><div><small>Wyzwanie tygodnia · ${left === 1 ? 'ostatni dzień' : `jeszcze ${left} dni`}</small><b>${esc(t.name)}</b><span>Quiz z podstawowych słów tematu · +${WEEKLY_BONUS} pkt za ukończenie. Masz jedno podejście w tygodniu, a wyjście z quizu też je zużywa.</span></div></div>
     <div class="wk-rows">${PROFILE_IDS.map(row).join('')}</div>
     <div class="btn-row">${mine ? '' : `<button class="btn primary" type="button" data-act="weekly-quiz">Quiz tygodnia</button>`}<a class="btn" href="#/topics/${t.id}">Zobacz temat</a></div>
   </section>`;
