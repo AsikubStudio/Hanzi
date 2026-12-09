@@ -1128,7 +1128,7 @@ export function wordSheetView(x) {
       <div class="grab" aria-hidden="true"></div>
       <p class="word-hz" lang="zh">${esc(x.w)}</p>
       <p class="sheet-py">${esc(x.pinyin)}${speakBtn(x.w)}</p>
-      <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p>${isUnlocked(x) ? '<p class="pill pill-ok">odblokowane</p>' : ''}</div>
+      <div class="sheet-meta"><p class="pill">${lv ? lv.label : 'Poza HSK'}</p>${isUnlocked(x) ? '<p class="pill pill-ok">odblokowane</p>' : ''}</div>
       ${isUnlocked(x) ? wordMasteryHTML(x.w) : ''}
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(x.pl)}</dd></div><div><dt>English</dt><dd>${esc(x.en)}</dd></div></dl>
       ${sentenceHTML(x.w)}

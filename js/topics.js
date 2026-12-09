@@ -3,6 +3,7 @@
 // brakujące słowa są w EXTRA i trafiają do BY_WORD (bez dopisywania do list HSK), żeby działały karta słowa i trudne słowa.
 import { BY_HANZI } from './data.js';
 import { BY_WORD } from './words.js';
+import { HSK_X } from './hskx.js';
 import { isKnown } from './store.js';
 
 // [słowo, pinyin, angielski, polski]
@@ -81,7 +82,7 @@ const EXTRA = [
   ['舒服', 'shūfu', 'comfortable', 'wygodnie, dobrze'], ['不舒服', 'bù shūfu', 'unwell', 'źle się czuję'], ['无聊', 'wúliáo', 'bored, boring', 'nudno'], ['紧张', 'jǐnzhāng', 'nervous', 'zdenerwowany, spięty'], ['担心', 'dānxīn', 'to worry', 'martwić się'], ['失望', 'shīwàng', 'disappointed', 'rozczarowany'], ['激动', 'jīdòng', 'excited', 'podekscytowany'], ['感动', 'gǎndòng', 'moved, touched', 'wzruszony'], ['后悔', 'hòuhuǐ', 'to regret', 'żałować'], ['讨厌', 'tǎoyàn', 'to dislike; annoying', 'nie znosić'], ['想你', 'xiǎng nǐ', 'miss you', 'tęsknię za tobą'], ['心情', 'xīnqíng', 'mood', 'nastrój'], ['不好意思', 'bù hǎoyìsi', 'sorry, embarrassed', 'sorry, głupio mi'], ['没关系', 'méi guānxi', 'it\'s okay', 'nic nie szkodzi'], ['加油', 'jiāyóu', 'go for it!', 'dasz radę!'],
   ['多大', 'duō dà', 'how old; how big', 'ile lat; jak duży'], ['多远', 'duō yuǎn', 'how far', 'jak daleko'], ['多久', 'duō jiǔ', 'how long', 'jak długo'], ['怎么了', 'zěnme le', 'what\'s wrong?', 'co się stało?'], ['干什么', 'gàn shénme', 'what are you doing?', 'co robisz?'], ['是不是', 'shì bu shì', 'is it or not?', 'czy tak?'], ['好不好', 'hǎo bu hǎo', 'okay?', 'dobrze?, może być?'], ['对吧', 'duì ba', 'right?', 'prawda?'], ['真的吗', 'zhēnde ma', 'really?', 'naprawdę?'], ['哪个', 'nǎge', 'which one', 'który'], ['为啥', 'wèishá', 'why (colloquial)', 'czemu (potocznie)'],
 ];
-for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: 0, en, pl, topic: true });
+for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: HSK_X[w] || 0, en, pl, topic: true });
 
 // Blok: { kind: układ, words, rule? }. Rodzaje: week, axis, sun, months, numbers, family, cross, colors, list.
 export const TOPICS = [

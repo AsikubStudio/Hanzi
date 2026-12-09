@@ -105,11 +105,12 @@ const BOOK_WORDS = [
   ['图片', 'túpiàn', 'picture', 'obrazek, zdjęcie'], ['醒', 'xǐng', 'to wake up', 'obudzić się'], ['睡着', 'shuìzháo', 'to fall asleep', 'zasnąć'], ['哦', 'ò', 'oh', 'och, aha'],
   ['老爷爷', 'lǎo yéye', 'old man, grandpa', 'dziadek (starszy pan)'], ['鱼先生', 'Yú xiānsheng', 'Mr. Fish', 'Pan Ryba'], ['说不出', 'shuō bu chū', 'unable to say', 'nie móc wydusić'],
 ];
-for (const [w, pinyin, en, pl] of BOOK_WORDS) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, en, pl, hsk: 0, topic: true });
+for (const [w, pinyin, en, pl] of BOOK_WORDS) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, en, pl, hsk: HSK_X[w] || 0, topic: true });
 
 // Podział strony na słowa: najdłuższe dopasowanie do słownika (słowa i znaki), „/” wymusza granicę, [py] nadpisuje wymowę.
 import { entryOf } from './topics.js';
 import { BY_WORD } from './words.js';
+import { HSK_X } from './hskx.js';
 const HAN = /\p{Script=Han}/u;
 export function tokenize(src) {
   const out = [];
