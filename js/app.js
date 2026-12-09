@@ -21,10 +21,11 @@ import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen
 import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
+import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
-import { weekKey, weeklyTryOf, setWeeklyTry, setWeeklyDone, sendPunish, takePunish, WEEKLY_PCT, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
+import { setBookProgress, weekKey, weeklyTryOf, setWeeklyTry, setWeeklyDone, sendPunish, takePunish, WEEKLY_PCT, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
 import {
-  drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -62,7 +63,7 @@ const ui = {
   hardSearchOpen: false,
 };
 
-const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView, grammar: grammarView };
+const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView, grammar: grammarView, books: booksView };
 
 // ——— Router ———
 function currentTab() {
@@ -73,6 +74,15 @@ function currentTab() {
   ui.gramId = null;
   if (id.startsWith('grammar/')) { ui.gramId = decodeURIComponent(id.slice(8)); id = 'grammar'; }
   if (!ui.gramId || ui.gr?.id !== ui.gramId) ui.gr = null; // wyjście z lekcji kończy ćwiczenie
+  const prevBook = `${ui.bookId}/${ui.bookPage}`;
+  ui.bookId = null;
+  if (id.startsWith('books/')) {
+    const [bid, pg] = id.slice(6).split('/');
+    ui.bookId = decodeURIComponent(bid); ui.bookPage = Math.max(0, (Number(pg) || 1) - 1); id = 'books';
+    const b = BY_BOOK.get(ui.bookId);
+    if (b) setBookProgress(b.id, Math.min(ui.bookPage, b.pages.length - 1), ui.bookPage >= b.pages.length);
+    if (prevBook !== `${ui.bookId}/${ui.bookPage}`) ui.bookTr = false; // nowa strona: tłumaczenie schowane
+  }
   return VIEWS[id] ? id : 'home';
 }
 
@@ -83,6 +93,7 @@ function render({ keepScroll = false } = {}) {
   tabbar.innerHTML = tabbarHTML(ui.tab);
   if (ui.tab === 'topics') markSeen('topics');
   if (ui.tab === 'grammar') markSeen('grammar');
+  if (ui.tab === 'books') markSeen('books');
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
   armIgnite();
@@ -175,7 +186,7 @@ const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || 
 function markSeen(k) { const s = seen(); if (s[k]) return; s[k] = 1; try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* ignoruj */ } }
 function openDrawer() {
   if (!currentId() || S || Q || CHAL) return;
-  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics, grammar: !seen().grammar });
+  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics, grammar: !seen().grammar, books: !seen().books });
   drawerEl.hidden = false;
   requestAnimationFrame(() => drawerEl.classList.add('open'));
   drawerEl.querySelector('.drawer-it.on, .drawer-it')?.focus({ preventScroll: true });
@@ -1571,6 +1582,16 @@ const ACTIONS = {
     openSheet(wordSheetView(e));
     sayOnce(w);
   },
+  // ——— Książki ———
+  'book-word': (el) => {
+    const w = el.dataset.w; const e = entryOf(w);
+    if (!e) return;
+    if (e.char) return openChar(w, true);
+    openSheet(wordSheetView(e)); sayOnce(w);
+  },
+  'book-py': () => { const order = ['unk', 'all', 'none']; const m = order[(order.indexOf(bookPyMode()) + 1) % 3]; try { localStorage.setItem('bothanzi:bookpy', m); } catch { /* brak */ } render({ keepScroll: true }); toast(m === 'all' ? 'Pinyin nad wszystkimi słowami' : m === 'none' ? 'Pinyin ukryty' : 'Pinyin nad nieznanymi słowami'); },
+  'book-tr': () => { ui.bookTr = !ui.bookTr; render({ keepScroll: true }); },
+  'book-say': () => { const b = BY_BOOK.get(ui.bookId); const p = b?.pages[ui.bookPage]; if (p) speak(plainZh(p.zh), 0.75); },
   // ——— Notatki ———
   'board-open': () => { BOARD = {}; markBoardSeen(); render({ keepScroll: true }); openSheet(boardSheetView(BOARD)); },
   'board-cat': (el) => { BOARD.cat = el.dataset.c; const t = $('#bd-text')?.value; refreshBoard(t); },
@@ -1965,3 +1986,26 @@ function weeklyDone(q) {
     onPunish: (txt) => { sendPunish(peer, q.weekly.wk, q.weekly.id, txt); toast('Kara wysłana.'); },
   }), 500);
 }
+
+// ——— Książki: przewijanie stron palcem i strzałkami ———
+function bookTurn(dir) {
+  const r = document.querySelector('.bk-reader[data-book]');
+  if (!r || !sheetEl.hidden) return;
+  const i = Number(r.dataset.page) + dir;
+  if (i < 0) return;
+  location.hash = `#/books/${r.dataset.book}/${i + 1}`;
+  window.scrollTo(0, 0);
+}
+let bkTouch = null;
+document.addEventListener('touchstart', (e) => { bkTouch = e.target.closest?.('.bk-page') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!bkTouch) return;
+  const dx = e.changedTouches[0].clientX - bkTouch.x, dy = e.changedTouches[0].clientY - bkTouch.y;
+  bkTouch = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) bookTurn(dx < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea')) return;
+  if (e.key === 'ArrowRight') bookTurn(1);
+  else if (e.key === 'ArrowLeft') bookTurn(-1);
+});

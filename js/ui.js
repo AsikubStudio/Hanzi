@@ -15,6 +15,8 @@ import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, sp
 import { weekKey, weeklyOf, weeklyTryOf, WEEKLY_PCT, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
 import { LESSONS, BY_LESSON, LEVELS as GLEVELS, ROLES, parseSent } from './grammar.js';
+import { BOOKS, BY_BOOK, tokenize, plainZh } from './books.js';
+import { sceneSVG } from './bookart.js';
 import { bestSentence } from './sentences.js';
 import { FAMILIES, effectiveMode } from './themes.js';
 
@@ -28,6 +30,7 @@ export const ICONS = {
   home: svg('<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>'),
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
+  books: svg('<path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1z"/><path d="M20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z"/>'),
   grammar: svg('<path d="M4 6h10M4 12h7M4 18h10"/><path d="M16 9l2 2 3-4"/><path d="M15 16h6"/>'),
   topics: svg('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
   menu: svg('<path d="M4 7h16M4 12h16M4 17h11"/>'),
@@ -61,7 +64,7 @@ export function tabbarHTML(active) {
   return TABS.map(
     ([id, label]) =>
       `<a class="tab" href="#/${id}" ${id === active ? 'aria-current="page"' : ''}>${ICONS[id]}<span>${label}</span></a>`
-  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a><a class="tab tab-wide" href="#/grammar" ${active === 'grammar' ? 'aria-current="page"' : ''}>${ICONS.grammar}<span>Gramatyka</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
+  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a><a class="tab tab-wide" href="#/grammar" ${active === 'grammar' ? 'aria-current="page"' : ''}>${ICONS.grammar}<span>Gramatyka</span></a><a class="tab tab-wide" href="#/books" ${active === 'books' ? 'aria-current="page"' : ''}>${ICONS.books}<span>Książki</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
 }
 
 const RANKS = [
@@ -898,7 +901,7 @@ function hardWordsView(ui) {
 }
 
 // ——— Szuflada (☰): pełna lista sekcji; na dole zostają 3 zakładki szybkiego dostępu ———
-const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy'], ['grammar', 'Gramatyka']];
+const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy'], ['grammar', 'Gramatyka'], ['books', 'Książki']];
 export function drawerHTML(active, fresh = {}) {
   return `<div class="drawer-scrim" data-act="drawer-close"></div>
     <nav class="drawer-panel" aria-label="Wszystkie sekcje">
@@ -1904,4 +1907,86 @@ export function boardSheetView(f = {}) {
         ${n.by === me ? `<div class="bd-acts"><button type="button" data-act="board-edit" data-id="${n.id}">Edytuj</button><button type="button" class="${f.confirm === n.id ? 'sure' : ''}" data-act="board-del" data-id="${n.id}">${f.confirm === n.id ? 'Na pewno usunąć?' : 'Usuń'}</button></div>` : ''}
       </article>`).join('') : '<p class="muted bd-empty">Jeszcze nie ma notatek.</p>'}</div>
     </section>`;
+}
+
+// ——— Książki (mini-historie HSK 1–2) ———
+const pyOf = (tok) => { if (tok.py) return tok.py; const e = entryOf(tok.t); return e ? String(e.pinyin).split(/[;,]/)[0].trim() : ''; };
+// Słowo jest „nieznane”, gdy któryś jego znak z bazy jest nieznany albo nie ma w nim żadnego znaku z bazy (imiona, słowa spoza listy).
+const tokUnknown = (w) => { const hz = [...w].filter((h) => BY_HANZI.has(h)); return !hz.length || !hz.every((h) => isKnown(h)); };
+export const bookPyMode = () => { try { return localStorage.getItem('bothanzi:bookpy') || 'unk'; } catch { return 'unk'; } };
+export function bookKnownPct(b) {
+  const han = [...b.pages.map((p) => plainZh(p.zh)).join('')].filter((c) => BY_HANZI.has(c));
+  return han.length ? Math.round((han.filter((c) => isKnown(c)).length / han.length) * 100) : 0;
+}
+// Interpunkcja zamykająca klei się do poprzedniego słowa, otwierająca do następnego (żadna linia nie zaczyna się od „。”).
+const OPEN_P = /^[“‘（《「]+$/;
+function bookText(zh, mode) {
+  const groups = [];
+  let pre = '';
+  for (const t of tokenize(zh)) {
+    if (!t.han) {
+      const chars = [...t.t];
+      let k = 0;
+      while (k < chars.length && !OPEN_P.test(chars[k])) k++;   // część zamykająca
+      const close = chars.slice(0, k).join(''), open = chars.slice(k).join('');
+      if (close) { if (groups.length) groups[groups.length - 1].post += close; else pre += close; }
+      pre += open;
+      continue;
+    }
+    const unk = tokUnknown(t.t);
+    const showPy = mode === 'all' || (mode === 'unk' && unk);
+    groups.push({ pre, post: '', w: `<button class="bk-w${unk ? ' unk' : ''}" type="button" data-act="book-word" data-w="${esc(t.t)}"><small class="bk-py">${showPy ? esc(pyOf(t)) : '&nbsp;'}</small><span>${esc(t.t)}</span></button>` });
+    pre = '';
+  }
+  return groups.map((g) => `<span class="bk-g">${g.pre ? `<span class="bk-p">${esc(g.pre)}</span>` : ''}${g.w}${g.post ? `<span class="bk-p">${esc(g.post)}</span>` : ''}</span>`).join('') + (pre ? `<span class="bk-p">${esc(pre)}</span>` : '');
+}
+export function booksView(ui) {
+  const b = ui.bookId && BY_BOOK.get(ui.bookId);
+  if (b) {
+    const n = b.pages.length;
+    const i = Math.max(0, Math.min(n, ui.bookPage || 0)); // i === n → strona końcowa
+    const head = `<a class="t-back" href="#/books">${ICONS.back || '‹'} Książki</a>`;
+    if (i === n) {
+      const pct = bookKnownPct(b);
+      const unk = [...new Set(b.pages.flatMap((p) => tokenize(p.zh).filter((t) => t.han && tokUnknown(t.t)).map((t) => t.t)))];
+      return `<section class="bk-reader bk-${b.style}">${head}
+        <div class="panel bk-end"><p class="bk-end-zh" lang="zh">完</p><h2>${esc(b.pl)}</h2><p class="muted">Koniec! Znasz ${pct}% znaków w tej książce.</p>
+        ${unk.length ? `<h3 class="t-more">Słowa do poznania</h3><p class="bk-unk">${unk.map((w) => `<button class="bk-w unk" type="button" data-act="book-word" data-w="${esc(w)}"><small class="bk-py">${esc(pyOf({ t: w }))}</small><span>${esc(w)}</span></button>`).join('')}</p>` : ''}
+        <div class="btn-row"><a class="btn" href="#/books/${b.id}/1">Od początku</a><a class="btn primary" href="#/books">Inne książki</a></div></div></section>`;
+    }
+    const p = b.pages[i];
+    const mode = bookPyMode();
+    return `<section class="bk-reader bk-${b.style}" data-book="${b.id}" data-page="${i}">
+      ${head}
+      <header class="bk-top"><div><b lang="zh">${esc(b.zh)}</b><small>${esc(b.pl)} · strona ${i + 1} z ${n}</small></div>
+        <div class="bk-tools">
+          <button class="bk-tool${mode !== 'unk' ? ' on' : ''}" type="button" data-act="book-py" aria-label="Pinyin: ${mode === 'all' ? 'nad wszystkimi' : mode === 'none' ? 'ukryty' : 'nad nieznanymi'}"><span lang="zh">拼</span><small>${mode === 'all' ? 'wszystko' : mode === 'none' ? 'brak' : 'nowe'}</small></button>
+          <button class="bk-tool" type="button" data-act="book-say" aria-label="Odsłuchaj stronę">${ICONS.speaker}</button>
+        </div></header>
+      <div class="bk-prog"><i style="width:${((i + 1) / n) * 100}%"></i></div>
+      <article class="bk-page">
+        ${p.sc ? sceneSVG(p.sc, b.style, p.pl) : ''}
+        <p class="bk-text${mode === 'none' ? ' nopy' : ''}" lang="zh">${bookText(p.zh, mode)}</p>
+        <button class="bk-trbtn" type="button" data-act="book-tr" aria-expanded="${ui.bookTr ? 'true' : 'false'}">${ui.bookTr ? 'Ukryj tłumaczenie' : 'Pokaż tłumaczenie'}</button>
+        ${ui.bookTr ? `<p class="bk-tr">${esc(p.pl)}</p>` : ''}
+      </article>
+      <nav class="bk-nav">
+        ${i > 0 ? `<a class="btn" href="#/books/${b.id}/${i}" aria-label="Poprzednia strona">‹ Wstecz</a>` : '<span></span>'}
+        <a class="btn primary" href="#/books/${b.id}/${i + 2}">${i + 1 < n ? 'Dalej ›' : 'Koniec ›'}</a>
+      </nav>
+    </section>`;
+  }
+  return `<section class="topics books"><h1 class="t-title">Książki</h1>
+    <p class="muted">Krótkie historie z codziennym słownictwem HSK 1–2. Słowa, których jeszcze nie znasz, są podkreślone: dotknij, żeby zobaczyć wymowę i tłumaczenie.</p>
+    <div class="bk-list">${BOOKS.map((x) => {
+      const pr = state.books?.[x.id];
+      const last = pr?.last || 0;
+      const done = pr?.done;
+      const pct = bookKnownPct(x);
+      return `<a class="bk-card bk-${x.style}" href="#/books/${x.id}/${done ? 1 : Math.max(1, last + 1)}">
+        <div class="bk-cover">${sceneSVG(x.pages[0].sc, x.style, x.pl)}<b lang="zh">${esc(x.zh)}</b></div>
+        <div class="bk-meta"><h2>${esc(x.pl)}</h2><p>${esc(x.blurb)}</p>
+          <small>${esc(x.level)} · ${x.pages.length} stron · znasz ${pct}% znaków</small>
+          <span class="bk-state">${done ? '✓ Przeczytana' : last ? `Czytaj dalej · strona ${last + 1}` : 'Zacznij czytać'}</span></div></a>`;
+    }).join('')}</div></section>`;
 }

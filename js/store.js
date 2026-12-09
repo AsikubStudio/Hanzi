@@ -262,6 +262,7 @@ export function mergeState(a, b, tsA, tsB) {
   out.cel = a.cel || b.cel ? deepMax(a.cel, b.cel) : null;
   out.recapSeen = { ...(b.recapSeen || {}), ...(a.recapSeen || {}) };
   out.gram = deepMax(a.gram, b.gram);
+  out.books = deepMax(a.books, b.books);
   out.weekTry = deepMax(a.weekTry, b.weekTry);
   out.weekly = { ...(b.weekly || {}), ...(a.weekly || {}) };
   for (const k of Object.keys(out.weekly)) { const x = a.weekly?.[k], y = b.weekly?.[k]; if (x && y) out.weekly[k] = (y.at || 0) < (x.at || 0) ? y : x; }
@@ -485,6 +486,13 @@ export function boardDel(id) {
   if (n) { Object.assign(n, { del: true, text: '', edAt: Date.now() }); save(); }
 }
 
+// Książki: ostatnio czytana strona, najdalsza strona i czy przeczytana do końca.
+export function setBookProgress(id, page, done) {
+  state.books ||= {};
+  const b = (state.books[id] ||= { last: 0, max: 0 });
+  b.last = page; b.max = Math.max(b.max || 0, page); if (done) b.done = 1;
+  save();
+}
 // Gramatyka: najlepszy wynik lekcji w procentach.
 export function setGramBest(id, pct) { state.gram ||= {}; if (pct > (state.gram[id] || 0)) { state.gram[id] = pct; save(); } }
 export function clearBadgeFresh(id) { if (state.badges?.[id]?.fresh) { delete state.badges[id].fresh; save(); } }
