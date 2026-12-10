@@ -1088,7 +1088,7 @@ function listenPick(i) {
   statListen(ok);
   petCheck(ok);
   grade(c.key, ok, true);
-  logReview({ graded: true, ok });
+  if (!Q.challenge) logReview({ graded: true, ok }); // wyzwanie od drugiej osoby nie liczy się do serii ani do dziennych kart
   if (ok) Q.full++; else Q.miss.push(c);
   Q.last = { item: c, pick: i, ok };
   Q.step = 'result';
@@ -1177,7 +1177,7 @@ function writeVerdict(ok) {
   if (Q.mode !== 'write' || Q.step !== 'result') return;
   const c = Q.deck[Q.i];
   grade(c.key, ok, true);
-  logReview({ graded: true, ok });
+  if (!Q.challenge) logReview({ graded: true, ok }); // wyzwanie od drugiej osoby nie liczy się do serii ani do dziennych kart
   petCheck(ok);
   if (ok) Q.full++; else Q.miss.push(c);
   quizNext();
@@ -1219,12 +1219,12 @@ function commitText() {
   const r = Q?.last;
   if (!r || !r.pending) return;
   r.pending = false;
-  if (r.item.sent) { logReview({ graded: true, ok: r.ok }); if (r.ok) Q.full++; else Q.miss.push(r.item); return; }
+  if (r.item.sent) { if (!Q.challenge) logReview({ graded: true, ok: r.ok }); if (r.ok) Q.full++; else Q.miss.push(r.item); return; }
   // Podsumowania: trafienia tonów (słowo: każda sylaba osobno).
   if (r.item.word) r.tone.want.forEach((w, i) => statTone(r.tone.val[i] === w, r.tone.val[i], w));
   else statTone(r.tone.ok, r.tone.val, toneOf(r.item.pinyin));
   grade(r.item.key, r.full, true);
-  logReview({ graded: true, ok: r.full });
+  if (!Q.challenge) logReview({ graded: true, ok: r.full });
   Q.pts += r.pts;
   if (r.full) Q.full++; else Q.miss.push(r.item);
 }
