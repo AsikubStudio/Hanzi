@@ -514,7 +514,7 @@ export function hardChallengeCardHTML(animate = false) {
   if (!to) return '';
   const n = charge();
   const ready = hardReady();
-  const pct = Math.min(100, (n / HARD_COST) * 100);
+  const pct = Math.max(0, Math.min(100, (n / HARD_COST) * 100)); // przy ujemnym ładunku (po wydatkach) pasek pusty
   const last = lastSent(true);
   const prev = last ? (!last.done ? `<small>Ostatnie: <b lang="zh">${esc(last.h)}</b> · czeka na odpowiedź</small>`
     : `<small class="${last.ok ? 'chal-ok' : 'chal-bad'}">Ostatnie: ${nameOf(last.to)} <b lang="zh">${esc(last.h)}</b> ${last.ok ? 'dobrze ✓' : last.ok === null ? 'pominięte' : 'źle ✗'}</small>`) : '';
