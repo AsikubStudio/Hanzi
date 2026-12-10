@@ -8,6 +8,8 @@ import { shuffle } from './srs.js';
 import { wordSyllables } from './pinyin.js';
 import { SENTENCES } from './sentences.js';
 import { norm } from './search.js';
+import { sylSim } from './listen.js';
+import { isHardWord } from './store.js';
 
 const chars = (x) => [...new Set(x.w)];
 export const isUnlocked = (x) => chars(x).every((h) => isKnown(h));
@@ -79,22 +81,38 @@ export function wordSentence(w) {
 }
 
 // ——— Quiz ze słuchu dla słów: pinyin / słowo / znaczenie, dystraktory z innych słów ———
-const plainPy = (p) => norm(p).replace(/[\s']/g, '');
 const meaning1 = (x) => x.pl.split(/[;,]/)[0].trim();
 export function buildWordQuestion(item, type) {
   const me = BY_WORD.get(item.hanzi);
   const mineMeanings = new Set(me.pl.split(/[;,]/).map((s) => norm(s).trim()));
-  const pool = WORDS.filter((o) => o.w !== me.w && plainPy(o.pinyin) !== plainPy(me.pinyin));
+  // Odrzucam tylko słowa brzmiące identycznie (te same sylaby i tony); te same sylaby z innymi tonami zostają.
+  const exactPy = (p) => p.normalize('NFC').replace(/[\s']/g, '').toLowerCase();
+  const pool = WORDS.filter((o) => o.w !== me.w && exactPy(o.pinyin) !== exactPy(me.pinyin));
   const label = type === 'py' ? (o) => o.pinyin : type === 'hz' ? (o) => o.w : meaning1;
   let cands = pool;
   if (type === 'pl') cands = pool.filter((o) => !o.pl.split(/[;,]/).some((s) => mineMeanings.has(norm(s).trim())));
-  // Najpierw słowa o tej samej długości i podobnym brzmieniu (wspólna pierwsza sylaba), potem ten sam poziom, potem reszta.
-  const first = (wordPlain(item)[0] || '');
+  // Kolejność: te same sylaby bez tonów (inne tony), wszystkie sylaby takie same lub podobne, wspólna pierwsza sylaba,
+  // ten sam poziom, reszta. W grupach najpierw słowa znane i trudne.
+  const mine = wordPlain(item);
   const sameLen = (o) => [...o.w].length === [...me.w].length;
+  const syl = (o) => wordPlain({ hanzi: o.w, pinyin: o.pinyin });
+  const known = (o) => isHardWord(o.w) || [...o.w].every((ch) => isKnown(ch));
+  const level = (o) => {
+    if (!sameLen(o)) return 0;
+    const s = syl(o);
+    if (s.length !== mine.length) return 0;
+    if (s.every((x, i) => x === mine[i])) return 3;
+    if (s.every((x, i) => x === mine[i] || sylSim(x, mine[i]))) return 2;
+    return s[0] === mine[0] ? 1 : 0;
+  };
   const seen = new Set([label(me)]);
   const out = [];
-  const take = (list) => { for (const o of shuffle(list)) { if (out.length >= 3) return; const l = label(o); if (!seen.has(l)) { seen.add(l); out.push(o); } } };
-  take(cands.filter((o) => sameLen(o) && plainPy(o.pinyin).startsWith(first)));
+  const take = (list, ordered) => { for (const o of ordered ? list : shuffle(list)) { if (out.length >= 3) return; const l = label(o); if (!seen.has(l)) { seen.add(l); out.push(o); } } };
+  const lv = new Map(cands.map((o) => [o, level(o)]));
+  for (const k of [3, 2, 1]) {
+    const g = cands.filter((o) => lv.get(o) === k);
+    take([...shuffle(g.filter(known)), ...shuffle(g.filter((o) => !known(o)))], true);
+  }
   take(cands.filter((o) => sameLen(o) && o.hsk === me.hsk));
   take(cands);
   const options = shuffle([me, ...out]).map((o) => ({ label: label(o), ok: o === me, hanzi: o.w }));
