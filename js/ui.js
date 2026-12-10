@@ -1,6 +1,6 @@
 // Widoki jako funkcje zwracające HTML. Zdarzenia obsługuje app.js (delegacja po data-act).
 import { CHARS, LEVELS, BY_HANZI } from './data.js';
-import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS, dayLitOf, savedDayOf, rescueInfo, RESCUE_COST } from './store.js';
+import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS, dayLitOf, savedDayOf, savedDay, rescueInfo, RESCUE_COST } from './store.js';
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
@@ -1257,13 +1257,16 @@ export function rescueSheetView(info) {
 // Wiadomość dla uratowanej osoby (raz, po wejściu do aplikacji).
 export function rescueNoteView(x) {
   const who = esc(profileInfo(x.from).name);
-  const when = x.day === dayStamp() ? 'dzisiejszy' : x.day === dayStamp(-1) ? 'wczorajszy' : '';
+  const day = savedDay(x);
+  const FROM = ['z niedzieli', 'z poniedziałku', 'z wtorku', 'ze środy', 'z czwartku', 'z piątku', 'z soboty'];
+  const wd = FROM[new Date(`${day}T12:00:00`).getDay()];
+  const when = day === dayStamp() ? 'dzisiejszy lampion' : `lampion ${wd}${day === dayStamp(-1) ? ' (wczoraj)' : ''}`;
   return `<div class="sheet-backdrop" data-act="rescue-ok"></div>
     <section class="sheet sheet-rescue is-note" role="dialog" aria-modal="true" aria-label="Seria uratowana">
       <div class="grab" aria-hidden="true"></div>
       <div class="rs-stage"><i class="rs-glow on" aria-hidden="true"></i>${rescueLampSVG(true)}</div>
       <h2>Seria uratowana</h2>
-      <p class="muted">${who} ${isF(x.from) ? 'zapaliła' : 'zapalił'} Twój ${when ? `${when} ` : ''}lampion.</p>
+      <p class="muted">${who} ${isF(x.from) ? 'zapaliła' : 'zapalił'} Twój ${when}.</p>
       <div class="btn-col"><button class="btn" type="button" data-act="rescue-ok">OK</button></div>
     </section>`;
 }

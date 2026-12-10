@@ -716,9 +716,12 @@ export function overallStats() {
 }
 
 // Dzień serii: była nauka albo druga osoba uratowała ten dzień (nefrytowy lampion).
+// Ręczna poprawka: lampion ratunkowy od Kuby dla Asi trafił na czwartek 10.12.2026, a miał być na środę 9.12.
+// Poprawka działa przy odczycie, więc obejmuje też stare kopie z chmury i z drugiego telefonu.
+export const savedDay = (x) => (x.from === 'kuba' && x.day === '2026-12-10' ? '2026-12-09' : x.day);
 const litOf = (s) => {
   const act = s.activity || {};
-  const sv = new Set((s.saved || []).map((x) => x.day));
+  const sv = new Set((s.saved || []).map(savedDay));
   return (off) => { const k = dayStamp(off); return Boolean(act[k]) || sv.has(k); };
 };
 const runOf = (s) => {
@@ -734,7 +737,7 @@ export const streak = () => runOf(state);
 // Seria i aktywność dowolnego profilu (ekran wyboru, postęp drugiej osoby).
 export const streakOf = (id) => runOf(peerState(id));
 export const dayLitOf = (id, off = 0) => litOf(peerState(id))(off);
-export const savedDayOf = (id, off = 0) => (peerState(id).saved || []).find((x) => x.day === dayStamp(off)) || null;
+export const savedDayOf = (id, off = 0) => (peerState(id).saved || []).find((x) => savedDay(x) === dayStamp(off)) || null;
 
 // ——— Ratunek serii: zapalam drugiej osobie pusty lampion (dziś albo wczoraj), raz w tygodniu, −50 ładunku dla obojga ———
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
