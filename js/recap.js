@@ -2,7 +2,7 @@
 // Dane: state.log (odpowiedzi, czas), state.stats (godzina startu, błędy, tony, pisanie…), state.known (daty poznania),
 // state.masteredAt, wyzwania i wskazówki (także w profilu drugiej osoby).
 import { CHARS, BY_HANZI } from './data.js';
-import { WORDS } from './words.js';
+import { WORDS, BY_WORD } from './words.js';
 import { state, currentId, PROFILE_IDS, peerState, profileInfo, save } from './store.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,7 +94,7 @@ export function computeRecap(S, r) {
     newChars, mastered, wordsTotal: wordsEnd.length, wordsNew,
     acc: L.g ? L.ok / L.g : null, prevAcc: P.g ? P.ok / P.g : null,
     hardest: top(err, 3), charOfWeek: top(seen, 1)[0] || null,
-    wb, ww, tone, toneConf: top(conf, 1)[0] || null, pair: top(lp, 1)[0] || null,
+    wb, ww, tone, toneConf: top(conf, 1)[0] || null, pair: top(lp, 1)[0] || null, pairs: top(lp, 5), toneConfs: top(conf, 3),
   };
 }
 
@@ -340,6 +340,21 @@ export function buildSlides(r) {
     add('rc13', `<span class="rc-k">Tony</span><span class="rc-big rc-mid">${conf ? `Mylisz tony ${Math.min(conf[0], conf[1])} i ${Math.max(conf[0], conf[1])}` : 'Tony pod kontrolą'}</span><div class="rc-tones">${cells}</div>
       <span class="rc-tnote">Procent = ile razy dobrze rozpoznany ton w quizie pisemnym. ${Math.round((x.tone.ok / x.tone.n) * 100)}% wszystkich tonów dobrze (${x.tone.ok} z ${x.tone.n}).</span>
       <span class="rc-foot">${conf ? `najczęściej dajesz ${conf[0]}. ton zamiast ${conf[1]}. (${x.toneConf[1]}×)` : ''}${x.pair ? `<br>para mylona ze słuchu: <span lang="zh">${esc(x.pair[0].replace('/', ' / '))}</span>` : ''}</span>`);
+  }
+
+  // Mapa pomyłek: pary mylone ze słuchu i tony mylone w quizie pisemnym, z treningiem tylko tych par.
+  if (x.pairs.length || x.toneConfs.length) {
+    const pyOf = (h) => (BY_HANZI.get(h)?.pinyin || BY_WORD.get(h)?.pinyin || '').split(/[;,]/)[0].trim();
+    const rows = x.pairs.map(([k, n]) => {
+      const [a, b] = k.split('/');
+      return `<li><span class="cf-hz" lang="zh">${esc(a)}</span><span class="cf-x">⇄</span><span class="cf-hz" lang="zh">${esc(b)}</span><span class="cf-py">${esc(pyOf(a))} / ${esc(pyOf(b))}</span><b>${n}×</b></li>`;
+    }).join('');
+    const trows = x.toneConfs.map(([k, n]) => { const [p, w] = k.split('>'); return `<li class="cf-t"><span>${p}. ton zamiast ${w}.</span><b>${n}×</b></li>`; }).join('');
+    const keys = x.pairs.map(([k]) => k).join(',');
+    add('rc13 rc-conf', `<span class="rc-k">Mapa pomyłek</span><span class="rc-big rc-mid">${x.pairs.length ? `${x.pairs.length === 1 ? 'Para, którą mylisz' : `${x.pairs.length} ${plural(x.pairs.length, 'para', 'pary', 'par')}, które mylisz`}` : 'Tony do poćwiczenia'}</span>
+      <ul class="cf-list">${rows}${trows}</ul>
+      ${x.pairs.length ? `<button class="btn primary rc-train" type="button" data-act="conf-train" data-k="${esc(keys)}">Trenuj te pary ze słuchu</button>` : ''}
+      <span class="rc-foot">Pary to znaki pomylone w quizie ze słuchu, tony z quizu pisemnego.</span>`);
   }
 
   const peer = PROFILE_IDS.find((id) => id !== me);

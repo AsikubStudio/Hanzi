@@ -16,16 +16,19 @@ import { buildQuestion, randomType } from './listen.js';
 import { mountPad, scoreWriting, paintResult, paintReference } from './write.js';
 import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
-import { mountStrokes, mountWordStrokes } from './strokes.js';
+import { mountStrokes, mountWordStrokes, mountPartsGlyph } from './strokes.js';
+import { PARTS } from './family.js';
+import { analyze, score, sandhi, record, playSamples, voiceRef, addVoiceRef } from './voice.js';
+import { wordTones } from './wordlearn.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish } from './fx.js';
-import { sentenceDeck, gradeTranslation } from './sentquiz.js';
+import { sentenceDeck, gradeTranslation, iPlusDeck } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
 import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
 import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
 import {
-  drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  familySheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -688,6 +691,70 @@ function maybeEgg() {
   setTimeout(() => el.remove(), egg.ms + 50);
 }
 
+// ——— Wymowa: nagranie → wysokość głosu → tony sylab ———
+let VOICE = null; // { v, ctx: 'sheet' | 'quiz', rec, res, busy }
+function voiceItem(text) {
+  const c = BY_HANZI.get(text);
+  if (c && [...text].length === 1) { const py = c.pinyin.split(/[;,]/)[0].trim(); return { text, pinyin: py, want: [toneOf(py)] }; }
+  const x = BY_WORD.get(text) || entryOf(text);
+  if (!x) return null;
+  const tones = wordTones({ hanzi: text, pinyin: x.pinyin });
+  if (!tones.length || tones.length !== [...text].length) return null;
+  return { text, pinyin: x.pinyin, want: sandhi(tones, [...text]) };
+}
+const VOICE_DEF = { asia: 200, kuba: 120 };
+async function voiceRecord() {
+  if (!VOICE || VOICE.busy) return;
+  VOICE.busy = true;
+  const root = VOICE.ctx === 'quiz' ? sessionEl : sheetEl;
+  const btn = root.querySelector('.vc-rec');
+  btn?.classList.add('on');
+  window.speechSynthesis?.cancel();
+  let rec;
+  try {
+    rec = await record({ maxMs: 1600 + 650 * VOICE.v.want.length, onLevel: (l) => btn?.style.setProperty('--lvl', l.toFixed(2)) });
+  } catch (e) {
+    VOICE.busy = false; btn?.classList.remove('on');
+    return toast(e?.name === 'NotAllowedError' ? 'Brak dostępu do mikrofonu. Zezwól na mikrofon w ustawieniach przeglądarki.' : 'Nie udało się włączyć mikrofonu.');
+  }
+  const pid = currentId() || 'x';
+  const frames = analyze(rec.samples, rec.sr);
+  const res = score(frames, VOICE.v.want, voiceRef(pid, VOICE_DEF[pid] || 160));
+  if (!res.empty) addVoiceRef(pid, res.med);
+  VOICE.busy = false;
+  VOICE.rec = rec; VOICE.res = res;
+  if (VOICE.ctx === 'quiz' && Q?.mode === 'speak') {
+    const c = Q.deck[Q.i];
+    Q.vrec = rec;
+    if (!res.empty) Q.last = { item: c, ok: res.ok, res, pending: true, speak: true };
+    else Q.last = Q.last?.item === c ? { ...Q.last, res } : null;
+    drawSpeak(res.empty ? res : null);
+    if (!res.empty) petCheck(res.ok);
+  } else {
+    const body = sheetEl.querySelector('.vc-body');
+    if (body) body.innerHTML = voiceBodyHTML(VOICE.v, res);
+  }
+}
+function drawSpeak(tmp = null) {
+  const c = Q.deck[Q.i];
+  const v = voiceItem(c.hanzi) || { text: c.hanzi, pinyin: c.pinyin, want: [toneOf(c.pinyin)] };
+  VOICE = { v, ctx: 'quiz', rec: Q.vrec || null, res: null };
+  sessionEl.innerHTML = speakView(Q, v);
+  if (tmp) { const vv = sessionEl.querySelector('.vc-v'); if (vv) vv.innerHTML = '<p class="vc-msg bad">Nie słychać głosu. Mów bliżej telefonu, trochę głośniej.</p>'; }
+  if (Q.step === 'result' || Q.last?.item === c) $('#qz-next')?.focus({ preventScroll: true });
+}
+
+function openFamily(h, say = false) {
+  const html = familySheetView(h);
+  if (!html) return;
+  const st = sheetEl.querySelector('.sheet')?.scrollTop || 0;
+  const same = sheetEl.querySelector('.sheet-fam');
+  openSheet(html);
+  if (same) { const s = sheetEl.querySelector('.sheet'); if (s) s.scrollTop = st; }
+  if (say) sayOnce(h);
+  for (const el of sheetEl.querySelectorAll('[data-fg]')) mountPartsGlyph(el, el.dataset.fg, PARTS[el.dataset.fg]?.[3] || '');
+}
+
 function openChar(h, say = false) {
   const c = BY_HANZI.get(h);
   if (!c) return;
@@ -1011,11 +1078,11 @@ function bindCard() {
 // ——— Quiz: pinyin → ton → znaczenie ———
 let Q = null;
 
-function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.', solo = false) {
+function startQuiz(deck, mode = 'text', emptyMsg = 'Najpierw dodaj znane znaki.', solo = false, extra = {}) {
   if (!deck.length) return toast(emptyMsg);
   if (mode === 'listen' && !canSpeak) return toast('Ta przeglądarka nie obsługuje czytania na głos.');
   if (!CHAL && !solo) deck = withPriority(deck);
-  Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null, challenge: CHAL?.id || null, solo };
+  Q = { mode, deck, i: 0, step: 'ask', tone: null, pts: 0, full: 0, miss: [], last: null, done: false, q: null, pad: null, challenge: CHAL?.id || null, solo, ...extra };
   openSessionScreen();
   drawQuiz();
 }
@@ -1036,6 +1103,7 @@ function drawQuiz() {
   if (Q.done && !Q.logged) { Q.logged = true; if (Q.deck.length >= 5 && Q.full === Q.deck.length) statPerfect(); if (Q.weekly) weeklyDone(Q); }
   if (Q.done) { sessionEl.innerHTML = quizSummaryView(Q); return; }
   if (Q.mode === 'listen') return drawListen();
+  if (Q.mode === 'speak') return drawSpeak();
   if (Q.mode === 'write') return drawWrite();
   if (Q.mode === 'sentence') return drawSentence();
   sessionEl.innerHTML = Q.step === 'ask' ? quizAskView(Q) : quizResultView(Q);
@@ -1077,7 +1145,7 @@ function sentenceResult(ok, val = '') {
 function drawListen() {
   const c = Q.deck[Q.i];
   const fresh = Q.step === 'ask' && !Q.q;
-  if (fresh) Q.q = c.word ? buildWordQuestion(c, randomWordType(ui.listenType)) : buildQuestion(c, randomType(c, ui.listenType));
+  if (fresh) Q.q = c.word ? buildWordQuestion(c, randomWordType(ui.listenType)) : buildQuestion(c, randomType(c, ui.listenType), Q.prefer);
   sessionEl.innerHTML = listenView(Q);
   if (fresh) speakMsg(speak(c.hanzi));
   if (Q.step === 'result') $('#qz-next')?.focus({ preventScroll: true });
@@ -1087,7 +1155,7 @@ function listenPick(i) {
   if (Q.mode !== 'listen' || Q.step !== 'ask') return;
   const c = Q.deck[Q.i];
   const ok = Boolean(Q.q.options[i]?.ok);
-  if (!ok && !c.word && Q.q.options[i]?.hanzi) statPair(c.hanzi, Q.q.options[i].hanzi); // para mylona ze słuchu
+  if (!ok && Q.q.options[i]?.hanzi) statPair(c.hanzi, Q.q.options[i].hanzi); // para mylona ze słuchu (znaki i słowa)
   statListen(ok);
   petCheck(ok);
   grade(c.key, ok, true);
@@ -1222,7 +1290,7 @@ function commitText() {
   const r = Q?.last;
   if (!r || !r.pending) return;
   r.pending = false;
-  if (r.item.sent) { if (!Q.challenge) logReview({ graded: true, ok: r.ok }); if (r.ok) Q.full++; else Q.miss.push(r.item); return; }
+  if (r.item.sent || r.speak) { if (!Q.challenge) logReview({ graded: true, ok: r.ok }); if (r.ok) Q.full++; else Q.miss.push(r.item); return; }
   // Podsumowania: trafienia tonów (słowo: każda sylaba osobno).
   if (r.item.word) r.tone.want.forEach((w, i) => statTone(r.tone.val[i] === w, r.tone.val[i], w));
   else statTone(r.tone.ok, r.tone.val, toneOf(r.item.pinyin));
@@ -1239,6 +1307,7 @@ function quizNext() {
   Q.tones = [];
   Q.hints = 0;
   Q.q = null;
+  Q.vrec = null;
   Q.sel = [];
   Q.showPy = false;
   Q.step = 'ask';
@@ -1333,7 +1402,9 @@ const ACTIONS = {
   'wquiz-mode': (el) => { ui.wQuizMode = el.dataset.m; render({ keepScroll: true }); },
   'wquiz-size': (el) => { ui.wQuizSize = el.dataset.n; render({ keepScroll: true }); if (ui.wQuizSize === 'custom') $('#wquiz-n')?.focus({ preventScroll: true }); },
   'wquiz-newest': () => { ui.wNewest = !ui.wNewest; if (ui.wNewest && !['10', 'custom'].includes(ui.wQuizSize)) ui.wQuizSize = '10'; render({ keepScroll: true }); },
-  'start-wquiz': () => (ui.wQuizMode === 'sentence'
+  'start-wquiz': () => (ui.wQuizMode === 'iplus'
+    ? startQuiz(iPlusDeck(wQuizCount(ui)), 'sentence', 'Na razie nie ma zdań z jednym nowym słowem.')
+    : ui.wQuizMode === 'sentence'
     ? startQuiz(sentenceDeck(wQuizCount(ui)), 'sentence', 'Jeszcze nie ma zdań tylko z Twoich znanych znaków.')
     : startQuiz(wordQuizDeck(wQuizCount(ui), ui.wNewest), ui.wQuizMode, 'Najpierw odblokuj słowa, poznając ich znaki.')),
   'sq-pick': (el) => { if (Q?.mode !== 'sentence' || Q.step !== 'ask') return; (Q.sel ||= []).push(Number(el.dataset.k)); drawSentence(); },
@@ -1344,6 +1415,14 @@ const ACTIONS = {
     const c = Q.deck[Q.i];
     const built = (Q.sel || []).map((k) => c.parts[k]).join('');
     sentenceResult(built === c.parts.join(''));
+  },
+  'ip-pick': (el) => {
+    if (Q?.mode !== 'sentence' || Q.step !== 'ask') return;
+    const c = Q.deck[Q.i];
+    const o = c?.options?.[Number(el.dataset.i)];
+    if (!o) return;
+    Q.ipPick = Number(el.dataset.i);
+    sentenceResult(o.ok, o.label);
   },
   'sq-py': () => { if (Q?.mode !== 'sentence') return; Q.showPy = true; drawSentence(); },
   'sq-override': () => { const r = Q?.last; if (!r?.item?.sent || !r.pending || r.auto) return; r.ok = !r.ok; drawSentence(); },
@@ -1563,6 +1642,31 @@ const ACTIONS = {
   },
   // Trening jednego znaku z karty: okienko z trybem i liczbą (ostatni wybór zapamiętany na tym telefonie).
   'solo-open': (el) => { SOLO.h = el.dataset.h; drawSolo(); },
+  // ——— Rodziny dźwiękowe ———
+  'fam-open': (el) => openFamily(el.dataset.h),
+  'voice-open': (el) => { const v = voiceItem(el.dataset.t); if (!v) return toast('Dla tego słowa nie ma jeszcze wzorca tonów.'); VOICE = { v, ctx: 'sheet' }; openSheet(voiceSheetView(v)); },
+  'voice-back': (el) => { const t = el.dataset.t; if (BY_HANZI.has(t)) openChar(t); else { const x = BY_WORD.get(t); if (x) openSheet(wordSheetView(x)); } },
+  'voice-rec': () => voiceRecord(),
+  'voice-ref': (el) => { if (canSpeak) speak(el.dataset.t, 0.7); },
+  'voice-me': () => { if (VOICE?.rec) playSamples(VOICE.rec); else if (Q?.vrec) playSamples(Q.vrec); },
+  'voice-pass': () => { if (Q?.mode !== 'speak' || !Q.last?.pending) return; Q.last.ok = true; drawSpeak(); },
+  // Trening par z mapy pomyłek (podsumowanie tygodnia): wszystkie znaki/słowa z par, pomylone odpowiedzi idą jako pierwsze.
+  'conf-train': (el) => {
+    const items = [...new Set(String(el.dataset.k || '').split(',').flatMap((k) => k.split('/')).filter(Boolean))];
+    const deck = items.map((w) => (BY_HANZI.has(w) ? fromChar(BY_HANZI.get(w)) : entryOf(w) ? wordItem(entryOf(w)) : null)).filter(Boolean);
+    if (deck.length < 2) return;
+    closeRecap();
+    setTimeout(() => startQuiz(shuffle([...deck, ...deck]).slice(0, 12), 'listen', '', true, { prefer: items }), 250);
+  },
+  'fam-pick': (el) => openFamily(el.dataset.h, true),
+  'fam-back': (el) => openChar(el.dataset.h),
+  'fam-listen': (el) => {
+    const m = famMembers(el.dataset.f).filter((h) => BY_HANZI.has(h));
+    if (m.length < 2) return;
+    const deck = shuffle([...m, ...m].map((h) => fromChar(BY_HANZI.get(h)))).slice(0, Math.max(6, Math.min(10, m.length * 2)));
+    closeSheet();
+    setTimeout(() => startQuiz(deck, 'listen', '', true, { prefer: m }), 200);
+  },
   'solo-mode': (el) => { SOLO.mode = el.dataset.v; saveSolo(); drawSolo(); },
   'solo-n': (el) => { if (el.dataset.v === 'custom') { SOLO.custom = true; } else { SOLO.custom = false; SOLO.n = Number(el.dataset.v); } saveSolo(); drawSolo(); },
   'solo-back': (el) => openChar(el.dataset.h),

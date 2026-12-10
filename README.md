@@ -44,4 +44,5 @@ Potem podbij `VERSION` w `sw.js`.
 ## Źródła danych
 - Poziomy HSK 2.0: drkameleon/complete-hsk-vocabulary (MIT).
 - Kreski i kontrola pinyin: Make Me a Hanzi / hanzi-writer-data (Arphic Public License, patrz `strokes/LICENSE-ARPHIC.txt`).
+- Rodziny dźwiękowe (`js/family.js`, część znaczeniowa i część wymowy znaku): Make Me a Hanzi `dictionary.txt` (Unihan, CJKlib; licencja GNU LGPL 3.0 lub nowsza), generowane przez `tools/build-family.mjs`.
 - Znaczenia polskie i angielskie, zdania przykładowe: własne, do przejrzenia.

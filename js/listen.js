@@ -43,6 +43,7 @@ function differentSound(c, pool) {
 // Z podanych kandydatów bierze n różnych etykiet, w kolejności: ta sama sylaba bez tonu (inne tony),
 // bardzo podobna sylaba, ten sam wygłos, potem ten sam poziom HSK i reszta. W każdej grupie najpierw znaki
 // znane i trudne, żeby odpowiedzi się kojarzyły i trzeba było rozróżnić je po dźwięku.
+let PREF = null;
 function pick(c, cands, label, n) {
   const seen = new Set([label(c)]);
   const out = [];
@@ -55,6 +56,7 @@ function pick(c, cands, label, n) {
   };
   const s = plain(first(c));
   const sim = (o) => Math.max(...readings(o.pinyin).map((r) => (plain(r) === s ? 3 : sylSim(s, plain(r)))));
+  if (PREF) take(cands.filter((o) => PREF.has(o.hanzi)));
   for (const lv of [3, 2, 1]) take(mineFirst(cands.filter((o) => sim(o) === lv)), true);
   take(cands.filter((o) => o.hsk === c.hsk));
   take(cands);
@@ -68,8 +70,10 @@ export function typesFor(c) {
   return t;
 }
 
-export function buildQuestion(c, type) {
+// prefer: znaki, które mają pojawić się jako odpowiedzi w pierwszej kolejności (np. rodzina dźwiękowa).
+export function buildQuestion(c, type, prefer = null) {
   const base = differentSound(c, CHARS);
+  PREF = prefer ? new Set(prefer) : null;
   let label, answer, others;
   if (type === 'py') {
     // Pinyin jako etykieta: znak, który ma odczyt o tej samej sylabie, pokazuje właśnie ten odczyt (inny ton).

@@ -1,0 +1,204 @@
+// Wymowa: nagranie z mikrofonu, wysokość głosu (F0) klatka po klatce, kształt tonu każdej sylaby i porównanie ze wzorcem.
+// Wszystko liczy się w przeglądarce. Część obliczeniowa (analyze, classify) nie używa DOM, więc da się ją testować w Node.
+
+// ——— Wysokość głosu: znormalizowana autokorelacja (NSDF) na sygnale zmniejszonym do ~12 kHz ———
+const MIN_F0 = 70, MAX_F0 = 500;
+export function analyze(samples, sr) {
+  const k = Math.max(1, Math.round(sr / 12000));
+  const fs = sr / k;
+  const n = Math.floor(samples.length / k);
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += samples[i * k + j]; x[i] = s / k; }
+  const win = Math.round(fs * 0.04), hop = Math.round(fs * 0.01);
+  const lo = Math.floor(fs / MAX_F0), hi = Math.ceil(fs / MIN_F0);
+  const frames = [];
+  let peakRms = 0;
+  for (let st = 0; st + win + hi < n; st += hop) {
+    let e = 0;
+    for (let i = 0; i < win; i++) e += x[st + i] * x[st + i];
+    const rms = Math.sqrt(e / win);
+    peakRms = Math.max(peakRms, rms);
+    frames.push({ t: st / fs, rms, f0: 0, clar: 0, st });
+  }
+  for (const f of frames) {
+    if (f.rms < Math.max(0.006, peakRms * 0.08)) continue;
+    const st = f.st;
+    let best = -1, bestLag = 0;
+    const nsdf = new Float32Array(hi + 2);
+    for (let lag = lo; lag <= hi + 1; lag++) {
+      let ac = 0, m = 0;
+      for (let i = 0; i < win; i++) { const a = x[st + i], b = x[st + i + lag]; ac += a * b; m += a * a + b * b; }
+      nsdf[lag] = m > 0 ? (2 * ac) / m : 0;
+    }
+    // Pierwsze wyraźne maksimum (≥ 0.85 najwyższego) zamiast globalnego: chroni przed skokiem o oktawę w dół.
+    let top = 0;
+    for (let lag = lo + 1; lag <= hi; lag++) top = Math.max(top, nsdf[lag]);
+    for (let lag = lo + 1; lag <= hi; lag++) {
+      if (nsdf[lag] > nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1] && nsdf[lag] >= top * 0.85) { best = nsdf[lag]; bestLag = lag; break; }
+    }
+    if (best < 0.55 || !bestLag) continue;
+    const a = nsdf[bestLag - 1], b = nsdf[bestLag], c = nsdf[bestLag + 1];
+    const d = a - 2 * b + c;
+    const shift = d ? 0.5 * (a - c) / d : 0;
+    f.f0 = fs / (bestLag + shift);
+    f.clar = best;
+  }
+  // Wygładzanie: mediana z 5 klatek i poprawka pojedynczych skoków o oktawę.
+  const f0 = frames.map((f) => f.f0);
+  for (let i = 0; i < f0.length; i++) {
+    if (!f0[i]) continue;
+    const nb = f0.slice(Math.max(0, i - 3), i + 4).filter(Boolean).sort((p, q) => p - q);
+    const med = nb[Math.floor(nb.length / 2)];
+    if (f0[i] > med * 1.7) frames[i].f0 = f0[i] / 2;
+    else if (f0[i] < med / 1.7) frames[i].f0 = f0[i] * 2;
+  }
+  const sm = frames.map((f, i) => {
+    if (!f.f0) return 0;
+    const nb = frames.slice(Math.max(0, i - 2), i + 3).map((g) => g.f0).filter(Boolean).sort((p, q) => p - q);
+    return nb[Math.floor(nb.length / 2)];
+  });
+  sm.forEach((v, i) => { frames[i].f0 = v; });
+  return frames.map(({ t, rms, f0: v }) => ({ t, rms, f0: v }));
+}
+
+const semi = (f, ref) => 12 * Math.log2(f / ref);
+const mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+
+// Fragment z głosem: od pierwszej do ostatniej klatki z F0 (krótkie przerwy w środku zostają).
+export function voicedSpan(frames) {
+  const idx = frames.map((f, i) => (f.f0 ? i : -1)).filter((i) => i >= 0);
+  if (idx.length < 4) return null;
+  return [idx[0], idx[idx.length - 1]];
+}
+
+// Kształt jednej sylaby → ton 1–4 (5 = za krótko, żeby ocenić). st = półtony względem średniej wysokości mówiącego.
+export function classify(st, dur) {
+  const v = st.filter((x) => Number.isFinite(x));
+  if (v.length < 4 || dur < 0.08) return { tone: 5, why: 'short' };
+  const q = Math.max(1, Math.round(v.length * 0.2));
+  const s = mean(v.slice(0, q)), e = mean(v.slice(-q));
+  let mi = 0; v.forEach((x, i) => { if (x < v[mi]) mi = i; });
+  const min = v[mi], max = Math.max(...v), pos = mi / (v.length - 1);
+  const range = max - min, avg = mean(v);
+  if (range < 1.6) return { tone: avg < -2.5 ? 3 : 1, s, e, min, avg };
+  if (pos > 0.2 && pos < 0.8 && s - min > 1.2 && e - min > 1.2) return { tone: 3, s, e, min, avg };
+  if (e - s > 1.5) return { tone: pos > 0.35 && s - min > 1 ? 3 : 2, s, e, min, avg };
+  if (s - e > 1.8) return { tone: s < -0.5 && e < -3 ? 3 : 4, s, e, min, avg };
+  return { tone: avg < -2.5 ? 3 : 1, s, e, min, avg };
+}
+
+// Oczekiwane tony z regułami zmiany tonu (sandhi): 3+3 → 2+3, 不 przed 4. tonem → 2, 一 przed 4. → 2, przed 1–3 → 4.
+export function sandhi(tones, chars = []) {
+  const t = [...tones];
+  for (let i = t.length - 2; i >= 0; i--) if (t[i] === 3 && t[i + 1] === 3) t[i] = 2;
+  for (let i = 0; i < t.length - 1; i++) {
+    if (chars[i] === '不' && t[i + 1] === 4) t[i] = 2;
+    if (chars[i] === '一' && i < t.length - 1) t[i] = t[i + 1] === 4 ? 2 : t[i + 1] === 5 ? t[i] : 4;
+  }
+  return t;
+}
+
+// Kształty wzorcowe (skala Chao 1–5) jako krzywe półtonów: 5 ≈ +5, 3 ≈ 0, 1 ≈ −5.
+const CHAO = { 1: [5, 5], 2: [3, 5], 3: [2, 1, 4], 4: [5, 1], 5: [3, 2] };
+export function template(tone, n = 20) {
+  const p = CHAO[tone] || CHAO[5];
+  return Array.from({ length: n }, (_, i) => {
+    const x = (i / (n - 1)) * (p.length - 1);
+    const k = Math.min(p.length - 2, Math.floor(x));
+    const v = p[k] + (p[k + 1] - p[k]) * (x - k);
+    return (v - 3) * 2.5;
+  });
+}
+
+// Pełna ocena nagrania: want = oczekiwane tony (po sandhi), ref = średnia wysokość głosu tej osoby (Hz).
+export function score(frames, want, ref) {
+  const span = voicedSpan(frames);
+  if (!span) return { ok: false, empty: true, syl: [] };
+  const [a, b] = span;
+  const seg = frames.slice(a, b + 1);
+  const voiced = seg.filter((f) => f.f0).map((f) => f.f0).sort((p, q) => p - q);
+  const med = voiced[Math.floor(voiced.length / 2)];
+  // Średnia mówiącego: zapamiętana, a jeśli jej nie ma, to mediana tego nagrania.
+  const base = ref || med;
+  const n = want.length;
+  const per = seg.length / n;
+  const syl = want.map((w, i) => {
+    const part = seg.slice(Math.round(i * per), Math.round((i + 1) * per));
+    const st = part.map((f) => (f.f0 ? semi(f.f0, base) : NaN));
+    const dur = part.length * 0.01;
+    const c = classify(st.filter(Number.isFinite), dur);
+    const ok = w === 5 || c.tone === w || (w === 3 && c.tone === 3);
+    return { want: w, got: c.tone, ok, st };
+  });
+  return { ok: syl.every((s) => s.ok), syl, med, base, t0: frames[a].t, t1: frames[b].t };
+}
+
+export const TONE_TIPS = {
+  1: 'Pierwszy ton: wysoko i równo, jak długie „iiii”.',
+  2: 'Drugi ton: głos idzie w górę, jak w pytaniu „co?”.',
+  3: 'Trzeci ton: zejdź nisko, jakbyś się zastanawiał „hmm”.',
+  4: 'Czwarty ton: zdecydowanie w dół, jak stanowcze „Nie!”.',
+  5: 'Ton neutralny: krótko i lekko.',
+};
+
+// ——— Nagrywanie (przeglądarka) ———
+export const canRecord = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
+  && typeof window !== 'undefined' && Boolean(window.AudioContext || window.webkitAudioContext);
+
+let ctx = null;
+const getCtx = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
+
+// Nagrywa do maxMs albo do ~0.6 s ciszy po mowie. onLevel(0–1) do animacji przycisku. Zwraca { samples, sr }.
+export async function record({ maxMs = 2500, onLevel } = {}) {
+  const ac = getCtx();
+  if (ac.state === 'suspended') await ac.resume();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+  const src = ac.createMediaStreamSource(stream);
+  const proc = ac.createScriptProcessor(2048, 1, 1);
+  const chunks = [];
+  let heard = false, quiet = 0, peak = 0;
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    let done = false;
+    const stop = () => {
+      if (done) return;
+      done = true;
+      proc.disconnect(); src.disconnect();
+      stream.getTracks().forEach((t) => t.stop());
+      const len = chunks.reduce((s, c) => s + c.length, 0);
+      const samples = new Float32Array(len);
+      let o = 0; for (const c of chunks) { samples.set(c, o); o += c.length; }
+      resolve({ samples, sr: ac.sampleRate });
+    };
+    proc.onaudioprocess = (e) => {
+      const d = e.inputBuffer.getChannelData(0);
+      chunks.push(new Float32Array(d));
+      let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+      const rms = Math.sqrt(s / d.length);
+      peak = Math.max(peak, rms);
+      onLevel?.(Math.min(1, rms * 12));
+      if (rms > 0.02) { heard = true; quiet = 0; } else if (heard && rms < Math.max(0.008, peak * 0.12)) quiet += d.length / ac.sampleRate;
+      if ((heard && quiet > 0.6) || performance.now() - t0 > maxMs) stop();
+    };
+    src.connect(proc); proc.connect(ac.destination);
+  });
+}
+
+// Odtworzenie własnego nagrania.
+export function playSamples({ samples, sr }) {
+  const ac = getCtx();
+  const buf = ac.createBuffer(1, samples.length, sr);
+  buf.copyToChannel(samples, 0);
+  const s = ac.createBufferSource();
+  s.buffer = buf; s.connect(ac.destination); s.start();
+}
+
+// Średnia wysokość głosu (Hz) zapamiętana na urządzeniu dla profilu: mediana ostatnich nagrań.
+export function voiceRef(pid, fallback) {
+  try { const a = JSON.parse(localStorage.getItem(`bothanzi:vref:${pid}`) || '[]'); if (a.length >= 2) { const s = [...a].sort((p, q) => p - q); return s[Math.floor(s.length / 2)]; } } catch { /* brak */ }
+  return fallback;
+}
+export function addVoiceRef(pid, hz) {
+  if (!(hz > 60 && hz < 500)) return;
+  try { const a = JSON.parse(localStorage.getItem(`bothanzi:vref:${pid}`) || '[]'); a.push(Math.round(hz)); localStorage.setItem(`bothanzi:vref:${pid}`, JSON.stringify(a.slice(-15))); } catch { /* brak */ }
+}

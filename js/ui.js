@@ -7,10 +7,12 @@ import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTe
 import { masteredByAll, noteOf, knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST, hintSentToday, stuckPeer, activeHint } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
+import { PARTS, FAMS } from './family.js';
+import { canRecord, template, TONE_TIPS } from './voice.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
 import { wordsWith, searchWords, BY_WORD } from './words.js';
 import { PASS } from './write.js';
-import { readableSentences } from './sentquiz.js';
+import { readableSentences, iPlusSentences } from './sentquiz.js';
 import { TOPICS, BY_TOPIC, topicWords, entryOf, topicUnlocked, topicProgress, splitTW, isExtraWord, weeklyTopic } from './topics.js';
 import { weekKey, weeklyTryOf, weeklyResult, WEEKLY_BONUS, boardAll, boardUnseen, NOTE_CATS } from './store.js';
 import { toneOf, TONE_LABEL } from './quiz.js';
@@ -48,6 +50,7 @@ export const ICONS = {
   translate: svg('<path d="M3.5 5.5h9M8 3.5v2M5.2 5.5c.6 3.2 2.8 5.6 5.8 7M11 5.5c-.6 3-3 5.8-7 7.5"/><path d="M12.5 20.5l3.6-9 3.6 9M13.9 17.4h4.4"/>'),
   chevron: svg('<path d="M7 10l5 5 5-5"/>'),
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
   speaker: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
   target: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>'),
   pencil: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>'),
@@ -658,8 +661,8 @@ const newestBtn = (on, act, what) => `<button class="newest-btn${on ? ' on' : ''
 // Ikona sortowania obok lupy: przełącza kolejność listy (wg HSK ↔ od najnowszych).
 const sortBtn = (on, act) => `<button class="icon-btn${on ? ' on' : ''}" type="button" data-act="${act}" aria-pressed="${on}"
     aria-label="${on ? 'Sortowanie: od najnowszych. Przełącz na kolejność HSK' : 'Sortuj od najnowszych'}" title="${on ? 'Od najnowszych' : 'Wg HSK'}">${ICONS.sort}</button>`;
-export const QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie']];
-const QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie', write: 'Zacznij pisanie' };
+export const QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['write', 'Pisanie'], ...(canRecord ? [['speak', 'Wymowa']] : [])];
+const QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie', write: 'Zacznij pisanie', speak: 'Zacznij wymowę' };
 const LISTEN_CHIPS = [['mix', 'Mieszane'], ['py', 'Pinyin'], ['hz', 'Znak'], ['pl', 'Znaczenie']];
 
 export function quizCount(ui) {
@@ -691,10 +694,10 @@ const meaning1 = (x) => x.pl.split(/[;,]/)[0].trim();
 const wordTile = (x) => `<button class="tile wtile${isHardWord(x.w) ? ' is-hard' : ` is-known${isWordMastered(x.w) ? ' is-mastered' : ''}`}" type="button" data-act="open-word" data-w="${esc(x.w)}">
     <span class="hz" lang="zh">${esc(x.w)}</span><span class="py">${esc(x.pinyin)}</span><span class="wm">${esc(meaning1(x))}</span></button>`;
 
-const WORD_QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['sentence', 'Zdania']];
-const WORD_QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie', sentence: 'Zacznij zdania' };
+const WORD_QUIZ_MODES = [['text', 'Pisemny'], ['listen', 'Ze słuchu'], ['sentence', 'Zdania'], ['iplus', 'Nowe słowo w zdaniu'], ...(canRecord ? [['speak', 'Wymowa']] : [])];
+const WORD_QUIZ_START = { text: 'Zacznij quiz', listen: 'Zacznij słuchanie', sentence: 'Zacznij zdania', iplus: 'Zacznij', speak: 'Zacznij wymowę' };
 export function wQuizCount(ui) {
-  const n = ui.wQuizMode === 'sentence' ? readableSentences().length : unlockedWords().length;
+  const n = ui.wQuizMode === 'sentence' ? readableSentences().length : ui.wQuizMode === 'iplus' ? iPlusSentences().length : unlockedWords().length;
   if (!n) return 0;
   const k = ui.wQuizSize === 'custom' ? Math.max(1, parseInt(ui.wQuizCustom, 10) || 1) : Number(ui.wQuizSize);
   return Math.min(n, k);
@@ -758,6 +761,7 @@ function knownWordsView(ui) {
       <div class="chips" role="group" aria-label="Rodzaj quizu">${WORD_QUIZ_MODES.map(([m, l]) => chip(l, ui.wQuizMode === m, 'wquiz-mode', `data-m="${m}"`)).join('')}</div>
       ${ui.wQuizMode === 'listen' ? `<div class="chips" role="group" aria-label="Rodzaj pytań">${LISTEN_CHIPS.map(([m, l]) => chip(m === 'hz' ? 'Słowo' : l, ui.listenType === m, 'listen-type', `data-m="${m}"`)).join('')}</div>` : ''}
       ${ui.wQuizMode === 'sentence' ? `<p class="muted sq-info">${readableSentences().length ? `Zdania tylko z Twoich znanych znaków: ${readableSentences().length}. Ułóż zdanie z klocków albo przetłumacz je na polski.` : 'Jeszcze żadne zdanie z bazy nie składa się wyłącznie z Twoich znanych znaków. Poznawaj kolejne znaki.'}</p>` : ''}
+      ${ui.wQuizMode === 'iplus' ? `<p class="muted sq-info">${iPlusSentences().length ? `Zdania, w których znasz wszystko poza jednym nowym słowem: ${iPlusSentences().length}. Zgadnij jego znaczenie z kontekstu.` : 'Na razie nie ma zdań z dokładnie jednym nowym słowem. Poznawaj kolejne znaki.'}</p>` : ''}
       <div class="chips" role="group" aria-label="Liczba pytań w quizie">${sizeChips}</div>
       ${ui.wQuizSize === 'custom' ? `<label class="num">Liczba słów (1–${n})
         <input id="wquiz-n" type="number" inputmode="numeric" min="1" max="${n}" value="${esc(ui.wQuizCustom)}"></label>` : ''}
@@ -1127,7 +1131,7 @@ export function wordSheetView(x) {
     <section class="sheet" role="dialog" aria-modal="true" aria-label="Słowo ${esc(x.w)}">
       <div class="grab" aria-hidden="true"></div>
       <p class="word-hz" lang="zh">${esc(x.w)}</p>
-      <p class="sheet-py">${esc(x.pinyin)}${speakBtn(x.w)}</p>
+      <p class="sheet-py">${esc(x.pinyin)}${speakBtn(x.w)}${micBtn(x.w)}</p>
       <div class="sheet-meta"><p class="pill">${lv ? lv.label : 'Poza HSK'}</p>${isUnlocked(x) ? '<p class="pill pill-ok">odblokowane</p>' : ''}</div>
       ${isUnlocked(x) ? wordMasteryHTML(x.w) : ''}
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(x.pl)}</dd></div><div><dt>English</dt><dd>${esc(x.en)}</dd></div></dl>
@@ -1174,6 +1178,67 @@ export function sentenceHTML(target, st = [...target].length > 1 ? wordSentence(
 // Przycisk wymowy (Web Speech API); bez obsługi syntezy mowy w ogóle się nie pokazuje.
 export const speakBtn = (text) => (canSpeak
   ? `<button class="speak-btn" type="button" data-act="speak" data-t="${esc(text)}" aria-label="Posłuchaj wymowy: ${esc(text)}">${ICONS.speaker}</button>` : '');
+
+// ——— Wymowa: mikrofon, wykres tonu, ocena ———
+export const micBtn = (text) => (canRecord
+  ? `<button class="speak-btn mic-btn" type="button" data-act="voice-open" data-t="${esc(text)}" aria-label="Sprawdź swoją wymowę: ${esc(text)}">${ICONS.mic}</button>` : '');
+const TONE_MARK = { 1: 'ā', 2: 'á', 3: 'ǎ', 4: 'à', 5: '·' };
+// Wykres: kolumna na sylabę, różowe pasmo = wzorzec tonu, zielona linia = Twój głos (półtony względem Twojej średniej).
+export function voiceChartSVG(want, res) {
+  const W = 320, H = 150, top = 12, bot = 26, n = want.length, cw = W / n;
+  const y = (v) => top + ((8 - Math.max(-8, Math.min(8, v))) / 16) * (H - top - bot);
+  const cols = want.map((w, i) => {
+    const x0 = i * cw + 10, x1 = (i + 1) * cw - 10;
+    const tp = template(w, 24);
+    const path = (pts) => pts.map((v, k) => `${k ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / (pts.length - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+    const s = res?.syl?.[i];
+    let mine = '';
+    if (s) {
+      const runs = []; let cur = [];
+      s.st.forEach((v, k) => { if (Number.isFinite(v)) cur.push([k, v]); else if (cur.length) { runs.push(cur); cur = []; } });
+      if (cur.length) runs.push(cur);
+      const L = Math.max(1, s.st.length - 1);
+      mine = runs.filter((r) => r.length > 1).map((r) => `<path class="vc-me" d="${r.map(([k, v], j) => `${j ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / L).toFixed(1)} ${y(v).toFixed(1)}`).join('')}"/>`).join('');
+    }
+    const lab = s ? `<text class="vc-lab ${s.ok ? 'ok' : 'bad'}" x="${(x0 + x1) / 2}" y="${H - 7}">${s.ok ? '✓' : '✗'} ${w}. ton</text>` : `<text class="vc-lab" x="${(x0 + x1) / 2}" y="${H - 7}">${TONE_MARK[w]} ${w === 5 ? 'neutralny' : `${w}. ton`}</text>`;
+    return `${i ? `<line class="vc-sep" x1="${i * cw}" x2="${i * cw}" y1="${top}" y2="${H - bot}"/>` : ''}<path class="vc-ref" d="${path(tp)}"/>${mine}${lab}`;
+  }).join('');
+  return `<svg class="vc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Wykres tonu: wzorzec i Twój głos"><line class="vc-mid" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${cols}</svg>`;
+}
+export function voiceVerdictHTML(want, res) {
+  if (!res) return '<p class="vc-msg">Dotknij mikrofonu i powiedz to na głos. Nagrywanie kończy się samo po chwili ciszy.</p>';
+  if (res.empty) return '<p class="vc-msg bad">Nie słychać głosu. Mów bliżej telefonu, trochę głośniej.</p>';
+  if (res.ok) return `<p class="vc-msg ok"><b>Dobre tony!</b> ${want.length > 1 ? 'Wszystkie sylaby pasują do wzorca.' : 'Kształt pasuje do wzorca.'}</p>`;
+  const bad = res.syl.map((s, i) => ({ ...s, i })).filter((s) => !s.ok);
+  const b = bad[0];
+  return `<p class="vc-msg bad"><b>${want.length > 1 ? `Sylaba ${b.i + 1}: ` : ''}brzmiało jak ${b.got === 5 ? 'bardzo krótki dźwięk' : `${b.got}. ton`}.</b> ${TONE_TIPS[b.want]}</p>`;
+}
+export function voiceSheetView(v, res = null) {
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-voice" role="dialog" aria-modal="true" aria-label="Wymowa: ${esc(v.text)}">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="fam-row"><button class="fam-pill back" type="button" data-act="voice-back" data-t="${esc(v.text)}">‹ Karta <span lang="zh">${esc(v.text)}</span></button></div>
+      <h2>Wymowa</h2>
+      <p class="vc-hz" lang="zh">${esc(v.text)}</p><p class="vc-py">${esc(v.pinyin)}</p>
+      <div class="vc-body">${voiceBodyHTML(v, res)}</div>
+    </section>`;
+}
+export function voiceBodyHTML(v, res) {
+  return `<div class="vc-chart">${voiceChartSVG(v.want, res)}</div>
+    <div class="vc-v" aria-live="polite">${voiceVerdictHTML(v.want, res)}</div>
+    <button class="vc-rec" type="button" data-act="voice-rec" aria-label="Nagraj wymowę">${ICONS.mic}<i class="vc-lvl"></i></button>
+    <div class="vc-acts"><button class="btn" type="button" data-act="voice-ref" data-t="${esc(v.text)}">${ICONS.speaker}Wzór</button><button class="btn" type="button" data-act="voice-me" ${res && !res.empty ? '' : 'disabled'}>${ICONS.speaker}Ty</button></div>
+    <p class="vc-note">Wykres: różowe pasmo to kształt tonu, zielona linia to Twój głos. Ocena jest przybliżona.</p>`;
+}
+export function speakView(Q, v) {
+  const c = Q.deck[Q.i];
+  const r = Q.last && Q.last.item === c ? Q.last : null;
+  const last = Q.i + 1 >= Q.deck.length;
+  return `${sessionTop(Q, r && !r.pending ? Q.i + 1 : Q.i, 'Zakończ')}
+    <div class="stage vc-stage"><p class="sq-k">Powiedz na głos</p><p class="vc-hz" lang="zh">${esc(c.hanzi)}</p><p class="vc-py">${esc(c.pinyin)}</p><p class="muted">${esc((c.pl || '').split(/[;,]/)[0])}</p></div>
+    <div class="vc-body">${voiceBodyHTML(v, r?.res || null)}</div>
+    ${r ? `<div class="quiz-form vc-next">${r.ok ? '' : '<button class="btn" type="button" data-act="voice-pass">Zalicz mimo to</button>'}<button class="btn primary" type="button" data-act="quiz-next" id="qz-next">${last ? 'Zobacz wynik' : 'Dalej'}</button></div>` : ''}`;
+}
 
 // ——— Ostatnie 7 dni: Ty i druga osoba (lampiony = dni z nauką) ———
 const WEEKDAY = ['N', 'P', 'W', 'Ś', 'C', 'P', 'S'];
@@ -1466,11 +1531,12 @@ export function sheetView(c) {
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-label="Znak ${esc(c.hanzi)}">
       <div class="grab" aria-hidden="true"></div>
+      ${famPillHTML(c.hanzi)}
       <div class="writing">
         <figure class="wbox"><div class="wframe"><span class="wglyph" lang="zh">${esc(c.hanzi)}</span></div><figcaption>Pismo drukowane</figcaption></figure>
         <figure class="wbox stroke-box" data-h="${esc(c.hanzi)}"><div class="wframe"></div><figcaption class="stroke-count">Kolejność kresek</figcaption></figure>
       </div>
-      <p class="sheet-py">${esc(c.pinyin)}${speakBtn(c.hanzi)}</p>
+      <p class="sheet-py">${esc(c.pinyin)}${speakBtn(c.hanzi)}${micBtn(c.hanzi)}</p>
       <div class="sheet-meta"><p class="pill">${lv ? lv.label : ''}</p>${whoHTML(c.hanzi)}${currentId() ? notesBtnHTML(c.hanzi) : ''}</div>
       ${currentId() ? notesPanelHTML(c.hanzi) : ''}
       ${known ? masteryHTML(c.hanzi) : ''}
@@ -1483,6 +1549,60 @@ export function sheetView(c) {
         <button class="btn" data-act="toggle-hard" data-h="${esc(c.hanzi)}">${hard ? 'Usuń z trudnych' : 'Dodaj do trudnych'}</button>
         <button class="btn${isVHard(c.hanzi) ? ' vh-on' : ''}" data-act="toggle-vhard" data-h="${esc(c.hanzi)}">${isVHard(c.hanzi) ? 'Już nie bardzo trudny' : 'Bardzo trudny'}</button>
       </div>
+    </section>`;
+}
+
+// ——— Rodziny dźwiękowe: część znaczeniowa + część wymowy, znaki o tej samej części wymowy ———
+export const famOf = (h) => (PARTS[h] ? PARTS[h][2] : FAMS[h] && BY_HANZI.has(h) ? h : null);
+export const famMembers = (f) => (FAMS[f] ? FAMS[f][2] : []);
+function famPillHTML(h) {
+  const f = famOf(h);
+  if (!f) return '';
+  const n = famMembers(f).length;
+  return `<div class="fam-row"><button class="fam-pill" type="button" data-act="fam-open" data-h="${esc(h)}" aria-label="Rodzina dźwiękowa ${esc(f)}: ${n} ${n === 1 ? 'znak' : n < 5 ? 'znaki' : 'znaków'}"><span lang="zh">${esc(f)}</span> Rodzina${n > 1 ? ` · ${n}` : ''}</button></div>`;
+}
+const toneless = (p) => p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ü/g, 'u').toLowerCase();
+const firstPy = (p) => p.split(/[;,]/)[0].trim();
+const znakow = (n) => (n === 1 ? 'znak' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'znaki' : 'znaków');
+export function familySheetView(h) {
+  const f = famOf(h);
+  const c = BY_HANZI.get(h);
+  if (!f || !c) return '';
+  const [fpy, fpl, ins, outs] = FAMS[f];
+  const pt = PARTS[h];
+  const py = firstPy(c.pinyin);
+  let eq, hint;
+  if (pt) {
+    const [sem, semPl] = pt;
+    const same = toneless(py) === toneless(fpy);
+    const how = same ? (py === fpy ? 'ta sama sylaba i ten sam ton' : 'ta sama sylaba, inny ton') : 'podobne brzmienie';
+    eq = `<div class="fam-eq">${sem ? `<div class="fam-part s"><b lang="zh">${esc(sem)}</b><span>znaczenie${semPl ? `: ${esc(semPl)}` : ''}</span></div><span class="fam-plus">+</span>` : ''}<div class="fam-part p"><b lang="zh">${esc(f)}</b><span>wymowa: ${esc(fpy)}</span></div></div>`;
+    hint = `${sem ? `${esc(semPl ? semPl[0].toUpperCase() + semPl.slice(1) : sem)} podpowiada znaczenie, a ` : ''}${esc(f)} ${esc(fpy)}${fpl ? ` (${esc(fpl)})` : ''} podpowiada wymowę: ${how}.`;
+  } else {
+    eq = `<div class="fam-eq"><div class="fam-part p"><b lang="zh">${esc(f)}</b><span>wymowa: ${esc(fpy)}</span></div></div>`;
+    hint = `Ten znak to część wymowy całej rodziny: znaki z ${esc(f)} w środku często czyta się podobnie do ${esc(fpy)}.`;
+  }
+  const chips = ins.map((m) => {
+    const x = BY_HANZI.get(m);
+    if (!x) return '';
+    const mark = isHard(m) ? '<i class="fam-dot hard" aria-label="trudny"></i>' : isKnown(m) ? '<i class="fam-dot known" aria-label="znany"></i>' : '';
+    return `<button class="fam-ch${m === h ? ' on' : ''}" type="button" data-act="fam-pick" data-h="${esc(m)}" aria-pressed="${m === h}">${mark}<span class="fam-mini" data-fg="${esc(m)}"><span class="fp-txt" lang="zh">${esc(m)}</span></span><b>${esc(firstPy(x.pinyin))}</b><small>${esc(x.pl.split(/[;,]/)[0])}</small></button>`;
+  }).join('');
+  const out = outs.length ? `<p class="fam-out">Poza bazą: ${outs.map(([o, p]) => `<span lang="zh">${esc(o)}</span> ${esc(p)}`).join(' · ')}</p>` : '';
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-fam" role="dialog" aria-modal="true" aria-label="Rodzina dźwiękowa ${esc(f)}">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="fam-row"><button class="fam-pill back" type="button" data-act="fam-back" data-h="${esc(h)}">‹ Karta <span lang="zh">${esc(h)}</span></button></div>
+      <h2>Rodzina <span lang="zh">${esc(f)}</span> <span class="fam-h-py">${esc(fpy)}</span></h2>
+      <p class="fam-lb">Budowa znaku</p>
+      <div class="fam-top"><span class="fam-big" data-fg="${esc(h)}"><span class="fp-txt" lang="zh">${esc(h)}</span></span>
+        <div><p class="fam-name"><span lang="zh">${esc(h)}</span> <b>${esc(py)}</b>${speakBtn(h)}</p><p class="muted">${esc(c.pl.split(/[;,]/).slice(0, 2).join(','))}</p></div></div>
+      ${eq}
+      <p class="fam-hint">${hint}</p>
+      <p class="fam-lb">Rodzina <span lang="zh">${esc(f)}</span> ${esc(fpy)} · ${ins.length} ${znakow(ins.length)} w bazie</p>
+      <div class="fam-grid">${chips}</div>
+      ${out}
+      <div class="btn-col">${ins.length >= 2 && canSpeak ? `<button class="btn primary" type="button" data-act="fam-listen" data-f="${esc(f)}">Ćwicz rodzinę ze słuchu</button>` : ''}<button class="btn" type="button" data-act="close-sheet">Zamknij</button></div>
     </section>`;
 }
 
@@ -1729,6 +1849,21 @@ export function sentenceView(Q) {
   const r = Q.step === 'result' ? Q.last : null;
   const last = Q.i + 1 >= Q.deck.length;
   const sel = Q.sel || [];
+  if (c.type === 'iplus') {
+    const at = c.hanzi.indexOf(c.nw);
+    const zh = at < 0 ? esc(c.hanzi) : `${esc(c.hanzi.slice(0, at))}<mark class="ip-w">${esc(c.nw)}</mark>${esc(c.hanzi.slice(at + c.nw.length))}`;
+    const opts = c.options.map((o, i) => `<button class="lopt${r ? (o.ok ? ' ok' : Q.ipPick === i ? ' bad' : '') : ''}" type="button" data-act="ip-pick" data-i="${i}" ${r ? 'disabled' : ''}>${esc(o.label)}</button>`).join('');
+    const info = r ? `<div class="sq-reveal ${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? 'Dobrze!' : 'Nie tym razem'}</b>
+        <p class="ip-new"><span lang="zh">${esc(c.nw)}</span> <b>${esc(c.wpy)}</b> · ${esc(c.wpl.split(/[;,]/).slice(0, 2).join(','))}</p>
+        <p class="sq-ans-py">${esc(c.pinyin)}</p><p class="sq-ans-pl">${esc(c.pl)}</p>
+        <button class="btn ip-card" type="button" data-act="${BY_WORD.get(c.nw) ? 'open-word' : 'open'}" data-w="${esc(c.nw)}" data-h="${esc(c.nw)}">Karta: <span lang="zh">${esc(c.nw)}</span></button></div>
+      <div class="quiz-form"><button class="btn primary" type="button" data-act="quiz-next" id="qz-next">${last ? 'Zobacz wynik' : 'Dalej'}</button></div>` : '';
+    return `${sessionTop(Q, r ? Q.i + 1 : Q.i, 'Zakończ quiz')}
+      <div class="stage sq-stage"><p class="sq-k">Co znaczy nowe słowo?</p><p class="sq-zh ip-zh" lang="zh">${zh}</p>
+        ${Q.showPy || r ? `<p class="sq-py">${esc(c.pinyin)}</p>` : `<button class="sq-pybtn" type="button" data-act="sq-py">Pokaż pinyin</button>`}${speakBtn(c.hanzi)}</div>
+      <div class="lopts" role="group" aria-label="Znaczenie nowego słowa">${opts}</div>
+      ${info}`;
+  }
   if (c.type === 'build') {
     const picked = sel.map((k, j) => `<button class="sq-tile on" type="button" data-act="sq-unpick" data-j="${j}" lang="zh" ${r ? 'disabled' : ''}>${esc(c.parts[k])}</button>`).join('');
     const pool = c.order.map((k) => `<button class="sq-tile" type="button" data-act="sq-pick" data-k="${k}" lang="zh" ${sel.includes(k) || r ? 'disabled' : ''}>${esc(c.parts[k])}</button>`).join('');

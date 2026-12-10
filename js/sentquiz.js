@@ -50,3 +50,38 @@ export function gradeTranslation(input, pl) {
   const hit = ref.filter((w) => mine.has(stem(w))).length;
   return hit / ref.length >= 0.6;
 }
+
+// ——— Zdania i+1: znasz wszystkie znaki z bazy poza jednym słowem (albo znakiem) ———
+// Nieznane znaki muszą leżeć w jednym klocku (segment); ten klocek to nowe słowo, którego znaczenie zgadujesz z kontekstu.
+const entry = (w) => BY_WORD.get(w) || (BY_HANZI.get(w) ? { w, ...BY_HANZI.get(w) } : null);
+const mean1 = (x) => x.pl.split(/[;,]/)[0].trim();
+export function iPlusSentences() {
+  const out = [];
+  SENTENCES.forEach((s, i) => {
+    const unk = [...s[0]].filter((h) => isHan(h) && BY_HANZI.has(h) && !isKnown(h));
+    if (!unk.length || unk.length > 3) return;
+    const parts = segment(s[0]);
+    const idx = parts.map((p, k) => ([...p].some((h) => unk.includes(h)) ? k : -1)).filter((k) => k >= 0);
+    if (idx.length !== 1) return;
+    const e = entry(parts[idx[0]]);
+    if (!e || parts.length < 2) return;
+    out.push({ s, i, parts, t: idx[0], e });
+  });
+  return out;
+}
+export function iPlusDeck(n) {
+  const pool = [...BY_WORD.values()].filter((x) => x.pl);
+  return shuffle(iPlusSentences()).slice(0, n).map(({ s, i, parts, t, e }) => {
+    const right = mean1(e);
+    const mine = new Set(e.pl.split(/[;,]/).map((x) => norm(x).trim()));
+    const len = [...e.w].length;
+    const cands = shuffle(pool.filter((x) => x.w !== e.w && !x.pl.split(/[;,]/).some((y) => mine.has(norm(y).trim()))));
+    const seen = new Set([norm(right)]);
+    const opts = [];
+    for (const list of [cands.filter((x) => [...x.w].length === len && x.hsk === e.hsk), cands.filter((x) => [...x.w].length === len), cands]) {
+      for (const x of list) { if (opts.length >= 3) break; const m = mean1(x); if (!seen.has(norm(m))) { seen.add(norm(m)); opts.push(m); } }
+    }
+    const options = shuffle([{ label: right, ok: true }, ...opts.map((label) => ({ label, ok: false }))]);
+    return { key: `i:${i}`, sent: true, type: 'iplus', hanzi: s[0], pinyin: s[1], pl: s[2], en: '', parts, t, nw: e.w, wpy: e.pinyin, wpl: e.pl, options };
+  });
+}
