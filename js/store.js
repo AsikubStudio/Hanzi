@@ -739,9 +739,11 @@ export const streakOf = (id) => runOf(peerState(id));
 export const dayLitOf = (id, off = 0) => litOf(peerState(id))(off);
 export const savedDayOf = (id, off = 0) => (peerState(id).saved || []).find((x) => savedDay(x) === dayStamp(off)) || null;
 
-// ——— Ratunek serii: zapalam drugiej osobie pusty lampion (dziś albo wczoraj), raz w tygodniu, −50 ładunku dla obojga ———
+// ——— Ratunek serii: zapalam drugiej osobie pusty lampion (dziś albo wczoraj), do 3 razy w tygodniu, −50 ładunku dla obojga za każdy ———
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
-export const rescueUsed = () => PROFILE_IDS.some((id) => id !== me && (db.profiles[id].state.saved || []).some((x) => x.from === me && x.at >= weekStart()));
+export const RESCUE_PER_WEEK = 3;
+const rescuesThisWeek = () => PROFILE_IDS.reduce((n, id) => n + (id === me ? 0 : (db.profiles[id].state.saved || []).filter((x) => x.from === me && x.at >= weekStart()).length), 0);
+export const rescueLeft = () => Math.max(0, RESCUE_PER_WEEK - rescuesThisWeek());
 // Czy pusty lampion drugiej osoby da się uratować; before = długość serii przed tym dniem (musi być co ratować).
 export function rescueInfo(to, off) {
   if (!me || to === me || !PROFILE_IDS.includes(to) || (off !== 0 && off !== -1)) return null;
@@ -751,7 +753,7 @@ export function rescueInfo(to, off) {
   let before = 0;
   for (let o = off - 1; on(o); o--) before++;
   if (!before) return null;
-  return { to, off, day: dayStamp(off), before, used: rescueUsed(), mine: charge(), theirs: chargeOf(to) };
+  return { to, off, day: dayStamp(off), before, left: rescueLeft(), used: rescueLeft() <= 0, mine: charge(), theirs: chargeOf(to) };
 }
 export function sendRescue(to, off) {
   const info = rescueInfo(to, off);

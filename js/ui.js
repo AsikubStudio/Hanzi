@@ -1,6 +1,6 @@
 // Widoki jako funkcje zwracające HTML. Zdarzenia obsługuje app.js (delegacja po data-act).
 import { CHARS, LEVELS, BY_HANZI } from './data.js';
-import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS, dayLitOf, savedDayOf, savedDay, rescueInfo, RESCUE_COST } from './store.js';
+import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS, dayLitOf, savedDayOf, savedDay, rescueInfo, RESCUE_COST, RESCUE_PER_WEEK } from './store.js';
 import { canSpeak } from './speak.js';
 import { syncConfigured, prettyCode } from './sync.js';
 import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
@@ -1240,7 +1240,7 @@ export function rescueSheetView(info) {
     ? `${name} dziś nie ${f ? 'ćwiczyła' : 'ćwiczył'}, a ma serię <b>${n} ${dayWord(n)}</b>. Zapal ${f ? 'jej' : 'mu'} lampion, a seria przetrwa ten dzień.`
     : `${name} wczoraj nie ${f ? 'ćwiczyła' : 'ćwiczył'} i ${f ? 'straciła' : 'stracił'} serię <b>${n} ${dayWord(n)}</b>. Zapal ${f ? 'jej' : 'mu'} wczorajszy lampion, a seria wróci.`;
   const acts = info.used
-    ? `<p class="rs-used">Ratunek w tym tygodniu już wykorzystany. Kolejny od poniedziałku.</p><button class="btn" type="button" data-act="close-sheet">Zamknij</button>`
+    ? `<p class="rs-used">Wszystkie ${RESCUE_PER_WEEK} ratunki w tym tygodniu wykorzystane. Kolejne od poniedziałku.</p><button class="btn" type="button" data-act="close-sheet">Zamknij</button>`
     : `<button class="btn primary rs-go" type="button" data-act="rescue-go" data-to="${info.to}" data-off="${info.off}">Uratuj serię</button><button class="btn" type="button" data-act="close-sheet">Anuluj</button>`;
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>
     <section class="sheet sheet-rescue" role="dialog" aria-modal="true" aria-label="Uratuj serię: ${name}">
@@ -1249,7 +1249,7 @@ export function rescueSheetView(info) {
       <h2>Uratuj serię: ${name}</h2>
       <p class="muted">${txt}</p>
       ${costRow('Ty', info.mine)}${costRow(name, info.theirs)}
-      <p class="rs-note">Ratunek kosztuje ${RESCUE_COST} dobrych odpowiedzi każde z Was. Raz w tygodniu.</p>
+      <p class="rs-note">Ratunek kosztuje ${RESCUE_COST} dobrych odpowiedzi każde z Was. Do ${RESCUE_PER_WEEK} razy w tygodniu${info.used ? '' : `, w tym tygodniu ${info.left === 1 ? 'został' : 'zostały'} Ci <b>${info.left} z ${RESCUE_PER_WEEK}</b>`}.</p>
       <div class="rs-acts"><div class="btn-col">${acts}</div>
         <div class="rs-done" aria-live="polite"><div class="rs-ok"></div><button class="btn" type="button" data-act="close-sheet" tabindex="-1">Zamknij</button></div></div>
       <canvas class="rs-cv" aria-hidden="true"></canvas>
