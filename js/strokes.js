@@ -119,3 +119,54 @@ export async function mountStrokes(box, hanzi) {
   }
   return true;
 }
+
+// ——— Całe słowo: znaki obok siebie, rysowane po kolei (najpierw pierwszy znak, potem drugi…), w pętli ———
+// Znak bez danych kresek pokazuje się jako zwykły druk i nie zatrzymuje animacji.
+export async function mountWordStrokes(box, word) {
+  const chars = [...word].filter((c) => /\p{Script=Han}/u.test(c));
+  const datas = await Promise.all(chars.map((c) => loadStrokes(c).catch(() => null)));
+  if (!box.isConnected || !datas.some(Boolean)) return false;
+  const id = 'sw' + Math.random().toString(36).slice(2, 7);
+  box.innerHTML = `<div class="wstrip">${chars.map((c, k) => {
+    const d = datas[k];
+    if (!d) return `<div class="wframe ws-cell"><span class="wglyph">${c}</span></div>`;
+    return `<div class="wframe ws-cell"><svg class="stroke-svg" viewBox="0 0 1024 1024" role="img" aria-label="Kolejność kresek znaku ${c}">
+      <defs>${d.s.map((p, i) => `<clipPath id="${id}${k}c${i}"><path d="${p}"/></clipPath>`).join('')}</defs>
+      <g transform="translate(0 900) scale(1 -1)"><g class="stroke-ghost">${d.s.map((p) => `<path d="${p}"/>`).join('')}</g>
+      <g>${d.m.map((m, i) => `<g clip-path="url(#${id}${k}c${i})"><path class="stroke-line" data-k="${k}" d="${medianPath(m)}"/></g>`).join('')}</g></g></svg></div>`;
+  }).join('')}</div>`;
+  const replay = document.createElement('button');
+  replay.type = 'button'; replay.className = 'stroke-replay';
+  replay.setAttribute('aria-label', `Odtwórz pisanie słowa ${word}`);
+  replay.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+  box.append(replay);
+  const lines = [...box.querySelectorAll('.stroke-line')];
+  let lens = [];
+  const measure = () => { lens = lines.map((l) => { try { return l.getTotalLength() || 0; } catch { return 0; } }); };
+  const hide = (i) => { lines[i].style.visibility = 'hidden'; lines[i].style.strokeDasharray = `0 ${lens[i] * 2}`; lines[i].classList.remove('drawing'); };
+  const show = (i) => { lines[i].style.visibility = 'visible'; lines[i].style.strokeDasharray = 'none'; lines[i].classList.remove('drawing'); };
+  let token = 0;
+  const play = async (once = false) => {
+    const mine = ++token;
+    const alive = () => mine === token && box.isConnected;
+    while (alive()) {
+      measure();
+      lines.forEach((_, i) => hide(i));
+      await sleep(350);
+      for (let i = 0; i < lines.length; i++) {
+        if (!alive()) return;
+        if (i > 0 && lines[i].dataset.k !== lines[i - 1].dataset.k) await sleep(350); // przerwa między znakami
+        lines[i].classList.add('drawing');
+        const ok = lens[i] > 0 ? await tween(lines[i], lens[i], 240 + lens[i] * 0.8, alive) : (show(i), alive());
+        if (!ok) return;
+        lines[i].classList.remove('drawing');
+        await sleep(120);
+      }
+      if (once) return;
+      await sleep(2000);
+    }
+  };
+  replay.addEventListener('click', (e) => { e.stopPropagation(); replay.classList.remove('spin'); void replay.offsetWidth; replay.classList.add('spin'); play(reduced()); });
+  if (reduced()) { measure(); lines.forEach((_, i) => show(i)); } else play();
+  return true;
+}

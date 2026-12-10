@@ -224,6 +224,308 @@ export const LESSONS = [
     fix: [{ bad: '你不得来。', good: '你不用来。', why: '„Nie musisz” to 不用, a nie 不得.' }] },
 ];
 
+// Dosłowne tłumaczenie: dla każdego przykładu słowo po słowie (w chińskim szyku) i polskie zdanie,
+// w którym {indeksy|słowa} wskazują, które chińskie słowa oddają (kolor = rola pierwszego z nich).
+const LIT = {
+"svo#0": [
+"ja|pić|herbata",
+"{1,0|Piję} {2|herbatę}."
+],
+"svo#1": [
+"ona|uczyć się|chiński",
+"{0|Ona} {1|uczy się} {2|chińskiego}."
+],
+"svo#2": [
+"my|oglądać|film",
+"{1,0|Oglądamy} {2|film}."
+],
+"shi#0": [
+"ja|być|student",
+"{1,0|Jestem} {2|studentem}."
+],
+"shi#1": [
+"on|być|ja|(czyj?)|starszy brat",
+"{0|On} {1|jest} {2,3|moim} {4|starszym bratem}."
+],
+"shi#2": [
+"to|nie|być|moja książka",
+"{0|To} {1|nie} {2|jest} {3|moja książka}."
+],
+"hen#0": [
+"ona|bardzo|zadowolony",
+"{0|Ona} jest {2|zadowolona}."
+],
+"hen#1": [
+"dziś|bardzo|zimny",
+"{0|Dziś} jest {2|zimno}."
+],
+"hen#2": [
+"to|nie|drogi",
+"{0|To} {1|nie} jest {2|drogie}."
+],
+"ma#0": [
+"ty|być|Chińczyk|(pytanie)",
+"{3|Czy} {1,0|jesteś} {2|Chińczykiem}?"
+],
+"ma#1": [
+"ty|iść|dokąd",
+"{2|Dokąd} {1,0|idziesz}?"
+],
+"ma#2": [
+"on|być|kto",
+"{2|Kim} {0|on} {1|jest}?"
+],
+"ma#3": [
+"ja|bardzo|dobry||ty|(a…?)",
+"{2|Dobrze}, {5|a} {4|ty}?"
+],
+"bumei#0": [
+"ja|nie|pić|kawa",
+"{1|Nie} {2,0|piję} {3|kawy}."
+],
+"bumei#1": [
+"ja|wczoraj|nie (stało się)|iść",
+"{1|Wczoraj} {2|nie} {3,0|poszedłem}."
+],
+"bumei#2": [
+"on|nie mieć|pieniądze",
+"{0|On} {1|nie ma} {2|pieniędzy}."
+],
+"when#0": [
+"ja|jutro|w domu|pracować",
+"{1|Jutro} {3,0|pracuję} {2|w domu}."
+],
+"when#1": [
+"on|codziennie|godzina 7|wstawać",
+"{0|On} {1|codziennie} {3|wstaje} {2|o siódmej}."
+],
+"when#2": [
+"my|w|restauracja|jeść posiłek",
+"{3,0|Jemy} {1|w} {2|restauracji}."
+],
+"de1#0": [
+"to|być|ja|(czyj?)|książka",
+"{0|To} {1|jest} {2,3|moja} {4|książka}."
+],
+"de1#1": [
+"mama|(czyj?)|telefon|bardzo|nowy",
+"{2|Telefon} {0,1|mamy} jest {4|nowy}."
+],
+"de1#2": [
+"ja|kupić|(który)|książka|bardzo|ciekawy",
+"{3|Książka}, {2|którą} {1,0|kupiłem}, jest {5|ciekawa}."
+],
+"le1#0": [
+"ja|kupić|(zrobione)|jedna sztuka|książka",
+"{1,0,2|Kupiłem} {3|(jedną)} {4|książkę}."
+],
+"le1#1": [
+"on|pić|(zrobione)|dwie filiżanki|kawa",
+"{1,0,2|Wypił} {3|dwie} {4|kawy}."
+],
+"le1#2": [
+"ja|nie (stało się)|kupić|książka",
+"{1|Nie} {2,0|kupiłem} {3|książki}."
+],
+"le2#0": [
+"padać deszcz|(zmiana)",
+"{1|Zaczęło} {0|padać}."
+],
+"le2#1": [
+"ja|głodny|(zmiana)",
+"{1,0,2|Zgłodniałem}."
+],
+"le2#2": [
+"on|20 lat|(już, zmiana)",
+"{0|Ma} {2|już} {1|dwadzieścia lat}."
+],
+"le2#3": [
+"ja|nie|iść|(zmiana)",
+"{3|Już} {1|nie} {2,0|idę}."
+],
+"guo#0": [
+"ja|iść, jechać|(kiedyś)|Chiny",
+"{1,0|Byłem} {2|kiedyś} {3|w Chinach}."
+],
+"guo#1": [
+"ty|jeść|(kiedyś)|pierożki|(pytanie)",
+"{1,0|Jadłeś} {2|kiedyś} {3|pierożki}{4|?}"
+],
+"guo#2": [
+"ja|nie (stało się)|oglądać|(kiedyś)|ten film",
+"{3|Nigdy} {1|nie} {2,0|widziałem} {4|tego filmu}."
+],
+"zhe#0": [
+"drzwi|otwierać|(trwa)",
+"{0|Drzwi} {2|są} {1|otwarte}."
+],
+"zhe#1": [
+"ona|nosić ubranie|(trwa)|czerwona sukienka",
+"{1,0|Ma} {2|na sobie} {3|czerwoną sukienkę}."
+],
+"zhe#2": [
+"on|uśmiechać się|(w trakcie)|mówić",
+"{3,0|Powiedział} {1,2|z uśmiechem}."
+],
+"zai#0": [
+"ja|(właśnie)|jeść posiłek",
+"{1|Właśnie} {2,0|jem}."
+],
+"zai#1": [
+"on|(akurat)|spać|(teraz)",
+"{0|On} {1|akurat} {2|śpi}."
+],
+"zai#2": [
+"wczoraj o 8|ja|(właśnie)|czytać|książka",
+"{0|Wczoraj o ósmej} {3,1|czytałem} {4|książkę}."
+],
+"yaole#0": [
+"(zaraz)|padać deszcz|(zmiana)",
+"{0|Zaraz} {1|będzie padać}."
+],
+"yaole#1": [
+"my|(zaraz)|dotrzeć|(zmiana)",
+"{1|Zaraz} {2,0|będziemy na miejscu}."
+],
+"yaole#2": [
+"pociąg|(zaraz)|odjeżdżać|(zmiana)",
+"{0|Pociąg} {1|zaraz} {2|odjedzie}."
+],
+"ba#0": [
+"ja|(把: biorę)|książka|kłaść|na stole|(zrobione)",
+"{3,0|Położyłem} {2|książkę} {4|na stole}."
+],
+"ba#1": [
+"proszę|(把: biorę)|drzwi|zamknąć",
+"{0|Proszę} {3|zamknąć} {2|drzwi}."
+],
+"ba#2": [
+"ja|(把: biorę)|praca domowa|robić|(do końca)|(zrobione)",
+"{4,3,0|Skończyłem} {2|pracę domową}."
+],
+"bei#0": [
+"mój telefon|(zostać)|kraść|(zrobione)",
+"{2,1|Ukradziono} {0|mi telefon}."
+],
+"bei#1": [
+"ciasto|(zostać, przez)|on|jeść|(zrobione)",
+"{0|Ciasto} {1|zostało} {3|zjedzone} {1|przez} {2|niego}."
+],
+"bei#2": [
+"on|(zostać, przez)|nauczyciel|krytykować|(zrobione)",
+"{2|Nauczyciel} {0|go} {3|skrytykował}."
+],
+"bi#0": [
+"ja|(niż)|on|wysoki",
+"{0|Jestem} {3|wyższy} {1|od} {2|niego}."
+],
+"bi#1": [
+"dziś|(niż)|wczoraj|zimny|trochę",
+"{0|Dziś} jest {4|trochę} {3|zimniej} {1|niż} {2|wczoraj}."
+],
+"bi#2": [
+"on|(niż)|ja|duży, starszy|3 lata",
+"{0|Jest} {1,2|ode mnie} {3|starszy} {4|o trzy lata}."
+],
+"bi#3": [
+"ja|nie (aż tak)|on|wysoki",
+"{1|Nie} {0|jestem} tak {3|wysoki} jak {2|on}."
+],
+"shide#0": [
+"ja|(to…)|lecieć samolotem|przybyć|(…właśnie)",
+"{3,0|Przyleciałem} {2|samolotem}."
+],
+"shide#1": [
+"ty|(to…)|kiedy|przybyć|(…właśnie)",
+"{2|Kiedy} {3,0|przyjechałeś}?"
+],
+"shide#2": [
+"on|(to…)|w Pekinie|urodzić się|(…właśnie)",
+"{3,0|Urodził się} {2|w Pekinie}."
+],
+"dedede#0": [
+"ona|kupić|(zrobione)|ładny|(jaki?)|ubrania",
+"{1,0,2|Kupiła} {3,4|ładne} {5|ubrania}."
+],
+"dedede#1": [
+"ona|mówić|(jak?)|bardzo|szybki",
+"{0|Ona} {1|mówi} {4,2|szybko}."
+],
+"dedede#2": [
+"on|powoli|(w jaki sposób)|iść",
+"{0|On} {3|idzie} {1,2|powoli}."
+],
+"result#0": [
+"ja|słuchać|(zrozumieć)|(zrobione)",
+"{2,0|Zrozumiałem} {1|(to, co słyszałem)}."
+],
+"result#1": [
+"ja|szukać|(znaleźć)|(zrobione)|moje klucze",
+"{2,1,0|Znalazłem} {4|swoje klucze}."
+],
+"result#2": [
+"ja|nie (stało się)|patrzeć|(dostrzec)|on",
+"{1|Nie} {3,2,0|zauważyłem} {4|go}."
+],
+"dir#0": [
+"proszę|wchodzić|(tu, do mnie)",
+"{0|Proszę} {1,2|wejść}."
+],
+"dir#1": [
+"on|biec|(na zewnątrz, ode mnie)|(zrobione)",
+"{1,0|Wybiegł} {2|na zewnątrz}."
+],
+"dir#2": [
+"ja|jutro|wracać|(tu, do mnie)",
+"{2,0|Wrócę} {1|jutro}."
+],
+"hui#0": [
+"ja|umieć|mówić|chiński",
+"{1,0|Umiem} {2|mówić} {3|po chińsku}."
+],
+"hui#1": [
+"ja|dziś|nie|móc|przyjść",
+"{1|Dziś} {2|nie} {3,0|mogę} {4|przyjść}."
+],
+"hui#2": [
+"ja|wolno, móc|siedzieć|tutaj|(pytanie)",
+"{1,0|Mogę} {3|tu} {2|usiąść}{4|?}"
+],
+"hui#3": [
+"jutro|(pewnie będzie)|padać deszcz",
+"{0|Jutro} {1|będzie} {2|padać}."
+],
+"xiang#0": [
+"ja|chcieć, mieć ochotę|pić|woda",
+"{1,0|Chciałbym} {2|się napić} {3|wody}."
+],
+"xiang#1": [
+"ja|chcieć, zamierzać|kupić|to",
+"{2,1,0|Kupię} {3|to}."
+],
+"xiang#2": [
+"ja|nie|chcieć|iść",
+"{1|Nie} {2,0|chcę} {3|iść}."
+],
+"xiang#3": [
+"ty|nie (rób)|rozmawiać",
+"{1|Nie} {2,0|rozmawiaj}!"
+],
+"yinggai#0": [
+"ty|powinien|odpoczywać",
+"{1,0|Powinieneś} {2|odpocząć}."
+],
+"yinggai#1": [
+"ja|musieć|iść|(już)",
+"{1,0|Muszę} {3|już} {2|iść}."
+],
+"yinggai#2": [
+"ty|nie musieć|przyjść",
+"{1,0|Nie musisz} {2|przychodzić}."
+]
+};
+for (const l of LESSONS) l.ex.forEach((e, i) => { const x = LIT[`${l.id}#${i}`]; if (x) { e.gl = x[0].split('|'); e.pa = x[1]; } });
+
 export const BY_LESSON = new Map(LESSONS.map((l) => [l.id, l]));
 
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };

@@ -1132,6 +1132,8 @@ export function wordSheetView(x) {
       ${isUnlocked(x) ? wordMasteryHTML(x.w) : ''}
       <dl class="meanings"><div><dt>Polski</dt><dd>${esc(x.pl)}</dd></div><div><dt>English</dt><dd>${esc(x.en)}</dd></div></dl>
       ${sentenceHTML(x.w)}
+      <h3 class="res-h">Pisanie</h3>
+      <figure class="word-strokes" data-w="${esc(x.w)}"></figure>
       <h3 class="res-h">Znaki w tym słowie</h3>
       <div class="grid word-chars">${chars.map((h) => { const c = BY_HANZI.get(h); if (c) return tile(c);
         const e = BY_WORD.get(h); const py = e?.pinyin || sy?.[[...x.w].indexOf(h)] || '';
@@ -1799,13 +1801,33 @@ export function writeView(Q) {
 
 // ——— Gramatyka ———
 // Zdanie jako rząd kafelków: znak, pinyin i (opcjonalnie) rola w zdaniu w kolorze roli.
-function gramSent(segs, { roles = true, act = 'gram-word', picked = null } = {}) {
+function gramSent(segs, { roles = true, act = 'gram-word', picked = null, gl = null } = {}) {
   return `<div class="g-sent">${segs.map((x, i) => {
     if (!x.py && /^[，。？！,.?!]$/.test(x.t)) return `<span class="g-punct" lang="zh">${esc(x.t)}</span>`;
     const R = ROLES[x.r] || ROLES.X;
     const st = roles && R.name ? ` style="--rc:${R.c}"` : '';
-    return `<button class="gw${roles && R.name ? ' has-r' : ''}${picked === i ? ' on' : ''}" type="button" data-act="${act}" data-i="${i}" data-t="${esc(x.t)}"${st}><span lang="zh">${esc(x.t)}</span><small>${esc(x.py)}</small>${roles && R.name ? `<em>${esc(R.name)}</em>` : ''}</button>`;
+    return `<button class="gw${roles && R.name ? ' has-r' : ''}${picked === i ? ' on' : ''}" type="button" data-act="${act}" data-i="${i}" data-t="${esc(x.t)}"${st}><span lang="zh">${esc(x.t)}</span><small>${esc(x.py)}</small>${gl?.[i] ? `<i class="gl">${esc(gl[i])}</i>` : ''}${roles && R.name ? `<em>${esc(R.name)}</em>` : ''}</button>`;
   }).join('')}</div>`;
+}
+// Polskie zdanie z kolorami: {indeksy|słowo} → słowo w kolorze roli chińskiego odpowiednika; dotknięcie podświetla odpowiednie kafelki.
+function gramPl(pa, segs) {
+  let out = ''; let last = 0;
+  for (const m of pa.matchAll(/\{([\d,]+)\|([^}]*)\}/g)) {
+    out += esc(pa.slice(last, m.index));
+    const ids = m[1].split(',').map(Number);
+    const c = ids.map((i) => ROLES[segs[i]?.r]).find((R) => R?.name)?.c || 'var(--ink)';
+    out += `<button class="pw" type="button" data-act="gram-hl" data-ids="${ids.join(',')}" style="--rc:${c}">${esc(m[2])}</button>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(pa.slice(last));
+}
+function gramExample(e) {
+  const segs = parseSent(e.s);
+  if (!e.gl) return `<div class="g-exm">${gramSent(segs)}<p class="g-pl">${esc(e.pl)}</p></div>`;
+  const lit = segs.map((x, i) => (e.gl[i] ? `<span style="--rc:${(ROLES[x.r] || ROLES.X).c}"${ROLES[x.r]?.name ? ' class="c"' : ''}>${esc(e.gl[i])}</span>` : '')).filter(Boolean).join(' ');
+  return `<div class="g-exm">${gramSent(segs, { gl: e.gl })}
+    <p class="g-lit"><small>Dosłownie (szyk chiński)</small>${lit}</p>
+    <p class="g-plc"><small>Po polsku</small>${gramPl(e.pa, segs)}</p></div>`;
 }
 const gramBest = (id) => state.gram?.[id] || 0;
 export function gramWordSheet(t) {
@@ -1864,7 +1886,8 @@ export function grammarView(ui) {
       <header class="t-head"><span class="t-ico g-ico" lang="zh">${esc(l.icon)}</span><div><h1>${esc(l.title)}</h1><p class="muted">${esc(l.sub)}${best ? ` · najlepszy wynik ${best}%` : ''}</p></div></header>
       <p class="t-rule">${richRule(l.rule)}</p>
       <h3 class="t-more">Schemat zdania</h3>
-      ${l.ex.map((e) => `<div class="g-exm">${gramSent(parseSent(e.s))}<p class="g-pl">${esc(e.pl)}</p></div>`).join('')}
+      <p class="muted g-howto">Pod każdym znakiem jest dosłowne znaczenie, a w polskim zdaniu te same kolory pokazują, gdzie „wędruje” każde słowo. Dotknij polskiego słowa, żeby podświetlić jego chiński odpowiednik.</p>
+      ${l.ex.map(gramExample).join('')}
       <div class="g-legend">${used.map((r) => `<p><i style="background:${ROLES[r].c}"></i><b>${esc(ROLES[r].name)}</b> <span>${esc(ROLES[r].tip)}</span></p>`).join('')}</div>
       ${l.points?.length ? `<h3 class="t-more">Warto wiedzieć</h3><ul class="g-points">${l.points.map((p) => `<li>${richRule(esc(p))}</li>`).join('')}</ul>` : ''}
       ${`<div class="panel t-quiz"><h2>Ćwiczenia</h2><p class="muted">Ułóż zdania, wskaż części zdania, uzupełnij luki i popraw błędy.${best ? ` Twój najlepszy wynik: ${best}%.` : ''}</p>

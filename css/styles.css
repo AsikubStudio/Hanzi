@@ -1899,3 +1899,21 @@ body.in-story { overflow: hidden; }
 /* Pinyin w arkuszach: Palatino na Windowsie nie ma ǎ ǐ ǒ ǔ, więc najpierw kroje z pełnym zestawem znaków tonów */
 .sheet-py { font-family: "Iowan Old Style", Cambria, "Noto Serif", "DejaVu Serif", Georgia, serif; }
 .wk-mid { margin-left: auto; color: var(--ink); font-weight: 600; font-size: .8rem; }
+
+/* Gramatyka: dosłowne tłumaczenie i kolory w polskim zdaniu */
+.gw .gl { font-style: normal; font-size: .66rem; line-height: 1.15; color: var(--ink); max-width: 7.5em; text-align: center; margin-top: 2px; }
+.gw.hl { outline: 2.5px solid var(--rc, var(--pink)); outline-offset: 2px; transform: translateY(-2px); transition: transform .15s; }
+.g-lit, .g-plc { margin: 8px 0 0; font-size: .92rem; line-height: 1.6; }
+.g-lit small, .g-plc small { display: block; font: 600 .62rem var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.g-lit span { color: var(--ink-2); } .g-lit span.c { color: var(--rc); font-weight: 600; }
+.g-plc { font-size: 1.02rem; }
+.pw { border: 0; background: none; padding: 0 1px; margin: 0; font: inherit; font-weight: 600; color: var(--rc); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--rc) 55%, transparent); text-decoration-thickness: 2px; text-underline-offset: 3px; border-radius: 4px; }
+.pw.hl { background: color-mix(in srgb, var(--rc) 20%, transparent); }
+.g-howto { font-size: .82rem; margin: 0 0 10px; }
+/* Karta słowa: pisanie całego słowa i znaki obok siebie */
+.word-strokes { position: relative; margin: 6px auto 0; width: 100%; max-width: 420px; }
+.wstrip { display: flex; justify-content: center; gap: 8px; }
+.ws-cell { flex: 1 1 0; max-width: 130px; min-width: 0; container-type: inline-size; }
+.word-strokes .stroke-replay { top: -34px; right: 0; }
+.sheet .word-chars { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.sheet .word-chars > * { width: 84px; flex: none; }

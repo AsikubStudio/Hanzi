@@ -81,6 +81,20 @@ const EXTRA = [
   ['毛', 'máo', '0.1 yuan', '10 groszy (0,1 juana)'], ['现金', 'xiànjīn', 'cash', 'gotówka'], ['刷卡', 'shuākǎ', 'to pay by card', 'płacić kartą'], ['扫码', 'sǎomǎ', 'to scan a QR code', 'zeskanować kod'], ['微信支付', 'Wēixìn zhīfù', 'WeChat Pay', 'WeChat Pay'], ['支付宝', 'Zhīfùbǎo', 'Alipay', 'Alipay'], ['网购', 'wǎnggòu', 'online shopping', 'zakupy w sieci'], ['快递', 'kuàidì', 'courier, parcel', 'kurier, paczka'], ['退货', 'tuìhuò', 'to return goods', 'zwrot towaru'], ['打八折', 'dǎ bā zhé', '20% off', '20% zniżki'], ['找钱', 'zhǎoqián', 'to give change', 'wydać resztę'], ['优惠', 'yōuhuì', 'discount, deal', 'promocja'], ['便宜点', 'piányi diǎn', 'a bit cheaper', 'taniej proszę'],
   ['舒服', 'shūfu', 'comfortable', 'wygodnie, dobrze'], ['不舒服', 'bù shūfu', 'unwell', 'źle się czuję'], ['无聊', 'wúliáo', 'bored, boring', 'nudno'], ['紧张', 'jǐnzhāng', 'nervous', 'zdenerwowany, spięty'], ['担心', 'dānxīn', 'to worry', 'martwić się'], ['失望', 'shīwàng', 'disappointed', 'rozczarowany'], ['激动', 'jīdòng', 'excited', 'podekscytowany'], ['感动', 'gǎndòng', 'moved, touched', 'wzruszony'], ['后悔', 'hòuhuǐ', 'to regret', 'żałować'], ['讨厌', 'tǎoyàn', 'to dislike; annoying', 'nie znosić'], ['想你', 'xiǎng nǐ', 'miss you', 'tęsknię za tobą'], ['心情', 'xīnqíng', 'mood', 'nastrój'], ['不好意思', 'bù hǎoyìsi', 'sorry, embarrassed', 'sorry, głupio mi'], ['没关系', 'méi guānxi', 'it\'s okay', 'nic nie szkodzi'], ['加油', 'jiāyóu', 'go for it!', 'dasz radę!'],
   ['多大', 'duō dà', 'how old; how big', 'ile lat; jak duży'], ['多远', 'duō yuǎn', 'how far', 'jak daleko'], ['多久', 'duō jiǔ', 'how long', 'jak długo'], ['怎么了', 'zěnme le', 'what\'s wrong?', 'co się stało?'], ['干什么', 'gàn shénme', 'what are you doing?', 'co robisz?'], ['是不是', 'shì bu shì', 'is it or not?', 'czy tak?'], ['好不好', 'hǎo bu hǎo', 'okay?', 'dobrze?, może być?'], ['对吧', 'duì ba', 'right?', 'prawda?'], ['真的吗', 'zhēnde ma', 'really?', 'naprawdę?'], ['哪个', 'nǎge', 'which one', 'który'], ['为啥', 'wèishá', 'why (colloquial)', 'czemu (potocznie)'],
+  // Rozbudowa: pory dnia, zwierzęta, twarz i ciało
+  ['早上好', 'zǎoshang hǎo', 'good morning', 'dzień dobry (rano)'], ['下午好', 'xiàwǔ hǎo', 'good afternoon', 'dzień dobry (po południu)'], ['晚上好', 'wǎnshang hǎo', 'good evening', 'dobry wieczór'],
+  ['天亮', 'tiānliàng', 'daybreak', 'świta'], ['天黑', 'tiānhēi', 'to get dark', 'zapada zmrok'], ['日出', 'rìchū', 'sunrise', 'wschód słońca'], ['日落', 'rìluò', 'sunset', 'zachód słońca'],
+  ['清晨', 'qīngchén', 'early morning', 'wczesny ranek'], ['一大早', 'yídàzǎo', 'first thing in the morning', 'z samego rana'], ['深夜', 'shēnyè', 'late at night', 'późna noc'], ['整天', 'zhěngtiān', 'all day', 'cały dzień'],
+  ['小猫', 'xiǎomāo', 'kitten', 'kotek'], ['小狗', 'xiǎogǒu', 'puppy', 'piesek'], ['金鱼', 'jīnyú', 'goldfish', 'złota rybka'], ['鸭子', 'yāzi', 'duck', 'kaczka'], ['鹅', 'é', 'goose', 'gęś'],
+  ['蝴蝶', 'húdié', 'butterfly', 'motyl'], ['蜜蜂', 'mìfēng', 'bee', 'pszczoła'], ['蜘蛛', 'zhīzhū', 'spider', 'pająk'], ['青蛙', 'qīngwā', 'frog', 'żaba'], ['乌龟', 'wūguī', 'tortoise', 'żółw'],
+  ['狐狸', 'húli', 'fox', 'lis'], ['狼', 'láng', 'wolf', 'wilk'], ['松鼠', 'sōngshǔ', 'squirrel', 'wiewiórka'], ['企鹅', 'qǐ\'é', 'penguin', 'pingwin'], ['海豚', 'hǎitún', 'dolphin', 'delfin'],
+  ['鲸鱼', 'jīngyú', 'whale', 'wieloryb'], ['长颈鹿', 'chángjǐnglù', 'giraffe', 'żyrafa'], ['袋鼠', 'dàishǔ', 'kangaroo', 'kangur'],
+  ['额头', 'étóu', 'forehead', 'czoło'], ['睫毛', 'jiémáo', 'eyelashes', 'rzęsy'], ['眼皮', 'yǎnpí', 'eyelid', 'powieka'], ['双眼皮', 'shuāngyǎnpí', 'double eyelid', 'podwójna powieka'],
+  ['鼻梁', 'bíliáng', 'bridge of the nose', 'grzbiet nosa'], ['脸颊', 'liǎnjiá', 'cheek', 'policzek'], ['嘴唇', 'zuǐchún', 'lips', 'wargi'], ['牙齿', 'yáchǐ', 'teeth', 'zęby'], ['舌头', 'shétou', 'tongue', 'język'],
+  ['下巴', 'xiàba', 'chin', 'podbródek'], ['胡子', 'húzi', 'beard, moustache', 'zarost, broda'], ['酒窝', 'jiǔwō', 'dimple', 'dołeczek'], ['痘痘', 'dòudou', 'pimple', 'pryszcz'], ['雀斑', 'quèbān', 'freckles', 'piegi'],
+  ['胸', 'xiōng', 'chest', 'klatka piersiowa'], ['屁股', 'pìgu', 'bottom', 'pupa'], ['膝盖', 'xīgài', 'knee', 'kolano'], ['手腕', 'shǒuwàn', 'wrist', 'nadgarstek'], ['指甲', 'zhǐjia', 'nail', 'paznokieć'],
+  ['脚趾', 'jiǎozhǐ', 'toe', 'palec u nogi'], ['骨头', 'gǔtou', 'bone', 'kość'], ['肌肉', 'jīròu', 'muscle', 'mięśnie'], ['血', 'xuè', 'blood', 'krew'], ['心脏', 'xīnzàng', 'heart (organ)', 'serce (narząd)'],
+  ['开心', 'kāixīn', 'happy', 'wesoły'], ['高鼻梁', 'gāo bíliáng', 'high nose bridge', 'wysoki nos'], ['小脸', 'xiǎo liǎn', 'small face', 'mała twarz'],
 ];
 for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: HSK_X[w] || 0, en, pl, topic: true });
 
@@ -100,6 +114,7 @@ export const TOPICS = [
   { id: 'pory', name: 'Pory dnia', icon: '早', color: '#8a5a2f', blocks: [
     { kind: 'sun', rule: '<b>上</b> = przed, <b>下</b> = po: 上午 to przedpołudnie, 下午 popołudnie, a 中午 (środek) to południe.', words: ['早上', '上午', '中午', '下午', '晚上', '夜里'] },
     { kind: 'list', words: ['早', '晚', '白天'] },
+    { kind: 'list', adv: true, rule: 'Pozdrowienia zależą od pory dnia: <b>早上好</b> (dzień dobry rano), 下午好 (po południu), 晚上好 (dobry wieczór). <b>天亮</b> = robi się jasno, <b>天黑</b> = robi się ciemno.', words: ['早上好|dzień dobry (rano)', '下午好|dzień dobry (po południu)', '晚上好|dobry wieczór', '天亮|świta', '天黑|zapada zmrok', '日出|wschód słońca', '日落|zachód słońca', '清晨|wczesny ranek', '一大早|z samego rana', '深夜|późna noc', '整天|cały dzień'] },
     { kind: 'list', more: true, rule: '<b>今</b> = dzisiejszy, <b>昨</b> = wczorajszy, <b>明</b> = jutrzejszy: 今晚 dziś wieczorem, 昨晚 wczoraj wieczorem, 明早 jutro rano. 早安 i 晚安 to „dzień dobry” rano i „dobranoc”. 凌晨 to godziny po północy: 凌晨两点 = 2 w nocy.', words: ['凌晨|po północy, nad ranem', '傍晚|zmierzch', '半夜|środek nocy', '今晚|dziś wieczorem', '昨晚|wczoraj wieczorem', '明早|jutro rano', '早安|dzień dobry (rano)', '晚安|dobranoc', '午觉|drzemka po obiedzie', '熬夜|zarywać noc', '睡懒觉|wylegiwać się'] },
   ] },
   { id: 'miesiace', name: 'Miesiące i daty', icon: '月', color: '#5a2f8a', blocks: [
@@ -144,6 +159,7 @@ export const TOPICS = [
   ] },
   { id: 'zwierzeta', name: 'Zwierzęta', icon: '鹿', color: '#7a6a2f', blocks: [
     { kind: 'list', words: ['动物', '狗', '猫', '鸟', '鱼', '马', '牛', '羊', '鸡', '鹿', '熊猫', '老虎'] },
+    { kind: 'list', adv: true, rule: 'Wiele nazw zwierząt zawiera „kategorię”: <b>鱼</b> (ryba) → 金鱼 złota rybka, ale też 鲸鱼 wieloryb; <b>鼠</b> (mysz) → 松鼠 wiewiórka („sosnowa mysz”) i 袋鼠 kangur („mysz z torbą”). Żyrafa 长颈鹿 to „jeleń z długą szyją”.', words: ['小猫|kotek', '小狗|piesek', '金鱼|złota rybka', '鸭子|kaczka', '鹅|gęś', '蝴蝶|motyl', '蜜蜂|pszczoła', '蜘蛛|pająk', '青蛙|żaba', '乌龟|żółw', '狐狸|lis', '狼|wilk', '松鼠|wiewiórka', '企鹅|pingwin', '海豚|delfin', '鲸鱼|wieloryb', '长颈鹿|żyrafa', '袋鼠|kangur'] },
     { kind: 'list', more: true, rule: 'Chiński zodiak to <b>生肖</b>: 鼠 牛 虎 兔 龙 蛇 马 羊 猴 鸡 狗 猪. „Jestem spod znaku smoka” = 我属龙. 老 przed zwierzęciem nie znaczy „stary”: 老虎 tygrys, 老鼠 mysz.', words: ['宠物|zwierzątko domowe', '兔子|królik', '猴子|małpa', '猪|świnia', '老鼠|mysz, szczur', '蛇|wąż', '龙|smok', '狮子|lew', '大象|słoń', '虫子|robak', '蚊子|komar', '生肖|znak zodiaku', '属|być spod znaku'] },
   ] },
   { id: 'pogoda', name: 'Pogoda i pory roku', icon: '天', color: '#2f6a8a', blocks: [
@@ -152,6 +168,8 @@ export const TOPICS = [
   ] },
   { id: 'cialo', name: 'Ciało', icon: '身', color: '#a35a6a', blocks: [
     { kind: 'list', words: ['身体', '头', '头发', '脸', '眼睛', '耳朵', '鼻子', '嘴', '手', '脚', '腿', '肚子', '心'] },
+    { kind: 'list', adv: true, rule: 'Twarz to <b>脸</b>. W rozmowach o urodzie często padają <b>双眼皮</b> (podwójna powieka), 高鼻梁 (wysoki nos) i 小脸 (mała twarz, komplement). 嘴 to usta, a same wargi to 嘴唇.', words: ['额头|czoło', '睫毛|rzęsy', '眼皮|powieka', '双眼皮|podwójna powieka', '鼻梁|grzbiet nosa', '脸颊|policzek', '嘴唇|wargi', '牙齿|zęby', '舌头|język', '下巴|podbródek', '胡子|zarost, broda', '酒窝|dołeczek', '痘痘|pryszcz', '雀斑|piegi'] },
+    { kind: 'list', adv: true, rule: '<b>心</b> to serce w sensie uczuć (开心 = wesoły), a narząd to <b>心脏</b>. Kość to 骨头, a palce u nóg to dosłownie „palce stóp”: 脚趾.', words: ['胸|klatka piersiowa', '屁股|pupa', '膝盖|kolano', '手腕|nadgarstek', '指甲|paznokieć', '脚趾|palec u nogi', '骨头|kość', '肌肉|mięśnie', '血|krew', '心脏|serce (narząd)'] },
     { kind: 'list', more: true, rule: 'Co boli = część ciała + <b>疼</b>: 头疼 boli głowa, 肚子疼 boli brzuch, 嗓子疼 boli gardło. 感冒 = przeziębienie, 发烧 = gorączka.', words: ['脖子|szyja', '肩膀|ramię (bark)', '胳膊|ręka (ramię)', '手指|palec', '牙|ząb', '嗓子|gardło', '背|plecy', '腰|talia', '皮肤|skóra', '眉毛|brew', '疼|boleć', '头疼|ból głowy', '感冒|przeziębienie', '发烧|gorączka'] },
   ] },
   { id: 'ubrania', name: 'Ubrania', icon: '衣', color: '#6a4a8a', blocks: [

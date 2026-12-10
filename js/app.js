@@ -16,7 +16,7 @@ import { buildQuestion, randomType } from './listen.js';
 import { mountPad, scoreWriting, paintResult, paintReference } from './write.js';
 import { loadStrokes } from './strokes.js';
 import { normalizeTheme, themeAttr, themeMeta, effectiveMode } from './themes.js';
-import { mountStrokes } from './strokes.js';
+import { mountStrokes, mountWordStrokes } from './strokes.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish } from './fx.js';
 import { sentenceDeck, gradeTranslation } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
@@ -466,6 +466,9 @@ function openSheet(html) {
   fitViewport();
   requestAnimationFrame(() => sheetEl.classList.add('open'));
   sheetEl.querySelector('input,button.btn')?.focus({ preventScroll: true });
+  // Karta słowa: animacja pisania całego słowa (znaki po kolei); bez danych kresek sekcja znika.
+  const ws = sheetEl.querySelector('.word-strokes');
+  if (ws) mountWordStrokes(ws, ws.dataset.w).then((ok) => { if (!ok && ws.isConnected) { ws.previousElementSibling?.remove(); ws.remove(); } });
 }
 
 let IMP = null; // { pid, off: Set } otwartego arkusza importu
@@ -1621,6 +1624,14 @@ const ACTIONS = {
     const e = entryOf(t);
     if (e) { if (e.char) return openChar(t, true); openSheet(wordSheetView(e)); return sayOnce(t); }
     openSheet(gramWordSheet(t));
+  },
+  'gram-hl': (el) => {
+    const box = el.closest('.g-exm'); if (!box) return;
+    const ids = el.dataset.ids.split(',');
+    box.querySelectorAll('.gw.hl, .pw.hl').forEach((x) => x.classList.remove('hl'));
+    el.classList.add('hl');
+    for (const i of ids) box.querySelector(`.gw[data-i="${i}"]`)?.classList.add('hl');
+    clearTimeout(box._hl); box._hl = setTimeout(() => box.querySelectorAll('.hl').forEach((x) => x.classList.remove('hl')), 1800);
   },
   'gram-start': (el) => {
     const l = BY_LESSON.get(el.dataset.id);
