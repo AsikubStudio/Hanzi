@@ -426,9 +426,12 @@ export const RESCUE_COST = 50;
 // stare pole charge zostaje jako stan początkowy sprzed tej zmiany.
 const DEV = (() => { try { let d = localStorage.getItem('bothanzi:dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('bothanzi:dev', d); } return d; } catch { return 'x'; } })();
 const chgDev = () => (((state.chg ||= {})[DEV]) ||= { e: 0, s: 0 });
-const chargeOfState = (s) => (s.charge || 0) + Object.values(s.chg || {}).reduce((n, d) => n + (d.e || 0) - (d.s || 0), 0) - RESCUE_COST * (s.saved || []).length;
-export const charge = () => chargeOfState(state);
-export const chargeOf = (id) => chargeOfState(peerState(id));
+// Ratunki oznaczone jako darmowe (rescueFree) nie kosztują nikogo: u uratowanej nie są liczone, ratującemu wracają.
+const freeSent = (id) => PROFILE_IDS.reduce((n, p) => n + (p === id ? 0 : (db.profiles[p]?.state?.saved || []).filter((x) => x.from === id && rescueFree(x)).length), 0);
+const chargeOfState = (s, id) => (s.charge || 0) + Object.values(s.chg || {}).reduce((n, d) => n + (d.e || 0) - (d.s || 0), 0)
+  - RESCUE_COST * (s.saved || []).filter((x) => !rescueFree(x)).length + RESCUE_COST * (id ? freeSent(id) : 0);
+export const charge = () => chargeOfState(state, me);
+export const chargeOf = (id) => chargeOfState(peerState(id), id);
 export const hardReady = () => charge() >= HARD_COST;
 export function addCharge() { chgDev().e++; save(); }
 // ——— Wyzwanie tygodnia: co tydzień inny temat, jedno podejście do quizu, wygrywa lepszy wynik ———
@@ -718,7 +721,12 @@ export function overallStats() {
 // Dzień serii: była nauka albo druga osoba uratowała ten dzień (nefrytowy lampion).
 // Ręczna poprawka: lampion ratunkowy od Kuby dla Asi trafił na czwartek 10.12.2026, a miał być na środę 9.12.
 // Poprawka działa przy odczycie, więc obejmuje też stare kopie z chmury i z drugiego telefonu.
-export const savedDay = (x) => (x.from === 'kuba' && x.day === '2026-12-10' ? '2026-12-09' : x.day);
+// Dotyczy tylko tamtego ratunku (sprzed 23:00); dwa ratunki z 10.12 wieczorem trafiały przez nią na środę,
+// więc czwartek dalej był pusty: liczą się teraz na czwartek i są darmowe (zwrot 2 × 50 dla obojga).
+const FIX_T = Date.parse('2026-12-10T23:00:00+01:00');
+const fixK = (x) => x.from === 'kuba' && x.day === '2026-12-10';
+export const savedDay = (x) => (fixK(x) && !(x.at >= FIX_T) ? '2026-12-09' : x.day);
+const rescueFree = (x) => fixK(x) && x.at >= FIX_T;
 const litOf = (s) => {
   const act = s.activity || {};
   const sv = new Set((s.saved || []).map(savedDay));
@@ -742,7 +750,7 @@ export const savedDayOf = (id, off = 0) => (peerState(id).saved || []).find((x) 
 // ——— Ratunek serii: zapalam drugiej osobie pusty lampion (dziś albo wczoraj), do 3 razy w tygodniu, −50 ładunku dla obojga za każdy ———
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 export const RESCUE_PER_WEEK = 3;
-const rescuesThisWeek = () => PROFILE_IDS.reduce((n, id) => n + (id === me ? 0 : (db.profiles[id].state.saved || []).filter((x) => x.from === me && x.at >= weekStart()).length), 0);
+const rescuesThisWeek = () => PROFILE_IDS.reduce((n, id) => n + (id === me ? 0 : (db.profiles[id].state.saved || []).filter((x) => x.from === me && x.at >= weekStart() && !rescueFree(x)).length), 0);
 export const rescueLeft = () => Math.max(0, RESCUE_PER_WEEK - rescuesThisWeek());
 // Czy pusty lampion drugiej osoby da się uratować; before = długość serii przed tym dniem (musi być co ratować).
 export function rescueInfo(to, off) {
@@ -790,7 +798,8 @@ export function takeBrag() {
 // Ratunek od drugiej osoby, którego jeszcze nie widziałem (pokazuję go raz po wejściu do aplikacji).
 export function takeRescue() {
   const x = (state.saved || []).find((y) => !y.shown);
-  if (x) { x.shown = true; save(); }
+  // Kilka ratunków tego samego dnia pokazuję jako jedną wiadomość.
+  if (x) { for (const y of state.saved) if (!y.shown && savedDay(y) === savedDay(x)) y.shown = true; save(); }
   return x || null;
 }
 export const activeTodayOf = (id) => Boolean((peerState(id).activity || {})[dayStamp()]);
