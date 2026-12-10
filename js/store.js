@@ -418,7 +418,7 @@ export function takeHintResults() {
 }
 
 // ——— Trudne wyzwanie: odblokowywane ładunkiem dobrych odpowiedzi ———
-export const HARD_COST = 350;
+export const HARD_COST = 150;
 // Ładunek = dobre odpowiedzi minus wydatki. Koszt ratunku serii u uratowanej osoby liczymy z listy `saved`
 // (pole charge należy do niej i przy scalaniu wygrałaby jej wersja), u ratującego od razu z jego charge.
 export const RESCUE_COST = 50;
