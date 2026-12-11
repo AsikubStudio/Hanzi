@@ -97,6 +97,44 @@ const EXTRA = [
   ['开心', 'kāixīn', 'happy', 'wesoły'], ['高鼻梁', 'gāo bíliáng', 'high nose bridge', 'wysoki nos'], ['小脸', 'xiǎo liǎn', 'small face', 'mała twarz'],
   ['三十八块五', 'sānshíbā kuài wǔ', '38.50 yuan', '38,50 ¥'], ['一万五', 'yíwàn wǔ', '15,000', '15 000'], ['八点一刻', 'bā diǎn yí kè', 'quarter past eight', '8:15'], ['差五分九点', 'chà wǔ fēn jiǔ diǎn', 'five to nine', 'za pięć dziewiąta'],
   ['几号', 'jǐ hào', 'what date?', 'którego?'], ['十二月十一号', 'shí\'èr yuè shíyī hào', 'December 11th', '11 grudnia'], ['二零二六年', 'èr líng èr liù nián', 'the year 2026', 'rok 2026'],
+  ['我去', 'wǒ qù', 'whoa, damn', 'o kurde! (pot.)'],
+  ['见鬼', 'jiànguǐ', 'damn it', 'do diabła, cholera'],
+  ['该死', 'gāisǐ', 'damn', 'cholera, przeklęty'],
+  ['倒霉', 'dǎoméi', 'bad luck', 'pech, kurde (pot.)'],
+  ['妈呀', 'mā ya', 'oh my god', 'o matko!'],
+  ['滚开', 'gǔnkāi', 'get out of the way', 'spadaj, zjeżdżaj (wulg.)'],
+  ['去你的', 'qù nǐ de', 'screw you', 'odwal się (pot.)'],
+  ['去你妈的', 'qù nǐ mā de', 'fuck off (very vulgar)', 'spierdalaj (bardzo wulg.)'],
+  ['关你屁事', 'guān nǐ pì shì', 'none of your damn business', 'gówno cię to obchodzi (wulg.)'],
+  ['你有病吧', 'nǐ yǒu bìng ba', 'are you sick in the head?', 'pojebało cię? (pot.)'],
+  ['搞什么鬼', 'gǎo shénme guǐ', 'what the hell are you doing', 'co ty, kurde, odpierdalasz? (pot.)'],
+  ['操你妈', 'cào nǐ mā', 'fuck your mother (very vulgar)', 'pierdol się (dosł. o matce, bardzo wulg.)'],
+  ['草泥马', 'cǎonímǎ', 'euphemism for 操你妈', '„alpaka”: internetowe ukrycie 操你妈 (wulg.)'],
+  ['尼玛', 'nímǎ', 'euphemism for 你妈', 'kurde, ja pierdolę (internet, wulg.)'],
+  ['脑残', 'nǎocán', 'moron', 'debil, móżdżek (obraźl.)'],
+  ['二货', 'èrhuò', 'idiot (playful)', 'głupek, przygłup (pot.)'],
+  ['废物', 'fèiwù', 'loser, good-for-nothing', 'nieudacznik, zero'],
+  ['垃圾', 'lājī', 'trash; garbage', 'śmieć; beznadziejny (pot.)'],
+  ['贱人', 'jiànrén', 'bitch (vulgar)', 'szmata, podła osoba (wulg.)'],
+  ['婊子', 'biǎozi', 'whore (very vulgar)', 'dziwka (bardzo wulg., obraźl.)'],
+  ['屌丝', 'diǎosī', 'loser (slang)', 'przegryw, frajer (slang)'],
+  ['渣男', 'zhānán', 'jerk (boyfriend)', 'chujowy facet, bawidamek (pot.)'],
+  ['渣女', 'zhānǚ', 'player (girl)', 'zła dziewczyna, łamaczka serc (pot.)'],
+  ['舔狗', 'tiǎngǒu', 'simp', 'podlizus, „simp” (slang)'],
+  ['杠精', 'gàngjīng', 'contrarian troll', 'wieczny kłótnik, troll (slang)'],
+  ['小气鬼', 'xiǎoqìguǐ', 'cheapskate', 'sknera'],
+  ['屁话', 'pìhuà', 'bullshit', 'pierdolenie, bzdury (wulg.)'],
+  ['狗屁', 'gǒupì', 'bullshit', 'gówno prawda, bzdura (wulg.)'],
+  ['扯淡', 'chědàn', 'talk nonsense', 'pierdolić głupoty (pot.)'],
+  ['胡说八道', 'húshuō bādào', 'nonsense', 'bzdury, brednie'],
+  ['吹牛', 'chuīniú', 'to brag', 'przechwalać się, ściemniać'],
+  ['吹牛逼', 'chuī niúbī', 'to brag (vulgar)', 'pierdolić, że jest się zajebistym (wulg.)'],
+  ['狗屎', 'gǒushǐ', 'dog shit', 'gówno (wulg.)'],
+  ['牛', 'niú', 'awesome (slang)', 'super, mocne (slang)'],
+  ['666', 'liùliùliù', 'awesome (internet)', 'zajebiście! (internet)'],
+  ['靠谱', 'kàopǔ', 'reliable', 'ogarnięty, można na nim polegać (slang)'],
+  ['离谱', 'lípǔ', 'ridiculous', 'absurd, przegięcie (slang)'],
+  ['醉了', 'zuì le', 'speechless (slang)', 'no bez jaj, padłem (slang)'],
   ['腚', 'dìng', 'butt (colloquial)', 'dupa (pot.)'],
   ['屁股蛋', 'pìgudàn', 'buttocks', 'półdupki, pośladki (pot.)'],
   ['奶子', 'nǎizi', 'boobs (vulgar)', 'cycki (wulg.)'],
@@ -239,7 +277,6 @@ export const TOPICS = [
     { kind: 'list', words: ['动物', '狗', '猫', '鸟', '鱼', '马', '牛', '羊', '鸡', '鹿', '熊猫', '老虎'] },
     { kind: 'list', adv: true, rule: 'Wiele nazw zwierząt zawiera „kategorię”: <b>鱼</b> (ryba) → 金鱼 złota rybka, ale też 鲸鱼 wieloryb; <b>鼠</b> (mysz) → 松鼠 wiewiórka („sosnowa mysz”) i 袋鼠 kangur („mysz z torbą”). Żyrafa 长颈鹿 to „jeleń z długą szyją”.', words: ['小猫|kotek', '小狗|piesek', '金鱼|złota rybka', '鸭子|kaczka', '鹅|gęś', '蝴蝶|motyl', '蜜蜂|pszczoła', '蜘蛛|pająk', '青蛙|żaba', '乌龟|żółw', '狐狸|lis', '狼|wilk', '松鼠|wiewiórka', '企鹅|pingwin', '海豚|delfin', '鲸鱼|wieloryb', '长颈鹿|żyrafa', '袋鼠|kangur'] },
     { kind: 'list', more: true, rule: 'Chiński zodiak to <b>生肖</b>: 鼠 牛 虎 兔 龙 蛇 马 羊 猴 鸡 狗 猪. „Jestem spod znaku smoka” = 我属龙. 老 przed zwierzęciem nie znaczy „stary”: 老虎 tygrys, 老鼠 mysz.', words: ['宠物|zwierzątko domowe', '兔子|królik', '猴子|małpa', '猪|świnia', '老鼠|mysz, szczur', '蛇|wąż', '龙|smok', '狮子|lew', '大象|słoń', '虫子|robak', '蚊子|komar', '生肖|znak zodiaku', '属|być spod znaku'] },
-    { kind: 'list', vulg: true, rule: 'Zwierzęta jako obelgi: 猪头 (świńska głowa) = tępak, 菜鸟 (ptaszek z warzyw) = lamus, nowicjusz.', words: ['猪头|tępak, baran (pot.)', '狗东西|gnida, kanalia (wulg.)', '菜鸟|lamus, żółtodziób (pot.)', '癞蛤蟆|ropucha, brzydal (obraźl.)'] },
   ] },
   { id: 'pogoda', name: 'Pogoda i pory roku', icon: '天', color: '#2f6a8a', blocks: [
     { kind: 'list', rule: 'Pora roku + <b>天</b>: 春天 wiosna, 夏天 lato, 秋天 jesień, 冬天 zima. „Pada deszcz” to dosłownie „spada deszcz”: 下雨.', words: ['春天', '夏天', '秋天', '冬天', '天气', '晴', '阴', '下雨', '下雪', '刮风', '冷', '热', '暖和', '凉快', '太阳', '雨', '雪', '风'] },
@@ -251,7 +288,7 @@ export const TOPICS = [
     { kind: 'list', adv: true, rule: 'Twarz to <b>脸</b>. W rozmowach o urodzie często padają <b>双眼皮</b> (podwójna powieka), 高鼻梁 (wysoki nos) i 小脸 (mała twarz, komplement). 嘴 to usta, a same wargi to 嘴唇.', words: ['额头|czoło', '睫毛|rzęsy', '眼皮|powieka', '双眼皮|podwójna powieka', '鼻梁|grzbiet nosa', '脸颊|policzek', '嘴唇|wargi', '牙齿|zęby', '舌头|język', '下巴|podbródek', '胡子|zarost, broda', '酒窝|dołeczek', '痘痘|pryszcz', '雀斑|piegi'] },
     { kind: 'list', adv: true, rule: '<b>心</b> to serce w sensie uczuć (开心 = wesoły), a narząd to <b>心脏</b>. Kość to 骨头, a palce u nóg to dosłownie „palce stóp”: 脚趾.', words: ['胸|klatka piersiowa', '屁股|pupa', '膝盖|kolano', '手腕|nadgarstek', '指甲|paznokieć', '脚趾|palec u nogi', '骨头|kość', '肌肉|mięśnie', '血|krew', '心脏|serce (narząd)'] },
     { kind: 'list', more: true, rule: 'Co boli = część ciała + <b>疼</b>: 头疼 boli głowa, 肚子疼 boli brzuch, 嗓子疼 boli gardło. 感冒 = przeziębienie, 发烧 = gorączka.', words: ['脖子|szyja', '肩膀|ramię (bark)', '胳膊|ręka (ramię)', '手指|palec', '牙|ząb', '嗓子|gardło', '背|plecy', '腰|talia', '皮肤|skóra', '眉毛|brew', '疼|boleć', '头疼|ból głowy', '感冒|przeziębienie', '发烧|gorączka'] },
-    { kind: 'list', vulg: true, rule: 'Potocznie i dosadnie. 屁股 to neutralna „pupa”, a 腚 (na północy) to bardziej „dupa”. Najmocniejsze są 鸡巴 i 屌: używaj tylko wśród swoich. 屌 w slangu znaczy też „zajebisty”: 太屌了!', words: ['腚|dupa (pot.)', '屁股蛋|półdupki, pośladki (pot.)', '奶子|cycki (wulg.)', '鸡巴|chuj (wulg.)', '屌|chuj (wulg.); zajebisty (slang)', '蛋蛋|jajka, jaja (pot.)', '放屁|pierdnąć; gówno prawda! (pot.)', '拉屎|srać (wulg.)', '撒尿|szczać, sikać (pot.)', '屎|gówno (wulg.)', '鼻屎|glut, smark', '秃头|łysol (pot.)'] },
+    { kind: 'list', vulg: true, rule: 'Potocznie i dosadnie. 屁股 to neutralna „pupa”, a 腚 (na północy) to bardziej „dupa”. Najmocniejsze są 鸡巴 i 屌: używaj tylko wśród swoich. 屌 w slangu znaczy też „zajebisty”: 太屌了!', words: ['腚|dupa (pot.)', '屁股蛋|półdupki, pośladki (pot.)', '奶子|cycki (wulg.)', '鸡巴|chuj (wulg.)', '屌|chuj (wulg.); zajebisty (slang)', '蛋蛋|jajka, jaja (pot.)', '拉屎|srać (wulg.)', '撒尿|szczać, sikać (pot.)', '屎|gówno (wulg.)', '鼻屎|glut, smark', '秃头|łysol (pot.)'] },
   ] },
   { id: 'ubrania', name: 'Ubrania', icon: '衣', color: '#6a4a8a', blocks: [
     { kind: 'list', rule: '<b>穿</b> = zakładać ubrania i buty. Czapkę, okulary i biżuterię „nosi się” innym słowem: 戴.', words: ['衣服', '裤子', '裙子', '衬衫', '大衣', '鞋', '帽子', '袜子', '穿'] },
@@ -279,7 +316,14 @@ export const TOPICS = [
   { id: 'emocje', name: 'Emocje i samopoczucie', icon: '心', color: '#a33a62', blocks: [
     { kind: 'list', words: ['高兴', '快乐', '开心', '难过', '生气', '着急', '害怕', '累', '忙', '喜欢', '爱', '觉得'] },
     { kind: 'list', more: true, rule: '<b>想</b> to „myśleć” i „chcieć”, ale też „tęsknić”: 我想你 = tęsknię za tobą. 不好意思 = sorry, głupio mi. 加油 = dasz radę! (dosł. „dolej oliwy”). 舒服 = wygodnie; 不舒服 = źle się czuję.', words: ['舒服|wygodnie, dobrze', '不舒服|źle się czuję', '无聊|nudno', '紧张|zdenerwowany, spięty', '担心|martwić się', '失望|rozczarowany', '激动|podekscytowany', '感动|wzruszony', '后悔|żałować', '讨厌|nie znosić', '想你|tęsknię za tobą', '心情|nastrój', '不好意思|sorry, głupio mi', '没关系|nic nie szkodzi', '加油|dasz radę!'] },
-    { kind: 'list', vulg: true, rule: 'Od łagodnych do bardzo mocnych. <b>…死了</b> to wzmacniacz „jak cholera”: 烦死了 = wkurza mnie to strasznie. 靠 i 我靠 to łagodne „kurde / o kurwa”, 卧槽 to zdziwione „o kurwa!”, a 他妈的 i 操 to mocne przekleństwa. 傻逼 jest bardzo obraźliwe.', words: ['气死我了|wkurwia mnie to! (pot.)', '火大|wkurzony (pot.)', '发火|wściec się, wybuchnąć', '抓狂|dostać szału', '烦死了|wkurza mnie to strasznie', '受够了|mam dość', '郁闷|zdołowany, wkurzony', '崩溃|załamka, jestem rozwalony', '无语|brak słów (zażenowanie)', '丢人|obciach', '爽|zajebiście! (pot.)', '牛逼|zajebisty (wulg.)', '装逼|szpanować, zgrywać się (wulg.)', '靠|kurde!, kurwa! (pot.)', '我靠|o kurwa, ja pierdolę (pot.)', '卧槽|o kurwa! (wulg., zdziwienie)', '妈的|kurwa (wulg.)', '他妈的|kurwa mać (wulg.)', '操|kurwa, pierdolić (bardzo wulg.)', '滚|spierdalaj (wulg.)', '滚蛋|wypierdalaj, spadaj (wulg.)', '闭嘴|zamknij się, stul pysk', '去死|zdychaj, idź do diabła (wulg.)', '白痴|idiota', '神经病|świr, pojeb (pot.)', '混蛋|drań, gnój (wulg.)', '王八蛋|skurwysyn (wulg.)', '傻逼|debil, chuj (bardzo wulg.)'] },
+    { kind: 'list', vulg: true, rule: 'Złość i zmęczenie potocznie. <b>…死了</b> to wzmacniacz „jak cholera”: 烦死了 = wkurza mnie to strasznie. Przekleństwa i wyzwiska są w temacie <b>Przekleństwa i slang</b>.', words: ['气死我了|wkurwia mnie to! (pot.)', '火大|wkurzony (pot.)', '发火|wściec się, wybuchnąć', '抓狂|dostać szału', '烦死了|wkurza mnie to strasznie', '受够了|mam dość', '郁闷|zdołowany, wkurzony', '崩溃|załamka, jestem rozwalony', '无语|brak słów (zażenowanie)', '丢人|obciach', '爽|zajebiście! (pot.)'] },
+  ] },
+  { id: 'przeklenstwa', name: 'Przekleństwa i slang', icon: '靠', color: '#9c2f2f', noWeekly: true, blocks: [
+    { kind: 'list', rule: 'Wykrzyknienia od łagodnych do mocnych: <b>我去</b> i <b>靠</b> to „kurde”, <b>我靠</b> i <b>卧槽</b> to „o kurwa!” (zdziwienie), <b>妈的</b> i <b>他妈的</b> to „kurwa (mać)”, a <b>操</b> jest bardzo mocne. W piśmie i w internecie często się je ukrywa: 草泥马 zamiast 操你妈.', words: ['我去|o kurde! (pot.)', '靠|kurde!, kurwa! (pot.)', '我靠|o kurwa, ja pierdolę (pot.)', '卧槽|o kurwa! (wulg., zdziwienie)', '妈的|kurwa (wulg.)', '他妈的|kurwa mać (wulg.)', '操|kurwa, pierdolić (bardzo wulg.)', '见鬼|do diabła, cholera', '该死|cholera, przeklęty', '倒霉|pech, kurde (pot.)', '妈呀|o matko!', '尼玛|kurde, ja pierdolę (internet, wulg.)'] },
+    { kind: 'list', rule: 'Do kogoś: <b>滚</b> (dosł. „turlaj się”) = spierdalaj, <b>闭嘴</b> = zamknij się. Wszystko z 妈 (matka) jest bardzo mocne, bo obraża rodzinę: 去你妈的, 操你妈.', words: ['滚|spierdalaj (wulg.)', '滚蛋|wypierdalaj, spadaj (wulg.)', '滚开|spadaj, zjeżdżaj (wulg.)', '去你的|odwal się (pot.)', '去你妈的|spierdalaj (bardzo wulg.)', '闭嘴|zamknij się, stul pysk', '去死|zdychaj, idź do diabła (wulg.)', '关你屁事|gówno cię to obchodzi (wulg.)', '你有病吧|pojebało cię? (pot.)', '搞什么鬼|co ty, kurde, odpierdalasz? (pot.)', '操你妈|pierdol się (dosł. o matce, bardzo wulg.)', '草泥马|„alpaka”: ukryte 操你妈 (wulg.)'] },
+    { kind: 'list', rule: 'Wyzwiska. Najmocniejsze: <b>傻逼</b> (逼 to wulgarne określenie kobiecych narządów), <b>婊子</b>, <b>王八蛋</b>. Zwierzęta też obrażają: 猪头 (świńska głowa) = tępak, 狗东西 = gnida, 菜鸟 = lamus.', words: ['白痴|idiota', '二货|głupek, przygłup (pot.)', '神经病|świr, pojeb (pot.)', '脑残|debil, móżdżek (obraźl.)', '傻逼|debil, chuj (bardzo wulg.)', '混蛋|drań, gnój (wulg.)', '王八蛋|skurwysyn (wulg.)', '废物|nieudacznik, zero', '垃圾|śmieć; beznadziejny (pot.)', '贱人|szmata, podła osoba (wulg.)', '婊子|dziwka (bardzo wulg., obraźl.)', '狗东西|gnida, kanalia (wulg.)', '猪头|tępak, baran (pot.)', '菜鸟|lamus, żółtodziób (pot.)', '癞蛤蟆|ropucha, brzydal (obraźl.)', '屌丝|przegryw, frajer (slang)', '渣男|chujowy facet, bawidamek (pot.)', '渣女|zła dziewczyna, łamaczka serc (pot.)', '舔狗|podlizus, „simp” (slang)', '杠精|wieczny kłótnik, troll (slang)', '小气鬼|sknera'] },
+    { kind: 'list', rule: 'Gówno prawda i bzdury: <b>放屁</b> (dosł. „puszczać bąki”) = pierdolisz!, <b>扯淡</b> = pierdolić głupoty.', words: ['放屁|gówno prawda! pierdolisz! (wulg.)', '狗屁|gówno prawda, bzdura (wulg.)', '屁话|pierdolenie, bzdury (wulg.)', '扯淡|pierdolić głupoty (pot.)', '胡说八道|bzdury, brednie', '吹牛|przechwalać się, ściemniać', '吹牛逼|pierdolić, że jest się zajebistym (wulg.)', '狗屎|gówno (wulg.)'] },
+    { kind: 'list', rule: 'Slang na plus: <b>牛逼</b> (w skrócie 牛 albo NB) = zajebisty, <b>666</b> = „ale zajebiście!” (6 brzmi jak 溜 „gładko”). 装逼 = szpanować.', words: ['牛逼|zajebisty (wulg.)', '牛|super, mocne (slang)', '666|zajebiście! (internet)', '爽|zajebiście! (pot.)', '装逼|szpanować, zgrywać się (wulg.)', '靠谱|ogarnięty, można na nim polegać (slang)', '离谱|absurd, przegięcie (slang)', '醉了|no bez jaj, padłem (slang)'] },
   ] },
   { id: 'pytania', name: 'Pytania', icon: '吗', color: '#4a2f8a', blocks: [
     { kind: 'list', rule: 'Pytajnik stoi tam, gdzie będzie odpowiedź: 你是<b>谁</b>? → 我是 Kuba. Na „tak/nie” wystarczy <b>吗</b> na końcu zdania.', words: ['谁', '什么', '哪', '哪儿', '哪里', '几', '多少', '怎么', '怎么样', '为什么', '什么时候', '吗', '呢'] },
@@ -311,7 +355,7 @@ export function topicProgress(t) {
 }
 
 // Temat tygodnia: ta sama kolejność na obu telefonach (stałe tasowanie), co tydzień kolejny temat.
-const WEEK_ORDER = (() => { const ids = TOPICS.map((t) => t.id); let s = 20261207; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids; })();
+const WEEK_ORDER = (() => { const ids = TOPICS.filter((t) => !t.noWeekly).map((t) => t.id); let s = 20261207; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids; })();
 export function weeklyTopic(wk) {
   const n = Math.round((new Date(`${wk}T12:00:00`) - new Date('2026-12-07T12:00:00')) / (7 * 864e5));
   const i = ((n % WEEK_ORDER.length) + WEEK_ORDER.length) % WEEK_ORDER.length;
