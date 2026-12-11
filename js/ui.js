@@ -1138,11 +1138,11 @@ export function wordSheetView(x) {
       ${sentenceHTML(x.w)}
       <h3 class="res-h">Pisanie</h3>
       <figure class="word-strokes" data-w="${esc(x.w)}"></figure>
-      <h3 class="res-h">Znaki w tym słowie</h3>
+      ${chars.length > 1 ? `<h3 class="res-h">Znaki w tym słowie</h3>
       <div class="grid word-chars">${chars.map((h) => { const c = BY_HANZI.get(h); if (c) return tile(c);
         const e = BY_WORD.get(h); const py = e?.pinyin || sy?.[[...x.w].indexOf(h)] || '';
         return e ? `<button class="tile is-extra" type="button" data-act="book-word" data-w="${esc(h)}"><span class="hz">${esc(h)}</span><span class="py">${esc(py)}</span></button>`
-          : `<div class="tile is-extra" title="Znak spoza listy znaków"><span class="hz">${esc(h)}</span><span class="py">${esc(py)}</span></div>`; }).join('')}</div>
+          : `<div class="tile is-extra" title="Znak spoza listy znaków"><span class="hz">${esc(h)}</span><span class="py">${esc(py)}</span></div>`; }).join('')}</div>` : ''}
       <div class="btn-col">
         <button class="btn${isHardWord(x.w) ? '' : ' primary'}" type="button" data-act="toggle-hard-word" data-w="${esc(x.w)}">${isHardWord(x.w) ? 'Usuń z trudnych słów' : 'Dodaj do trudnych'}</button>
         <button class="btn" type="button" data-act="close-sheet">Zamknij</button>
