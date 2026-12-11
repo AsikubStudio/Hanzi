@@ -1213,7 +1213,7 @@ export function wordSheetView(x) {
 
 // ——— Zdanie przykładowe: znak pogrubiony na różowo, nieznane znaki z bazy przyciemnione ———
 // target = znak albo słowo (wtedy zdanie z wordSentence, a całe słowo jest wyróżnione).
-export function sentenceHTML(target, st = [...target].length > 1 ? wordSentence(target) : bestSentence(target)) {
+export function sentenceHTML(target, st = [...target].length > 1 ? wordSentence(target) : (bestSentence(target) || wordSentence(target))) {
   if (!st) return '';
   let hasUnknown = false;
   const chars = [...st.zh];

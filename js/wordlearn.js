@@ -7,6 +7,7 @@ import { checkMeaning } from './quiz.js';
 import { shuffle } from './srs.js';
 import { wordSyllables } from './pinyin.js';
 import { SENTENCES } from './sentences.js';
+import { SENTX } from './sentx.js';
 import { norm } from './search.js';
 import { sylSim } from './listen.js';
 import { isHardWord } from './store.js';
@@ -77,6 +78,7 @@ export function wordSentence(w) {
     const key = unknown * 1000 + zh.length;
     if (!best || key < best.key) best = { key, zh, py, pl };
   });
+  if (!best) { const x = SENTX.find(([zh]) => zh.includes(w)); if (x) best = { zh: x[0], py: x[1], pl: x[2] }; } // zdania do słów z tematów
   return best;
 }
 
