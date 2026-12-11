@@ -97,6 +97,78 @@ const EXTRA = [
   ['开心', 'kāixīn', 'happy', 'wesoły'], ['高鼻梁', 'gāo bíliáng', 'high nose bridge', 'wysoki nos'], ['小脸', 'xiǎo liǎn', 'small face', 'mała twarz'],
   ['三十八块五', 'sānshíbā kuài wǔ', '38.50 yuan', '38,50 ¥'], ['一万五', 'yíwàn wǔ', '15,000', '15 000'], ['八点一刻', 'bā diǎn yí kè', 'quarter past eight', '8:15'], ['差五分九点', 'chà wǔ fēn jiǔ diǎn', 'five to nine', 'za pięć dziewiąta'],
   ['几号', 'jǐ hào', 'what date?', 'którego?'], ['十二月十一号', 'shí\'èr yuè shíyī hào', 'December 11th', '11 grudnia'], ['二零二六年', 'èr líng èr liù nián', 'the year 2026', 'rok 2026'],
+  ['腚', 'dìng', 'butt (colloquial)', 'dupa (pot.)'],
+  ['屁股蛋', 'pìgudàn', 'buttocks', 'półdupki, pośladki (pot.)'],
+  ['奶子', 'nǎizi', 'boobs (vulgar)', 'cycki (wulg.)'],
+  ['鸡巴', 'jība', 'dick (vulgar)', 'chuj (wulg.)'],
+  ['屌', 'diǎo', 'dick; awesome (slang)', 'chuj (wulg.); zajebisty (slang)'],
+  ['蛋蛋', 'dàndan', 'balls (colloquial)', 'jajka, jaja (pot.)'],
+  ['放屁', 'fàngpì', 'to fart; bullshit!', 'pierdnąć; gówno prawda! (pot.)'],
+  ['拉屎', 'lāshǐ', 'to take a shit', 'srać (wulg.)'],
+  ['撒尿', 'sāniào', 'to piss', 'szczać, sikać (pot.)'],
+  ['屎', 'shǐ', 'shit', 'gówno (wulg.)'],
+  ['鼻屎', 'bíshǐ', 'booger', 'glut, smark'],
+  ['秃头', 'tūtóu', 'baldy', 'łysol (pot.)'],
+  ['气死我了', 'qì sǐ wǒ le', 'I\'m so pissed off', 'wkurwia mnie to! (pot.)'],
+  ['火大', 'huǒdà', 'pissed off', 'wkurzony (pot.)'],
+  ['发火', 'fāhuǒ', 'to blow up (in anger)', 'wściec się, wybuchnąć'],
+  ['抓狂', 'zhuākuáng', 'to go crazy (with anger)', 'dostać szału'],
+  ['烦死了', 'fán sǐ le', 'so annoying', 'wkurza mnie to strasznie'],
+  ['受够了', 'shòugòu le', 'I\'ve had enough', 'mam dość'],
+  ['郁闷', 'yùmèn', 'down, frustrated', 'zdołowany, wkurzony'],
+  ['崩溃', 'bēngkuì', 'breakdown', 'załamka, jestem rozwalony'],
+  ['无语', 'wúyǔ', 'speechless', 'brak słów (zażenowanie)'],
+  ['丢人', 'diūrén', 'embarrassing', 'obciach'],
+  ['爽', 'shuǎng', 'awesome, feels great', 'zajebiście! (pot.)'],
+  ['牛逼', 'niúbī', 'awesome (vulgar)', 'zajebisty (wulg.)'],
+  ['装逼', 'zhuāngbī', 'to show off (vulgar)', 'szpanować, zgrywać się (wulg.)'],
+  ['靠', 'kào', 'damn!', 'kurde!, kurwa! (pot.)'],
+  ['我靠', 'wǒkào', 'holy crap', 'o kurwa, ja pierdolę (pot.)'],
+  ['卧槽', 'wòcáo', 'WTF (vulgar)', 'o kurwa! (wulg., zdziwienie)'],
+  ['妈的', 'māde', 'damn it (vulgar)', 'kurwa (wulg.)'],
+  ['他妈的', 'tāmāde', 'fucking (vulgar)', 'kurwa mać (wulg.)'],
+  ['操', 'cào', 'fuck (vulgar)', 'kurwa, pierdolić (bardzo wulg.)'],
+  ['滚', 'gǔn', 'get lost!', 'spierdalaj (wulg.)'],
+  ['滚蛋', 'gǔndàn', 'piss off', 'wypierdalaj, spadaj (wulg.)'],
+  ['闭嘴', 'bìzuǐ', 'shut up', 'zamknij się, stul pysk'],
+  ['去死', 'qùsǐ', 'go to hell', 'zdychaj, idź do diabła (wulg.)'],
+  ['白痴', 'báichī', 'idiot', 'idiota'],
+  ['神经病', 'shénjīngbìng', 'psycho', 'świr, pojeb (pot.)'],
+  ['混蛋', 'húndàn', 'bastard', 'drań, gnój (wulg.)'],
+  ['王八蛋', 'wángbādàn', 'son of a bitch', 'skurwysyn (wulg.)'],
+  ['傻逼', 'shǎbī', 'dumbass (very vulgar)', 'debil, chuj (bardzo wulg.)'],
+  ['难吃死了', 'nánchī sǐ le', 'tastes awful', 'ohydne, paskudztwo'],
+  ['饿死了', 'è sǐ le', 'I\'m starving', 'umieram z głodu'],
+  ['撑死了', 'chēng sǐ le', 'I\'m stuffed', 'przeżarłem się'],
+  ['吃货', 'chīhuò', 'foodie, glutton', 'żarłok (pot.)'],
+  ['喝高了', 'hē gāo le', 'tipsy, drunk', 'nawalony, wstawiony (pot.)'],
+  ['喝断片', 'hē duànpiàn', 'to black out (drinking)', 'urwał mi się film'],
+  ['酒鬼', 'jiǔguǐ', 'drunkard', 'pijak, ochlapus'],
+  ['醉鬼', 'zuìguǐ', 'drunk (person)', 'pijus'],
+  ['老妈', 'lǎomā', 'mom (colloquial)', 'stara, mama (pot.)'],
+  ['老爸', 'lǎobà', 'dad (colloquial)', 'stary, tata (pot.)'],
+  ['老头', 'lǎotóu', 'old man', 'stary dziad (pot.)'],
+  ['熊孩子', 'xióngháizi', 'brat', 'bachor'],
+  ['小屁孩', 'xiǎopìhái', 'kid (dismissive)', 'gówniarz (pot.)'],
+  ['学渣', 'xuézhā', 'poor student', 'nieuk, leser (pot.)'],
+  ['学霸', 'xuébà', 'top student', 'kujon'],
+  ['摸鱼', 'mōyú', 'to slack off', 'obijać się (pot.)'],
+  ['炒鱿鱼', 'chǎo yóuyú', 'to fire (sb)', 'wywalić z roboty (pot.)'],
+  ['打工人', 'dǎgōngrén', 'worker (self-mocking)', 'harujący (o sobie, z ironią)'],
+  ['穷光蛋', 'qióngguāngdàn', 'broke person', 'golec, bez grosza (pot.)'],
+  ['坑', 'kēng', 'to rip off', 'naciągać, oszukiwać (pot.)'],
+  ['宰人', 'zǎirén', 'to rip off customers', 'zdzierać z klientów (pot.)'],
+  ['剁手', 'duòshǒu', 'shopaholic regret', 'za dużo wydałem! (pot.)'],
+  ['败家', 'bàijiā', 'to squander money', 'przepuszczać kasę (pot.)'],
+  ['猪头', 'zhūtóu', 'idiot (pig head)', 'tępak, baran (pot.)'],
+  ['狗东西', 'gǒudōngxi', 'scumbag', 'gnida, kanalia (wulg.)'],
+  ['菜鸟', 'càiniǎo', 'newbie', 'lamus, żółtodziób (pot.)'],
+  ['癞蛤蟆', 'làiháma', 'toad (ugly guy)', 'ropucha, brzydal (obraźl.)'],
+  ['热死了', 'rè sǐ le', 'it\'s boiling', 'gorąco jak cholera'],
+  ['冷死了', 'lěng sǐ le', 'it\'s freezing', 'zimno jak cholera'],
+  ['鬼天气', 'guǐ tiānqì', 'damn weather', 'psia pogoda, cholerna pogoda'],
+  ['堵死了', 'dǔ sǐ le', 'completely jammed', 'zakorkowane na amen'],
+  ['路怒', 'lùnù', 'road rage', 'wściekłość za kierownicą'],
 ];
 for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: HSK_X[w] || 0, en, pl, topic: true });
 
@@ -134,6 +206,7 @@ export const TOPICS = [
     { kind: 'family', rule: 'Starsze i młodsze rodzeństwo to osobne słowa: <b>哥哥</b> starszy brat, <b>弟弟</b> młodszy, <b>姐姐</b> starsza siostra, <b>妹妹</b> młodsza.', words: ['爷爷', '奶奶', '爸爸', '妈妈', '哥哥', '姐姐', '弟弟', '妹妹', '儿子', '女儿'] },
     { kind: 'list', words: ['丈夫', '妻子', '孩子', '家', '家人', '朋友'] },
     { kind: 'list', more: true, rule: 'Dziadkowie ze strony mamy to <b>外公</b> i <b>外婆</b> (外 = zewnętrzny), ze strony taty 爷爷 i 奶奶. Mąż i żona na co dzień to 老公 i 老婆. 阿姨 to ciocia, ale też każda starsza pani, a 叔叔 każdy starszy pan.', words: ['父母|rodzice', '老公|mąż (potocznie)', '老婆|żona (potocznie)', '外公|dziadek (od mamy)', '外婆|babcia (od mamy)', '叔叔|wujek', '阿姨|ciocia', '舅舅|wujek (brat mamy)', '姑姑|ciocia (siostra taty)', '孙子|wnuk', '亲戚|krewni', '男朋友|chłopak', '女朋友|dziewczyna', '兄弟姐妹|rodzeństwo', '宝宝|dzidziuś'] },
+    { kind: 'list', vulg: true, rule: 'Potocznie o rodzinie: 老妈 i 老爸 to „stara” i „stary” (z czułością), a 熊孩子 to niegrzeczny bachor.', words: ['老妈|stara, mama (pot.)', '老爸|stary, tata (pot.)', '老头|stary dziad (pot.)', '熊孩子|bachor', '小屁孩|gówniarz (pot.)'] },
   ] },
   { id: 'kierunki', name: 'Kierunki i miejsca', icon: '上', color: '#2f7a8a', blocks: [
     { kind: 'cross', rule: 'Kierunek + <b>边</b> = strona: 上边 na górze, 左边 po lewej. Strony świata: <b>东 南 西 北</b>.', words: ['上', '下', '左', '右', '前', '后', '里', '外', '东', '南', '西', '北'] },
@@ -151,10 +224,12 @@ export const TOPICS = [
   { id: 'jedzenie', name: 'Jedzenie', icon: '饭', color: '#a0522d', blocks: [
     { kind: 'list', rule: '<b>饭</b> to „posiłek”: 早饭 śniadanie, 午饭 obiad, 晚饭 kolacja.', words: ['饭', '早饭', '午饭', '晚饭', '米饭', '面条', '饺子', '包子', '面包', '鸡蛋', '肉', '鱼', '菜', '吃', '饿', '好吃', '餐厅'] },
     { kind: 'list', more: true, rule: '<b>点菜</b> = zamawiać (dosł. „wskazywać dania”), a <b>买单</b> = poproszę rachunek. 外卖 to jedzenie z dowozem. Smaki: 酸 kwaśny, 甜 słodki, 辣 ostry, 咸 słony. 吃饱了 = najadłem się.', words: ['炒饭|smażony ryż', '火锅|hot pot', '豆腐|tofu', '汤|zupa', '筷子|pałeczki', '碗|miska', '菜单|menu', '点菜|zamawiać', '买单|rachunek proszę', '外卖|jedzenie na dowóz', '夜宵|nocna przekąska', '酸|kwaśny', '甜|słodki', '辣|ostry', '咸|słony', '吃饱|najeść się'] },
+    { kind: 'list', vulg: true, rule: 'Dosadnie przy stole: <b>…死了</b> = jak cholera.', words: ['难吃死了|ohydne, paskudztwo', '饿死了|umieram z głodu', '撑死了|przeżarłem się', '吃货|żarłok (pot.)'] },
   ] },
   { id: 'picie', name: 'Picie', icon: '茶', color: '#3f8a6a', blocks: [
     { kind: 'list', rule: '<b>喝</b> = pić. Gdy chce się pić: 我渴了.', words: ['水', '茶', '咖啡', '牛奶', '果汁', '啤酒', '酒', '喝', '渴', '杯子'] },
     { kind: 'list', more: true, rule: 'Chińczycy często piją ciepłą wodę: <b>热水</b> albo <b>开水</b> (przegotowana). 干杯 = do dna, na zdrowie (dosł. „sucha szklanka”). Zamawiając 奶茶 możesz poprosić 少糖 (mniej cukru) i 去冰 (bez lodu).', words: ['奶茶|herbata z mlekiem (bubble tea)', '热水|ciepła woda', '开水|przegotowana woda', '冰水|woda z lodem', '矿泉水|woda mineralna', '豆浆|mleko sojowe', '可乐|cola', '饮料|napój', '干杯|na zdrowie', '喝醉|upić się', '瓶|butelka', '少糖|mniej cukru', '去冰|bez lodu'] },
+    { kind: 'list', vulg: true, rule: 'Picie po imprezie, potocznie.', words: ['喝高了|nawalony, wstawiony (pot.)', '喝断片|urwał mi się film', '酒鬼|pijak, ochlapus', '醉鬼|pijus'] },
   ] },
   { id: 'owoce', name: 'Owoce i warzywa', icon: '果', color: '#c0392b', blocks: [
     { kind: 'list', rule: '<b>果</b> = owoc: 水果 owoce, 苹果 jabłko, 果汁 sok.', words: ['水果', '苹果', '香蕉', '西瓜', '橙子', '草莓', '蔬菜', '西红柿'] },
@@ -164,16 +239,19 @@ export const TOPICS = [
     { kind: 'list', words: ['动物', '狗', '猫', '鸟', '鱼', '马', '牛', '羊', '鸡', '鹿', '熊猫', '老虎'] },
     { kind: 'list', adv: true, rule: 'Wiele nazw zwierząt zawiera „kategorię”: <b>鱼</b> (ryba) → 金鱼 złota rybka, ale też 鲸鱼 wieloryb; <b>鼠</b> (mysz) → 松鼠 wiewiórka („sosnowa mysz”) i 袋鼠 kangur („mysz z torbą”). Żyrafa 长颈鹿 to „jeleń z długą szyją”.', words: ['小猫|kotek', '小狗|piesek', '金鱼|złota rybka', '鸭子|kaczka', '鹅|gęś', '蝴蝶|motyl', '蜜蜂|pszczoła', '蜘蛛|pająk', '青蛙|żaba', '乌龟|żółw', '狐狸|lis', '狼|wilk', '松鼠|wiewiórka', '企鹅|pingwin', '海豚|delfin', '鲸鱼|wieloryb', '长颈鹿|żyrafa', '袋鼠|kangur'] },
     { kind: 'list', more: true, rule: 'Chiński zodiak to <b>生肖</b>: 鼠 牛 虎 兔 龙 蛇 马 羊 猴 鸡 狗 猪. „Jestem spod znaku smoka” = 我属龙. 老 przed zwierzęciem nie znaczy „stary”: 老虎 tygrys, 老鼠 mysz.', words: ['宠物|zwierzątko domowe', '兔子|królik', '猴子|małpa', '猪|świnia', '老鼠|mysz, szczur', '蛇|wąż', '龙|smok', '狮子|lew', '大象|słoń', '虫子|robak', '蚊子|komar', '生肖|znak zodiaku', '属|być spod znaku'] },
+    { kind: 'list', vulg: true, rule: 'Zwierzęta jako obelgi: 猪头 (świńska głowa) = tępak, 菜鸟 (ptaszek z warzyw) = lamus, nowicjusz.', words: ['猪头|tępak, baran (pot.)', '狗东西|gnida, kanalia (wulg.)', '菜鸟|lamus, żółtodziób (pot.)', '癞蛤蟆|ropucha, brzydal (obraźl.)'] },
   ] },
   { id: 'pogoda', name: 'Pogoda i pory roku', icon: '天', color: '#2f6a8a', blocks: [
     { kind: 'list', rule: 'Pora roku + <b>天</b>: 春天 wiosna, 夏天 lato, 秋天 jesień, 冬天 zima. „Pada deszcz” to dosłownie „spada deszcz”: 下雨.', words: ['春天', '夏天', '秋天', '冬天', '天气', '晴', '阴', '下雨', '下雪', '刮风', '冷', '热', '暖和', '凉快', '太阳', '雨', '雪', '风'] },
     { kind: 'list', more: true, rule: 'Temperatura: liczba + <b>度</b> = stopnie, 零下五度 = minus pięć. 多云 = pochmurno (dosł. „dużo chmur”), 雾霾 = smog. Pogodę sprawdzasz w 天气预报.', words: ['多云|pochmurno', '雾霾|smog', '打雷|grzmi', '台风|tajfun', '温度|temperatura', '度|stopień', '零下|poniżej zera', '天气预报|prognoza pogody', '闷热|parno', '潮湿|wilgotno', '干燥|sucho', '雨伞|parasol', '季节|pora roku'] },
+    { kind: 'list', vulg: true, rule: 'Narzekanie na pogodę: …死了 = jak cholera, 鬼 = „cholerny”.', words: ['热死了|gorąco jak cholera', '冷死了|zimno jak cholera', '鬼天气|psia pogoda, cholerna pogoda'] },
   ] },
   { id: 'cialo', name: 'Ciało', icon: '身', color: '#a35a6a', blocks: [
     { kind: 'list', words: ['身体', '头', '头发', '脸', '眼睛', '耳朵', '鼻子', '嘴', '手', '脚', '腿', '肚子', '心'] },
     { kind: 'list', adv: true, rule: 'Twarz to <b>脸</b>. W rozmowach o urodzie często padają <b>双眼皮</b> (podwójna powieka), 高鼻梁 (wysoki nos) i 小脸 (mała twarz, komplement). 嘴 to usta, a same wargi to 嘴唇.', words: ['额头|czoło', '睫毛|rzęsy', '眼皮|powieka', '双眼皮|podwójna powieka', '鼻梁|grzbiet nosa', '脸颊|policzek', '嘴唇|wargi', '牙齿|zęby', '舌头|język', '下巴|podbródek', '胡子|zarost, broda', '酒窝|dołeczek', '痘痘|pryszcz', '雀斑|piegi'] },
     { kind: 'list', adv: true, rule: '<b>心</b> to serce w sensie uczuć (开心 = wesoły), a narząd to <b>心脏</b>. Kość to 骨头, a palce u nóg to dosłownie „palce stóp”: 脚趾.', words: ['胸|klatka piersiowa', '屁股|pupa', '膝盖|kolano', '手腕|nadgarstek', '指甲|paznokieć', '脚趾|palec u nogi', '骨头|kość', '肌肉|mięśnie', '血|krew', '心脏|serce (narząd)'] },
     { kind: 'list', more: true, rule: 'Co boli = część ciała + <b>疼</b>: 头疼 boli głowa, 肚子疼 boli brzuch, 嗓子疼 boli gardło. 感冒 = przeziębienie, 发烧 = gorączka.', words: ['脖子|szyja', '肩膀|ramię (bark)', '胳膊|ręka (ramię)', '手指|palec', '牙|ząb', '嗓子|gardło', '背|plecy', '腰|talia', '皮肤|skóra', '眉毛|brew', '疼|boleć', '头疼|ból głowy', '感冒|przeziębienie', '发烧|gorączka'] },
+    { kind: 'list', vulg: true, rule: 'Potocznie i dosadnie. 屁股 to neutralna „pupa”, a 腚 (na północy) to bardziej „dupa”. Najmocniejsze są 鸡巴 i 屌: używaj tylko wśród swoich. 屌 w slangu znaczy też „zajebisty”: 太屌了!', words: ['腚|dupa (pot.)', '屁股蛋|półdupki, pośladki (pot.)', '奶子|cycki (wulg.)', '鸡巴|chuj (wulg.)', '屌|chuj (wulg.); zajebisty (slang)', '蛋蛋|jajka, jaja (pot.)', '放屁|pierdnąć; gówno prawda! (pot.)', '拉屎|srać (wulg.)', '撒尿|szczać, sikać (pot.)', '屎|gówno (wulg.)', '鼻屎|glut, smark', '秃头|łysol (pot.)'] },
   ] },
   { id: 'ubrania', name: 'Ubrania', icon: '衣', color: '#6a4a8a', blocks: [
     { kind: 'list', rule: '<b>穿</b> = zakładać ubrania i buty. Czapkę, okulary i biżuterię „nosi się” innym słowem: 戴.', words: ['衣服', '裤子', '裙子', '衬衫', '大衣', '鞋', '帽子', '袜子', '穿'] },
@@ -186,18 +264,22 @@ export const TOPICS = [
   { id: 'szkola', name: 'Szkoła i praca', icon: '学', color: '#2f4a8a', blocks: [
     { kind: 'list', rule: '<b>上</b> i <b>下</b> to też „zacząć” i „skończyć”: 上课 / 下课 lekcja, 上班 / 下班 praca.', words: ['学校', '老师', '学生', '同学', '上课', '下课', '考试', '作业', '书', '笔', '工作', '公司', '医生', '上班', '下班'] },
     { kind: 'list', more: true, rule: '<b>复习</b> = powtarzać przed testem, <b>预习</b> = przygotować się przed lekcją. W pracy: 加班 = nadgodziny, 请假 = wziąć wolne, 老板 = szef, 同事 = kolega z pracy, 开会 = mieć zebranie.', words: ['大学|uniwersytet', '中学|szkoła średnia', '小学|podstawówka', '专业|kierunek studiów', '毕业|skończyć szkołę', '成绩|oceny, wyniki', '复习|powtarzać materiał', '预习|przygotować się', '请假|wziąć wolne', '加班|nadgodziny', '老板|szef', '同事|kolega z pracy', '开会|mieć zebranie', '工资|pensja', '面试|rozmowa o pracę'] },
+    { kind: 'list', vulg: true, rule: 'Slang szkoły i pracy: 摸鱼 (dosł. „macać ryby”) = obijać się, 炒鱿鱼 (dosł. „smażyć kałamarnicę”) = wywalić z roboty.', words: ['学渣|nieuk, leser (pot.)', '学霸|kujon', '摸鱼|obijać się (pot.)', '炒鱿鱼|wywalić z roboty (pot.)', '打工人|harujący (o sobie, z ironią)'] },
   ] },
   { id: 'transport', name: 'Transport', icon: '车', color: '#4a5a6a', blocks: [
     { kind: 'list', rule: 'Pojazdem się „siedzi”: <b>坐</b> 飞机 lecieć samolotem, 坐火车 jechać pociągiem. Ale samochód się prowadzi: <b>开车</b>.', words: ['车', '汽车', '出租车', '公共汽车', '地铁', '火车', '飞机', '自行车', '船', '开车', '坐', '走', '到', '机场', '站'] },
     { kind: 'list', more: true, rule: '<b>坐</b> = jechać czymś, w czym się siedzi (坐地铁, 坐飞机), a <b>骑</b> = jechać okrakiem (骑自行车, 骑马). 打车 = złapać taksówkę, 堵车 = korek. 高铁 to szybka kolej.', words: ['打车|złapać taksówkę', '高铁|szybka kolej', '堵车|korek', '换乘|przesiadka', '上车|wsiąść', '下车|wysiąść', '票|bilet', '司机|kierowca', '路|droga', '骑|jechać (okrakiem)', '地铁站|stacja metra', '停车场|parking', '加油站|stacja benzynowa', '共享单车|rower na minuty'] },
+    { kind: 'list', vulg: true, rule: 'W korku potocznie.', words: ['堵死了|zakorkowane na amen', '路怒|wściekłość za kierownicą'] },
   ] },
   { id: 'zakupy', name: 'Zakupy i pieniądze', icon: '钱', color: '#8a6a1f', blocks: [
     { kind: 'list', rule: '<b>块</b> mówi się na co dzień, <b>元</b> pisze się na cenach: 十块 = 十元 = 10 juanów.', words: ['买', '卖', '钱', '块', '元', '多少钱', '贵', '便宜', '付钱', '打折', '商店', '超市'] },
     { kind: 'list', more: true, rule: 'Na co dzień zamiast 元 mówi się 块, a <b>毛</b> = 1/10 juana: 三块五毛 = 3,50. 打八折 = 20% zniżki (płacisz 80%!). W Chinach płaci się telefonem: 扫码 = zeskanuj kod, 微信支付 i 支付宝.', words: ['毛|10 groszy (0,1 juana)', '现金|gotówka', '刷卡|płacić kartą', '扫码|zeskanować kod', '微信支付|WeChat Pay', '支付宝|Alipay', '网购|zakupy w sieci', '快递|kurier, paczka', '退货|zwrot towaru', '打八折|20% zniżki', '找钱|wydać resztę', '优惠|promocja', '便宜点|taniej proszę'] },
+    { kind: 'list', vulg: true, rule: 'Pieniądze potocznie: 剁手 (dosł. „obciąć sobie ręce”) mówi się po zbyt dużych zakupach.', words: ['穷光蛋|golec, bez grosza (pot.)', '坑|naciągać, oszukiwać (pot.)', '宰人|zdzierać z klientów (pot.)', '剁手|za dużo wydałem! (pot.)', '败家|przepuszczać kasę (pot.)'] },
   ] },
   { id: 'emocje', name: 'Emocje i samopoczucie', icon: '心', color: '#a33a62', blocks: [
     { kind: 'list', words: ['高兴', '快乐', '开心', '难过', '生气', '着急', '害怕', '累', '忙', '喜欢', '爱', '觉得'] },
     { kind: 'list', more: true, rule: '<b>想</b> to „myśleć” i „chcieć”, ale też „tęsknić”: 我想你 = tęsknię za tobą. 不好意思 = sorry, głupio mi. 加油 = dasz radę! (dosł. „dolej oliwy”). 舒服 = wygodnie; 不舒服 = źle się czuję.', words: ['舒服|wygodnie, dobrze', '不舒服|źle się czuję', '无聊|nudno', '紧张|zdenerwowany, spięty', '担心|martwić się', '失望|rozczarowany', '激动|podekscytowany', '感动|wzruszony', '后悔|żałować', '讨厌|nie znosić', '想你|tęsknię za tobą', '心情|nastrój', '不好意思|sorry, głupio mi', '没关系|nic nie szkodzi', '加油|dasz radę!'] },
+    { kind: 'list', vulg: true, rule: 'Od łagodnych do bardzo mocnych. <b>…死了</b> to wzmacniacz „jak cholera”: 烦死了 = wkurza mnie to strasznie. 靠 i 我靠 to łagodne „kurde / o kurwa”, 卧槽 to zdziwione „o kurwa!”, a 他妈的 i 操 to mocne przekleństwa. 傻逼 jest bardzo obraźliwe.', words: ['气死我了|wkurwia mnie to! (pot.)', '火大|wkurzony (pot.)', '发火|wściec się, wybuchnąć', '抓狂|dostać szału', '烦死了|wkurza mnie to strasznie', '受够了|mam dość', '郁闷|zdołowany, wkurzony', '崩溃|załamka, jestem rozwalony', '无语|brak słów (zażenowanie)', '丢人|obciach', '爽|zajebiście! (pot.)', '牛逼|zajebisty (wulg.)', '装逼|szpanować, zgrywać się (wulg.)', '靠|kurde!, kurwa! (pot.)', '我靠|o kurwa, ja pierdolę (pot.)', '卧槽|o kurwa! (wulg., zdziwienie)', '妈的|kurwa (wulg.)', '他妈的|kurwa mać (wulg.)', '操|kurwa, pierdolić (bardzo wulg.)', '滚|spierdalaj (wulg.)', '滚蛋|wypierdalaj, spadaj (wulg.)', '闭嘴|zamknij się, stul pysk', '去死|zdychaj, idź do diabła (wulg.)', '白痴|idiota', '神经病|świr, pojeb (pot.)', '混蛋|drań, gnój (wulg.)', '王八蛋|skurwysyn (wulg.)', '傻逼|debil, chuj (bardzo wulg.)'] },
   ] },
   { id: 'pytania', name: 'Pytania', icon: '吗', color: '#4a2f8a', blocks: [
     { kind: 'list', rule: 'Pytajnik stoi tam, gdzie będzie odpowiedź: 你是<b>谁</b>? → 我是 Kuba. Na „tak/nie” wystarczy <b>吗</b> na końcu zdania.', words: ['谁', '什么', '哪', '哪儿', '哪里', '几', '多少', '怎么', '怎么样', '为什么', '什么时候', '吗', '呢'] },
@@ -207,7 +289,8 @@ export const TOPICS = [
 export const BY_TOPIC = new Map(TOPICS.map((t) => [t.id, t]));
 // Słowo w temacie może mieć własną etykietę: '天|dzień' (znaczenie pasujące do tematu zamiast pierwszego słownikowego).
 export const splitTW = (s) => { const [w, label] = s.split('|'); return { w, label: label || null }; };
-export const topicWords = (t) => [...new Set(t.blocks.flatMap((b) => b.words.map((s) => splitTW(s).w)))];
+// Bez bloków „Mocniej” (wulgarne): nie liczą się do postępu tematu ani do quizów.
+export const topicWords = (t) => [...new Set(t.blocks.filter((b) => !b.vulg).flatMap((b) => b.words.map((s) => splitTW(s).w)))];
 
 // Wpis słowa: { w, pinyin, pl, en, char: true dla pojedynczego znaku z bazy }.
 export function entryOf(w) {
@@ -237,7 +320,7 @@ export function weeklyTopic(wk) {
 // Talia quizu tygodnia: najpierw odblokowane słowa tematu, potem pozostałe (bez słów spoza listy znaków), maks. 12.
 // Ten sam zestaw dla obojga (losowanie z ziarnem tygodnia), tylko z podstawowych bloków tematu (bez „Częste i trudniejsze” i bloków adv).
 export function weeklyWords(t, wk = '') {
-  const base = [...new Set(t.blocks.filter((b) => !b.more && !b.adv).flatMap((b) => b.words.map((s) => splitTW(s).w)))].filter((w) => !isExtraWord(w));
+  const base = [...new Set(t.blocks.filter((b) => !b.more && !b.adv && !b.vulg).flatMap((b) => b.words.map((s) => splitTW(s).w)))].filter((w) => !isExtraWord(w));
   let s = [...wk].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7);
   const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
   return base.map((w) => [rnd(), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 12);

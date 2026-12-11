@@ -2101,3 +2101,6 @@ body.in-story { overflow: hidden; }
 .zx-lh { display: flex; align-items: center; gap: 10px; }
 .zx-lh .t-more { flex: 1; }
 .zx-lh .chip { margin-top: 18px; }
+/* Blok „Mocniej” w tematach: słowa potoczne i wulgarne */
+.t-vulg .t-more { color: #e0645a; }
+.t-vulg .t-rule { border-left: 3px solid #e0645a; padding-left: 10px; }

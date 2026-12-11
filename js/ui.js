@@ -1048,7 +1048,7 @@ function topicBlock(b) {
   } else {
     body = `<div class="tl-grid c4">${ws.map((w) => tw(w)).join('')}</div>`;
   }
-  return `<div class="t-blk">${b.more ? '<h3 class="t-more">Częste i trudniejsze</h3>' : ''}${b.rule ? `<p class="t-rule">${richRule(b.rule)}</p>` : ''}${body}</div>`;
+  return `<div class="t-blk${b.vulg ? ' t-vulg' : ''}">${b.more ? '<h3 class="t-more">Częste i trudniejsze</h3>' : b.vulg ? '<h3 class="t-more">Mocniej: potocznie i wulgarnie</h3>' : ''}${b.rule ? `<p class="t-rule">${richRule(b.rule)}</p>` : ''}${body}</div>`;
 }
 export function topicsView(ui) {
   const t = ui.topicId && BY_TOPIC.get(ui.topicId);
