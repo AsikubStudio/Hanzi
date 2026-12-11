@@ -9,7 +9,7 @@ import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardW
 import { search } from './search.js';
 import { PARTS, FAMS, ORIG, USES } from './family.js';
 import { canRecord, template, TONE_TIPS } from './voice.js';
-import { splitZh, wordInfo, newCount, canTranslate } from './zdania.js';
+import { splitZh, wordInfo, newCount, canTranslate, charPys } from './zdania.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
 import { wordsWith, searchWords, BY_WORD } from './words.js';
 import { PASS } from './write.js';
@@ -920,9 +920,16 @@ export function drawerHTML(active, fresh = {}) {
 
 // ——— Zdania: polski → chiński, znane / trudne / nowe ———
 // Zdanie po chińsku w schemacie A: znane zwykłe, trudne różowe, nowe wyszarzone; każde słowo da się tapnąć.
-export function zhMarkHTML(zh, key, tip = -1) {
-  return splitZh(zh).map((x, i) => (x.p ? `<span class="zx-p">${esc(x.t)}</span>`
-    : `<button class="zx-w ${x.s}${i === tip ? ' on' : ''}" type="button" data-act="zx-tip" data-k="${esc(key)}" data-i="${i}" lang="zh">${esc(x.t)}</button>`)).join('');
+// Z pinyinem (py): pod każdym znakiem jego sylaba; przy trudnych różowa, przy znanych i nowych szara.
+export function zhMarkHTML(zh, key, tip = -1, py = false) {
+  const out = [];
+  splitZh(zh).forEach((x, i) => {
+    // Interpunkcja trzyma się poprzedniego słowa, żeby „。” nie spadał sam do nowej linii.
+    if (x.p) { const p = `<span class="zx-p">${esc(x.t)}</span>`; if (out.length) out[out.length - 1] = `<span class="zx-g">${out[out.length - 1]}${p}</span>`; else out.push(p); return; }
+    const inner = py ? (() => { const s = charPys(x.t); return [...x.t].map((h, k) => `<span class="zx-c"><span class="zx-h">${esc(h)}</span><small>${esc(s[k] || '')}</small></span>`).join(''); })() : esc(x.t);
+    out.push(`<button class="zx-w ${x.s}${i === tip ? ' on' : ''}" type="button" data-act="zx-tip" data-k="${esc(key)}" data-i="${i}" lang="zh">${inner}</button>`);
+  });
+  return out.join('');
 }
 function zxTipHTML(zh, i) {
   const x = splitZh(zh)[i];
@@ -938,8 +945,7 @@ function zxTipHTML(zh, i) {
 export function sentencesView(ui, SX, list) {
   const res = SX.zh ? `<section class="zx-res" aria-live="polite">
       <p class="zx-pl">${esc(SX.pl)}</p>
-      <p class="zx-zh">${zhMarkHTML(SX.zh, 'cur', SX.tipK === 'cur' ? SX.tip : -1)}</p>
-      ${SX.py ? `<p class="zx-py">${esc(splitZh(SX.zh).filter((x) => !x.p).map((x) => wordInfo(x.t).py).join(' '))}</p>` : ''}
+      <p class="zx-zh${SX.py ? ' py' : ''}">${zhMarkHTML(SX.zh, 'cur', SX.tipK === 'cur' ? SX.tip : -1, SX.py)}</p>
       <div class="zx-row"><button class="chip${SX.py ? ' on' : ''}" type="button" data-act="zx-py">Pinyin</button>${speakBtn(SX.zh)}<span class="zx-leg"><i class="k"></i>znasz <i class="h"></i>trudne <i class="n"></i>nowe</span></div>
       ${SX.tipK === 'cur' ? zxTipHTML(SX.zh, SX.tip) : ''}
       ${SX.saved ? '<p class="muted zx-ok">Zapisane w Twoich zdaniach.</p>' : '<button class="btn primary zx-save" type="button" data-act="zx-save">Zapisz zdanie</button>'}
@@ -947,7 +953,7 @@ export function sentencesView(ui, SX, list) {
   const cards = list.map((x) => {
     const n = newCount(x.zh);
     const hd = splitZh(x.zh).filter((y) => !y.p && y.s === 'h').length;
-    return `<article class="zx-card"><p class="zx-zh sm">${zhMarkHTML(x.zh, x.id, SX.tipK === x.id ? SX.tip : -1)}</p><p class="zx-pl">${esc(x.pl)}</p>
+    return `<article class="zx-card"><p class="zx-zh sm${SX.py ? ' py' : ''}">${zhMarkHTML(x.zh, x.id, SX.tipK === x.id ? SX.tip : -1, SX.py)}</p><p class="zx-pl">${esc(x.pl)}</p>
       ${SX.tipK === x.id ? zxTipHTML(x.zh, SX.tip) : ''}
       <div class="zx-meta">${n ? `<span><b>${n}</b> ${n === 1 ? 'nowe słowo' : n < 5 ? 'nowe słowa' : 'nowych słów'}${hd ? ` · ${hd} w trudnych` : ''}</span>` : hd ? `<span>${hd} w trudnych, reszta znana</span>` : '<span>Wszystko znasz ✓</span>'}
         <span class="zx-acts">${speakBtn(x.zh)}${n ? `<button class="chip" type="button" data-act="zx-learn" data-id="${esc(x.id)}">Dodaj do nauki</button>` : ''}<button class="chip zx-del" type="button" data-act="zx-del" data-id="${esc(x.id)}" aria-label="Usuń zdanie">✕</button></span></div></article>`;

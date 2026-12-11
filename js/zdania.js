@@ -4,6 +4,34 @@ import { TRANSLATE_URL } from './config.js';
 import { BY_HANZI } from './data.js';
 import { BY_WORD } from './words.js';
 import { getSyncCode, isKnown, isHard, isHardWord } from './store.js';
+import { wordSyllables } from './pinyin.js';
+
+// Pinyin wszystkich ~9500 znaków (Make Me a Hanzi), wczytywany przy pierwszym wejściu do Zdań: także dla znaków spoza bazy.
+let PY = null, pyLoad = null;
+export const pinyinReady = () => Boolean(PY);
+export function loadPinyin() {
+  if (PY) return Promise.resolve(false);
+  return (pyLoad ||= fetch('dict/pinyin.json').then((r) => r.json()).then((d) => { PY = d; return true; }).catch(() => { pyLoad = null; return false; }));
+}
+const first = (p) => String(p || '').split(/[;,]/)[0].trim();
+export const charPy = (h) => first(BY_HANZI.get(h)?.pinyin) || first(BY_WORD.get(h)?.pinyin) || PY?.[h] || '';
+// Sylaby słowa ze znakami tonów, jedna na znak (z bazy słów w kontekście, inaczej znak po znaku).
+export function charPys(w) {
+  const chars = [...w];
+  const x = chars.length > 1 && BY_WORD.get(w);
+  if (x) {
+    const low = String(x.pinyin || '').toLowerCase();
+    const list = wordSyllables(w, low);
+    if (list && list.length === chars.length) {
+      const groups = [];
+      for (const ch of low.replace(/['’\s-]/g, '').normalize('NFD')) { if (/[\u0300-\u036f]/.test(ch) && groups.length) groups[groups.length - 1] += ch; else if (/[a-z]/.test(ch)) groups.push(ch); }
+      let i = 0;
+      const out = list.map(({ s }) => { const g = groups.slice(i, i + s.length).join('').normalize('NFC'); i += s.length; return g; });
+      if (out.every(Boolean)) return out;
+    }
+  }
+  return chars.map((h) => (isHan(h) ? charPy(h) || '?' : ''));
+}
 
 const isHan = (c) => /\p{Script=Han}/u.test(c);
 
@@ -40,8 +68,7 @@ export function wordInfo(w) {
   if (x) return { py: x.pinyin, pl: x.pl, word: true, inDb: true };
   const c = BY_HANZI.get(w);
   if (c) return { py: c.pinyin.split(/[;,]/)[0].trim(), pl: c.pl, word: false, inDb: true };
-  const py = [...w].map((h) => (BY_HANZI.get(h)?.pinyin || BY_WORD.get(h)?.pinyin || '?').split(/[;,]/)[0].trim()).join(' ');
-  return { py, pl: '', word: false, inDb: false };
+  return { py: charPys(w).join(' '), pl: '', word: false, inDb: false };
 }
 
 export const newCount = (zh) => splitZh(zh).filter((x) => !x.p && x.s === 'n').length;

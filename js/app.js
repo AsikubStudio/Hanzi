@@ -22,7 +22,7 @@ import { analyze, score, sandhi, record, playSamples, voiceRef, addVoiceRef } fr
 import { wordTones } from './wordlearn.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish, showNames } from './fx.js';
 import { CNAMES } from './names.js';
-import { translate, readPhoto, splitZh } from './zdania.js';
+import { translate, readPhoto, splitZh, loadPinyin, pinyinReady } from './zdania.js';
 import { sentenceDeck, gradeTranslation, iPlusDeck } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
@@ -102,7 +102,7 @@ function render({ keepScroll = false } = {}) {
   if (ui.tab === 'topics') markSeen('topics');
   if (ui.tab === 'grammar') markSeen('grammar');
   if (ui.tab === 'books') markSeen('books');
-  if (ui.tab === 'sentences') markSeen('sentences');
+  if (ui.tab === 'sentences') { markSeen('sentences'); if (!pinyinReady()) loadPinyin().then((ok) => { if (ok && ui.tab === 'sentences') render({ keepScroll: true }); }); }
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
   armIgnite();
@@ -123,7 +123,7 @@ function celebrate() {
     setCel({ cnames: true });
     const ids = PROFILE_IDS.filter((id) => CNAMES[id]);
     const list = ids.map((id) => ({ who: profileInfo(id).name, ...CNAMES[id] }));
-    return showNames(list, ids.indexOf(me), celebrateLater, () => { const x = BY_WORD.get(CNAMES[me].w); if (x) { openSheet(wordSheetView(x)); sayOnce(x.w); } });
+    return showNames(list, ids.indexOf(me), celebrateLater, () => { const x = BY_WORD.get(CNAMES[me].w); if (x) openWord(x, true); });
   }
   const pu = takePunish();
   if (pu && PROFILE_IDS.includes(pu.from)) return showPunish(profileInfo(pu.from).name, avatarHTML(pu.from, 'md'), BY_TOPIC.get(pu.topic)?.name || 'temat tygodnia', pu.text, celebrateLater);
@@ -474,9 +474,20 @@ vv?.addEventListener('resize', fitViewport);
 vv?.addEventListener('scroll', fitViewport);
 sheetEl.addEventListener('focusin', () => setTimeout(fitViewport, 50));
 
-function openSheet(html) {
-  if (sheetEl.hidden) lastFocus = document.activeElement;
+// Historia arkuszy: karta otwarta z innej karty (np. 月 z 一月) zapamiętuje poprzednią, a strzałka ‹ w lewym górnym rogu do niej wraca.
+let SH_CUR = null, SH_STACK = [], SH_BACK = false;
+const nav = (key, label, fn) => ({ key, label, fn });
+function openSheet(html, at = null) {
+  if (sheetEl.hidden) { lastFocus = document.activeElement; SH_STACK = []; SH_CUR = null; }
+  if (at && SH_CUR && SH_CUR.key !== at.key && !SH_BACK) SH_STACK = [...SH_STACK.filter((x) => x.key !== at.key), SH_CUR].slice(-12);
+  SH_CUR = at;
   sheetEl.innerHTML = html;
+  const prev = at && SH_STACK[SH_STACK.length - 1];
+  const box = sheetEl.querySelector('.sheet');
+  if (prev && box) {
+    box.querySelector('.fam-pill.back')?.closest('.fam-row')?.remove(); // własny „‹ Karta” zastępuje strzałka
+    box.insertAdjacentHTML('afterbegin', `<button class="sheet-back" type="button" data-act="sheet-back" aria-label="Wróć do: ${prev.label.replace(/[<>&"]/g, '')}">‹ <span lang="zh">${prev.label.replace(/[<>&"]/g, '')}</span></button>`);
+  }
   markDialog();
   sheetEl.hidden = false;
   fitViewport();
@@ -627,6 +638,7 @@ function redrawImport() {
 }
 
 function closeSheet() {
+  SH_STACK = []; SH_CUR = null;
   sheetEl.classList.remove('open');
   setTimeout(() => { if (!sheetEl.classList.contains('open')) { sheetEl.hidden = true; sheetEl.innerHTML = ''; watchUnlock(); armIgnite(); celebrate(); reloadIfIdle(); } }, 180);
   lastFocus?.focus?.({ preventScroll: true });
@@ -762,16 +774,26 @@ function openFamily(h, say = false) {
   if (!html) return;
   const st = sheetEl.querySelector('.sheet')?.scrollTop || 0;
   const same = sheetEl.querySelector('.sheet-fam');
-  openSheet(html);
+  openSheet(html, nav(`f:${h}`, h, () => openFamily(h)));
   if (same) { const s = sheetEl.querySelector('.sheet'); if (s) s.scrollTop = st; }
   if (say) sayOnce(h);
   for (const el of sheetEl.querySelectorAll('[data-fg]')) mountPartsGlyph(el, el.dataset.fg, el.dataset.mask ?? (PARTS[el.dataset.fg]?.[3] || ''), el.dataset.mask !== undefined);
 }
 
+function openVoice(v) {
+  VOICE = { v, ctx: 'sheet' };
+  openSheet(voiceSheetView(v), nav(`v:${v.text}`, v.text, () => openVoice(v)));
+}
+
+function openWord(x, say = false) {
+  openSheet(wordSheetView(x), nav(`w:${x.w}`, x.w, () => openWord(x)));
+  if (say) sayOnce(x.w);
+}
+
 function openChar(h, say = false) {
   const c = BY_HANZI.get(h);
   if (!c) return;
-  openSheet(sheetView(c));
+  openSheet(sheetView(c), nav(`c:${h}`, h, () => openChar(h)));
   if (say) sayOnce(h);
   const box = sheetEl.querySelector('.stroke-box');
   if (box) {
@@ -1392,7 +1414,7 @@ const afterToggle = (h, msg) => {
 
 const ACTIONS = {
   open: (el) => openChar(el.dataset.h, true),
-  'open-word': (el) => { const x = BY_WORD.get(el.dataset.w); if (x) { openSheet(wordSheetView(x)); sayOnce(x.w); } },
+  'open-word': (el) => { const x = BY_WORD.get(el.dataset.w); if (x) openWord(x, true); },
   'toggle-hard-word': (el) => {
     const x = BY_WORD.get(el.dataset.w);
     if (!x) return;
@@ -1656,6 +1678,7 @@ const ACTIONS = {
   // Trening jednego znaku z karty: okienko z trybem i liczbą (ostatni wybór zapamiętany na tym telefonie).
   'solo-open': (el) => { SOLO.h = el.dataset.h; drawSolo(); },
   // ——— Rodziny dźwiękowe ———
+  'sheet-back': () => { const prev = SH_STACK.pop(); if (!prev) return; SH_BACK = true; try { prev.fn(); } finally { SH_BACK = false; } },
   'fam-open': (el) => openFamily(el.dataset.h),
   // ——— Zdania ———
   'zx-tip': (el) => {
@@ -1683,8 +1706,8 @@ const ACTIONS = {
     render({ keepScroll: true });
     toast(n ? `Dodane do trudnych: ${n}.` : 'Tych słów nie ma jeszcze w bazie, więc nie da się ich dodać.');
   },
-  'voice-open': (el) => { const v = voiceItem(el.dataset.t); if (!v) return toast('Dla tego słowa nie ma jeszcze wzorca tonów.'); VOICE = { v, ctx: 'sheet' }; openSheet(voiceSheetView(v)); },
-  'voice-back': (el) => { const t = el.dataset.t; if (BY_HANZI.has(t)) openChar(t); else { const x = BY_WORD.get(t); if (x) openSheet(wordSheetView(x)); } },
+  'voice-open': (el) => { const v = voiceItem(el.dataset.t); if (!v) return toast('Dla tego słowa nie ma jeszcze wzorca tonów.'); openVoice(v); },
+  'voice-back': (el) => { const t = el.dataset.t; if (BY_HANZI.has(t)) openChar(t); else { const x = BY_WORD.get(t); if (x) openWord(x); } },
   'voice-rec': () => voiceRecord(),
   'voice-ref': (el) => { if (canSpeak) speak(el.dataset.t, 0.7); },
   'voice-me': () => { if (VOICE?.rec) playSamples(VOICE.rec); else if (Q?.vrec) playSamples(Q.vrec); },
@@ -1725,15 +1748,14 @@ const ACTIONS = {
     const e = entryOf(w);
     if (!e) return;
     if (e.char) return openChar(w, true);
-    openSheet(wordSheetView(e));
-    sayOnce(w);
+    openWord(e, true);
   },
   // ——— Książki ———
   'book-word': (el) => {
     const w = el.dataset.w; const e = entryOf(w);
     if (!e) return;
     if (e.char) return openChar(w, true);
-    openSheet(wordSheetView(e)); sayOnce(w);
+    openWord(e, true);
   },
   'book-py': () => { const order = ['unk', 'all', 'none']; const m = order[(order.indexOf(bookPyMode()) + 1) % 3]; try { localStorage.setItem('bothanzi:bookpy', m); } catch { /* brak */ } render({ keepScroll: true }); toast(m === 'all' ? 'Pinyin nad wszystkimi słowami' : m === 'none' ? 'Pinyin ukryty' : 'Pinyin nad nieznanymi słowami'); },
   'book-tr': () => { ui.bookTr = !ui.bookTr; render({ keepScroll: true }); },
@@ -1765,7 +1787,7 @@ const ACTIONS = {
   'gram-word': (el) => {
     const t = el.dataset.t;
     const e = entryOf(t);
-    if (e) { if (e.char) return openChar(t, true); openSheet(wordSheetView(e)); return sayOnce(t); }
+    if (e) { if (e.char) return openChar(t, true); return openWord(e, true); }
     openSheet(gramWordSheet(t));
   },
   'gram-hl': (el) => {
