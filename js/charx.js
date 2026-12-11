@@ -231,5 +231,13 @@ export const CHARX = [["夜","yè","night, dark","noc",2],
 ["扯","chě","to rip, to tear","ciągnąć, gadać bzdury",7],
 ["淡","dàn","watery, dilute","bez smaku, słaby",4],
 ["吹","chuī","to blow, to puff","dmuchać; przechwalać się",2],
-["谱","pǔ","chart, list, table","nuty, schemat; (w 靠谱) sensowny",7]];
+["谱","pǔ","chart, list, table","nuty, schemat; (w 靠谱) sensowny",7],
+["娘","niáng","mother","matka (dawniej, pot.)",7],
+["犊","dú","calf","cielę",0],
+["煞","shà","demon, fiend","bardzo; złowrogi",0],
+["蠢","chǔn","to wriggle","głupi, tępy",7],
+["逗","dòu","to entice, to tempt","rozśmieszać, drażnić",7],
+["娃","wá","baby","dziecko, bobas",6],
+["扑","pū","to attack, to beat, to hit, to strike","rzucić się, upaść",6],
+["锤","chuí","hammer","młotek",7]];
 for (const [w, pinyin, en, pl, hsk] of CHARX) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, en, pl, hsk, topic: true });
