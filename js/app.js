@@ -28,7 +28,7 @@ import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
 import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
 import {
-  familySheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  familySheetView, originSheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -745,14 +745,14 @@ function drawSpeak(tmp = null) {
 }
 
 function openFamily(h, say = false) {
-  const html = familySheetView(h);
+  const html = familySheetView(h) || originSheetView(h);
   if (!html) return;
   const st = sheetEl.querySelector('.sheet')?.scrollTop || 0;
   const same = sheetEl.querySelector('.sheet-fam');
   openSheet(html);
   if (same) { const s = sheetEl.querySelector('.sheet'); if (s) s.scrollTop = st; }
   if (say) sayOnce(h);
-  for (const el of sheetEl.querySelectorAll('[data-fg]')) mountPartsGlyph(el, el.dataset.fg, PARTS[el.dataset.fg]?.[3] || '');
+  for (const el of sheetEl.querySelectorAll('[data-fg]')) mountPartsGlyph(el, el.dataset.fg, el.dataset.mask ?? (PARTS[el.dataset.fg]?.[3] || ''), el.dataset.mask !== undefined);
 }
 
 function openChar(h, say = false) {

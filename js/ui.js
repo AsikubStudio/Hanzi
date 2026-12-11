@@ -7,7 +7,7 @@ import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTe
 import { masteredByAll, noteOf, knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST, hintSentToday, stuckPeer, activeHint } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
 import { search } from './search.js';
-import { PARTS, FAMS } from './family.js';
+import { PARTS, FAMS, ORIG, USES } from './family.js';
 import { canRecord, template, TONE_TIPS } from './voice.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
 import { wordsWith, searchWords, BY_WORD } from './words.js';
@@ -1555,8 +1555,12 @@ export function sheetView(c) {
 // ——— Rodziny dźwiękowe: część znaczeniowa + część wymowy, znaki o tej samej części wymowy ———
 export const famOf = (h) => (PARTS[h] ? PARTS[h][2] : FAMS[h] && BY_HANZI.has(h) ? h : null);
 export const famMembers = (f) => (FAMS[f] ? FAMS[f][2] : []);
+// Znak bez części wymowy: historia, części w kolorach, znaki z tą samą częścią.
+const usesOf = (k, not) => (USES[k] || []).filter((x) => x !== not && BY_HANZI.has(x));
+export const hasOrigin = (h) => Boolean(ORIG[h] || usesOf(h, h).length >= 2);
 function famPillHTML(h) {
   const f = famOf(h);
+  if (!f && hasOrigin(h)) return `<div class="fam-row"><button class="fam-pill" type="button" data-act="fam-open" data-h="${esc(h)}">Skąd ten znak?</button></div>`;
   if (!f) return '';
   const n = famMembers(f).length;
   return `<div class="fam-row"><button class="fam-pill" type="button" data-act="fam-open" data-h="${esc(h)}" aria-label="Rodzina dźwiękowa ${esc(f)}: ${n} ${n === 1 ? 'znak' : n < 5 ? 'znaki' : 'znaków'}"><span lang="zh">${esc(f)}</span> Rodzina${n > 1 ? ` · ${n}` : ''}</button></div>`;
@@ -1599,10 +1603,40 @@ export function familySheetView(h) {
         <div><p class="fam-name"><span lang="zh">${esc(h)}</span> <b>${esc(py)}</b>${speakBtn(h)}</p><p class="muted">${esc(c.pl.split(/[;,]/).slice(0, 2).join(','))}</p></div></div>
       ${eq}
       <p class="fam-hint">${hint}</p>
+      ${ORIG[h]?.[0] ? `<p class="fam-story">${esc(ORIG[h][0])}</p>` : ''}
       <p class="fam-lb">Rodzina <span lang="zh">${esc(f)}</span> ${esc(fpy)} · ${ins.length} ${znakow(ins.length)} w bazie</p>
       <div class="fam-grid">${chips}</div>
       ${out}
       <div class="btn-col">${ins.length >= 2 && canSpeak ? `<button class="btn primary" type="button" data-act="fam-listen" data-f="${esc(f)}">Ćwicz rodzinę ze słuchu</button>` : ''}<button class="btn" type="button" data-act="close-sheet">Zamknij</button></div>
+    </section>`;
+}
+
+const famChip = (m, h) => {
+  const x = BY_HANZI.get(m);
+  if (!x) return '';
+  const mark = isHard(m) ? '<i class="fam-dot hard" aria-label="trudny"></i>' : isKnown(m) ? '<i class="fam-dot known" aria-label="znany"></i>' : '';
+  return `<button class="fam-ch${m === h ? ' on' : ''}" type="button" data-act="fam-pick" data-h="${esc(m)}" aria-pressed="${m === h}">${mark}<span class="fam-mini"><span class="fp-txt plain" lang="zh">${esc(m)}</span></span><b>${esc(firstPy(x.pinyin))}</b><small>${esc(x.pl.split(/[;,]/)[0])}</small></button>`;
+};
+export function originSheetView(h) {
+  const c = BY_HANZI.get(h);
+  if (!c || !hasOrigin(h)) return '';
+  const [story, comps, mask] = ORIG[h] || ['', [], ''];
+  const py = firstPy(c.pinyin);
+  const eq = comps.length >= 2 ? `<div class="fam-eq">${comps.map(([k, g], i) => `${i ? '<span class="fam-plus">+</span>' : ''}<div class="fam-part c${i}"><b lang="zh">${esc(k)}</b><span>${g ? esc(g) : '&nbsp;'}</span></div>`).join('')}</div>` : '';
+  // Znaki z tą samą częścią: najpierw te, w których ten znak jest częścią, potem dla każdej części.
+  const groups = [[h, usesOf(h, h)], ...comps.map(([k]) => [k, usesOf(k, h)])].filter(([, a]) => a.length);
+  const grid = groups.map(([k, a]) => `<p class="fam-lb">${k === h ? `Znaki, w których jest <span lang="zh">${esc(k)}</span>` : `Inne znaki z <span lang="zh">${esc(k)}</span>`}</p><div class="fam-grid">${a.slice(0, 6).map((m) => famChip(m, h)).join('')}</div>`).join('');
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-fam" role="dialog" aria-modal="true" aria-label="Skąd ten znak: ${esc(h)}">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="fam-row"><button class="fam-pill back" type="button" data-act="fam-back" data-h="${esc(h)}">‹ Karta <span lang="zh">${esc(h)}</span></button></div>
+      <h2>Skąd ten znak?</h2>
+      <div class="fam-top"><span class="fam-big" data-fg="${esc(h)}" data-mask="${esc(mask)}"><span class="fp-txt plain" lang="zh">${esc(h)}</span></span>
+        <div><p class="fam-name"><span lang="zh">${esc(h)}</span> <b>${esc(py)}</b>${speakBtn(h)}</p><p class="muted">${esc(c.pl.split(/[;,]/).slice(0, 2).join(','))}</p></div></div>
+      ${eq}
+      ${story ? `<p class="fam-story">${esc(story)}</p>` : ''}
+      ${grid}
+      <div class="btn-col"><button class="btn" type="button" data-act="close-sheet">Zamknij</button></div>
     </section>`;
 }
 

@@ -173,12 +173,12 @@ export async function mountWordStrokes(box, word) {
 
 // Znak pokolorowany na części (rodziny dźwiękowe): mask[i] = 's' (znaczenie), 'p' (wymowa), '-' (inna).
 // Bez danych kresek albo przy niepasującej masce zostaje zwykły znak (tekst) w kolorze części wymowy.
-export async function mountPartsGlyph(box, hanzi, mask) {
+export async function mountPartsGlyph(box, hanzi, mask, plain = false) {
   try {
     const d = await loadStrokes(hanzi);
     if (!box.isConnected) return;
     const ok = mask && mask.length === d.s.length;
-    const cls = (i) => (ok ? (mask[i] === 'p' ? 'fp-p' : mask[i] === 's' ? 'fp-s' : 'fp-o') : 'fp-p');
+    const cls = (i) => (!ok && plain ? 'fp-i' : ok ? (mask[i] === 'p' ? 'fp-p' : mask[i] === 's' ? 'fp-s' : /\d/.test(mask[i]) ? `fp-c${mask[i]}` : 'fp-o') : 'fp-p');
     box.innerHTML = `<svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="translate(0 900) scale(1 -1)">${d.s.map((p, i) => `<path class="${cls(i)}" d="${p}"/>`).join('')}</g></svg>`;
   } catch {
     if (box.isConnected) box.innerHTML = `<span class="fp-txt" lang="zh">${hanzi}</span>`;
