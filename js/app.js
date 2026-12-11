@@ -22,7 +22,7 @@ import { analyze, score, sandhi, record, playSamples, voiceRef, addVoiceRef } fr
 import { wordTones } from './wordlearn.js';
 import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish, showNames } from './fx.js';
 import { CNAMES } from './names.js';
-import { translate, readPhoto, splitZh, loadPinyin, pinyinReady } from './zdania.js';
+import { translate, readPhoto, splitZh, loadPinyin, pinyinReady, charPys } from './zdania.js';
 import { sentenceDeck, gradeTranslation, iPlusDeck } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
@@ -70,7 +70,7 @@ const ui = {
 };
 
 // Zdania: stan formularza i wyniku tłumaczenia (nie zapisuje się; zapisane zdania są w state.sents).
-const SX = { input: '', pl: '', zh: '', busy: false, err: '', py: false, tip: -1, tipK: null, saved: false, ocr: null };
+const SX = { input: '', pl: '', zh: '', busy: false, err: '', py: false, tip: -1, tipK: null, saved: false, ocr: null, dir: (() => { try { return localStorage.getItem('bothanzi:zxdir') === 'PL' ? 'PL' : 'ZH'; } catch { return 'ZH'; } })() };
 const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView, grammar: grammarView, books: booksView, sentences: (u) => sentencesView(u, SX, sentsList()) };
 
 // ——— Router ———
@@ -722,10 +722,16 @@ function voiceItem(text) {
   const c = BY_HANZI.get(text);
   if (c && [...text].length === 1) { const py = c.pinyin.split(/[;,]/)[0].trim(); return { text, pinyin: py, want: [toneOf(py)] }; }
   const x = BY_WORD.get(text) || entryOf(text);
-  if (!x) return null;
-  const tones = wordTones({ hanzi: text, pinyin: x.pinyin });
-  if (!tones.length || tones.length !== [...text].length) return null;
-  return { text, pinyin: x.pinyin, want: sandhi(tones, [...text]) };
+  if (x) {
+    const tones = wordTones({ hanzi: text, pinyin: x.pinyin });
+    if (tones.length && tones.length === [...text].length) return { text, pinyin: x.pinyin, want: sandhi(tones, [...text]) };
+  }
+  // Całe zdanie (zakładka Zdania): tony znak po znaku z podziału na słowa, bez interpunkcji.
+  const han = [...text].filter((h) => /\p{Script=Han}/u.test(h));
+  if (han.length < 2) return null;
+  const sy = splitZh(text).filter((w) => !w.p).flatMap((w) => charPys(w.t));
+  if (sy.length !== han.length || sy.some((p) => !p || p === '?')) return null;
+  return { text, pinyin: sy.join(' '), want: sandhi(sy.map((p) => toneOf(p)), han), sentence: true };
 }
 const VOICE_DEF = { asia: 200, kuba: 120 };
 async function voiceRecord() {
@@ -1689,6 +1695,7 @@ const ACTIONS = {
     if (w && !w.p && SX.tipK) sayOnce(w.t);
     render({ keepScroll: true });
   },
+  'zx-dir': (el) => { SX.dir = el.dataset.d === 'PL' ? 'PL' : 'ZH'; try { localStorage.setItem('bothanzi:zxdir', SX.dir); } catch { /* brak */ } SX.err = ''; render({ keepScroll: true }); },
   'zx-tip-close': () => { SX.tip = -1; SX.tipK = null; render({ keepScroll: true }); },
   'zx-py': () => { SX.py = !SX.py; render({ keepScroll: true }); },
   'zx-save': () => { if (!SX.zh) return; addSent(SX.pl, SX.zh); SX.saved = true; render({ keepScroll: true }); toast('Zapisane w Twoich zdaniach.'); },
@@ -1942,12 +1949,14 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'zx-form') {
     e.preventDefault();
-    const pl = String(new FormData(e.target).get('pl') || '').trim();
-    if (!pl) return toast('Wpisz zdanie po polsku.');
+    const txt = String(new FormData(e.target).get('pl') || '').trim();
+    const toPl = SX.dir === 'PL';
+    if (!txt) return toast(toPl ? 'Wklej tekst po chińsku.' : 'Wpisz zdanie po polsku.');
+    if (toPl && !/\p{Script=Han}/u.test(txt)) return toast('W tym kierunku wpisz tekst po chińsku.');
     if (SX.busy) return;
-    Object.assign(SX, { input: pl, busy: true, err: '', tip: -1, tipK: null });
+    Object.assign(SX, { input: txt, busy: true, err: '', tip: -1, tipK: null });
     render({ keepScroll: true });
-    translate(pl).then((zh) => { Object.assign(SX, { pl, zh, saved: false }); })
+    translate(txt, toPl ? 'PL' : 'ZH').then((out) => { Object.assign(SX, toPl ? { pl: out, zh: txt, saved: false } : { pl: txt, zh: out, saved: false }); })
       .catch((err) => { SX.err = err.message; })
       .finally(() => { SX.busy = false; if (ui.tab === 'sentences') render({ keepScroll: true }); });
     return;
@@ -2030,7 +2039,7 @@ document.addEventListener('change', async (e) => {
         SX.ocr = { p, msg };
         const now = Date.now();
         if (now - last > 250 && ui.tab === 'sentences') { last = now; const el = $('.zx-ocr'); if (el) el.innerHTML = `${msg} ${Math.round(p * 100)}%<i style="width:${Math.round(p * 100)}%"></i>`; }
-      });
+      }, SX.dir === 'PL' ? 'chi_sim' : 'pol');
       SX.input = text;
       toast('Sprawdź rozpoznany tekst i kliknij „Przetłumacz”.');
     } catch (err) { SX.err = err.message; }

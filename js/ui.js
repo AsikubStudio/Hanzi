@@ -946,7 +946,7 @@ export function sentencesView(ui, SX, list) {
   const res = SX.zh ? `<section class="zx-res" aria-live="polite">
       <p class="zx-pl">${esc(SX.pl)}</p>
       <p class="zx-zh${SX.py ? ' py' : ''}">${zhMarkHTML(SX.zh, 'cur', SX.tipK === 'cur' ? SX.tip : -1, SX.py)}</p>
-      <div class="zx-row"><button class="chip${SX.py ? ' on' : ''}" type="button" data-act="zx-py">Pinyin</button>${speakBtn(SX.zh)}<span class="zx-leg"><i class="k"></i>znasz <i class="h"></i>trudne <i class="n"></i>nowe</span></div>
+      <div class="zx-row"><button class="chip${SX.py ? ' on' : ''}" type="button" data-act="zx-py">Pinyin</button>${speakBtn(SX.zh)}${micBtn(SX.zh)}<span class="zx-leg"><i class="k"></i>znasz <i class="h"></i>trudne <i class="n"></i>nowe</span></div>
       ${SX.tipK === 'cur' ? zxTipHTML(SX.zh, SX.tip) : ''}
       ${SX.saved ? '<p class="muted zx-ok">Zapisane w Twoich zdaniach.</p>' : '<button class="btn primary zx-save" type="button" data-act="zx-save">Zapisz zdanie</button>'}
     </section>` : '';
@@ -956,14 +956,15 @@ export function sentencesView(ui, SX, list) {
     return `<article class="zx-card"><p class="zx-zh sm${SX.py ? ' py' : ''}">${zhMarkHTML(x.zh, x.id, SX.tipK === x.id ? SX.tip : -1, SX.py)}</p><p class="zx-pl">${esc(x.pl)}</p>
       ${SX.tipK === x.id ? zxTipHTML(x.zh, SX.tip) : ''}
       <div class="zx-meta">${n ? `<span><b>${n}</b> ${n === 1 ? 'nowe słowo' : n < 5 ? 'nowe słowa' : 'nowych słów'}${hd ? ` · ${hd} w trudnych` : ''}</span>` : hd ? `<span>${hd} w trudnych, reszta znana</span>` : '<span>Wszystko znasz ✓</span>'}
-        <span class="zx-acts">${speakBtn(x.zh)}${n ? `<button class="chip" type="button" data-act="zx-learn" data-id="${esc(x.id)}">Dodaj do nauki</button>` : ''}<button class="chip zx-del" type="button" data-act="zx-del" data-id="${esc(x.id)}" aria-label="Usuń zdanie">✕</button></span></div></article>`;
+        <span class="zx-acts">${speakBtn(x.zh)}${micBtn(x.zh)}${n ? `<button class="chip" type="button" data-act="zx-learn" data-id="${esc(x.id)}">Dodaj do nauki</button>` : ''}<button class="chip zx-del" type="button" data-act="zx-del" data-id="${esc(x.id)}" aria-label="Usuń zdanie">✕</button></span></div></article>`;
   }).join('');
   return `<section class="page zx-page">
     <h1 class="t-h">Zdania</h1>
-    <p class="muted zx-intro">Napisz albo sfotografuj polskie zdanie: przetłumaczę je na chiński i pokażę, które słowa już znasz.</p>
+    <div class="chips zx-dir" role="group" aria-label="Kierunek tłumaczenia"><button class="chip${SX.dir !== 'PL' ? ' on' : ''}" type="button" data-act="zx-dir" data-d="ZH">Polski → chiński</button><button class="chip${SX.dir === 'PL' ? ' on' : ''}" type="button" data-act="zx-dir" data-d="PL">Chiński → polski</button></div>
+    <p class="muted zx-intro">${SX.dir === 'PL' ? 'Wklej albo sfotografuj chiński tekst (np. wiadomość): przetłumaczę go na polski i pokażę, które słowa już znasz.' : 'Napisz albo sfotografuj polskie zdanie: przetłumaczę je na chiński i pokażę, które słowa już znasz.'}</p>
     ${canTranslate() ? '' : '<p class="muted">Tłumacz nie jest skonfigurowany (docs/TLUMACZ.md).</p>'}
     <form id="zx-form" class="zx-form">
-      <textarea name="pl" rows="2" maxlength="500" placeholder="Czy mogę zapłacić kartą?" aria-label="Zdanie po polsku">${esc(SX.input || '')}</textarea>
+      <textarea name="pl" rows="2" maxlength="500" placeholder="${SX.dir === 'PL' ? '我可以用卡付钱吗？' : 'Czy mogę zapłacić kartą?'}" aria-label="${SX.dir === 'PL' ? 'Tekst po chińsku' : 'Zdanie po polsku'}" ${SX.dir === 'PL' ? 'lang="zh"' : ''}>${esc(SX.input || '')}</textarea>
       <div class="zx-fb"><label class="btn zx-cam" aria-label="Zdjęcie tekstu">${ICONS.camera}<span>Zdjęcie</span><input type="file" accept="image/*" capture="environment" data-act="zx-photo" hidden></label>
         <button class="btn primary" type="submit" ${SX.busy ? 'disabled' : ''}>${SX.busy ? 'Tłumaczę…' : 'Przetłumacz'}</button></div>
       ${SX.ocr ? `<p class="zx-ocr" role="status">${esc(SX.ocr.msg)} ${Math.round((SX.ocr.p || 0) * 100)}%<i style="width:${Math.round((SX.ocr.p || 0) * 100)}%"></i></p>` : ''}
@@ -1248,7 +1249,8 @@ export function voiceChartSVG(want, res) {
   const W = 320, H = 150, top = 12, bot = 26, n = want.length, cw = W / n;
   const y = (v) => top + ((8 - Math.max(-8, Math.min(8, v))) / 16) * (H - top - bot);
   const cols = want.map((w, i) => {
-    const x0 = i * cw + 10, x1 = (i + 1) * cw - 10;
+    const pad = Math.min(10, cw * 0.15);
+    const x0 = i * cw + pad, x1 = (i + 1) * cw - pad;
     const tp = template(w, 24);
     const path = (pts) => pts.map((v, k) => `${k ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / (pts.length - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
     const s = res?.syl?.[i];
@@ -1260,7 +1262,8 @@ export function voiceChartSVG(want, res) {
       const L = Math.max(1, s.st.length - 1);
       mine = runs.filter((r) => r.length > 1).map((r) => `<path class="vc-me" d="${r.map(([k, v], j) => `${j ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / L).toFixed(1)} ${y(v).toFixed(1)}`).join('')}"/>`).join('');
     }
-    const lab = s ? `<text class="vc-lab ${s.ok ? 'ok' : 'bad'}" x="${(x0 + x1) / 2}" y="${H - 7}">${s.ok ? '✓' : '✗'} ${w}. ton</text>` : `<text class="vc-lab" x="${(x0 + x1) / 2}" y="${H - 7}">${TONE_MARK[w]} ${w === 5 ? 'neutralny' : `${w}. ton`}</text>`;
+    const short = n > 4;
+    const lab = s ? `<text class="vc-lab ${s.ok ? 'ok' : 'bad'}" x="${(x0 + x1) / 2}" y="${H - 7}">${s.ok ? '✓' : '✗'}${short ? w : ` ${w}. ton`}</text>` : `<text class="vc-lab" x="${(x0 + x1) / 2}" y="${H - 7}">${short ? w : `${TONE_MARK[w]} ${w === 5 ? 'neutralny' : `${w}. ton`}`}</text>`;
     return `${i ? `<line class="vc-sep" x1="${i * cw}" x2="${i * cw}" y1="${top}" y2="${H - bot}"/>` : ''}<path class="vc-ref" d="${path(tp)}"/>${mine}${lab}`;
   }).join('');
   return `<svg class="vc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Wykres tonu: wzorzec i Twój głos"><line class="vc-mid" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${cols}</svg>`;
@@ -1271,15 +1274,16 @@ export function voiceVerdictHTML(want, res) {
   if (res.ok) return `<p class="vc-msg ok"><b>Dobre tony!</b> ${want.length > 1 ? 'Wszystkie sylaby pasują do wzorca.' : 'Kształt pasuje do wzorca.'}</p>`;
   const bad = res.syl.map((s, i) => ({ ...s, i })).filter((s) => !s.ok);
   const b = bad[0];
+  if (want.length > 4) return `<p class="vc-msg bad"><b>Dobre tony: ${want.length - bad.length} z ${want.length}.</b> Zaznaczone ✗ popraw; pierwsza do poprawy to sylaba ${b.i + 1}. ${TONE_TIPS[b.want]}</p>`;
   return `<p class="vc-msg bad"><b>${want.length > 1 ? `Sylaba ${b.i + 1}: ` : ''}brzmiało jak ${b.got === 5 ? 'bardzo krótki dźwięk' : `${b.got}. ton`}.</b> ${TONE_TIPS[b.want]}</p>`;
 }
 export function voiceSheetView(v, res = null) {
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>
     <section class="sheet sheet-voice" role="dialog" aria-modal="true" aria-label="Wymowa: ${esc(v.text)}">
       <div class="grab" aria-hidden="true"></div>
-      <div class="fam-row"><button class="fam-pill back" type="button" data-act="voice-back" data-t="${esc(v.text)}">‹ Karta <span lang="zh">${esc(v.text)}</span></button></div>
+      ${v.sentence ? '' : `<div class="fam-row"><button class="fam-pill back" type="button" data-act="voice-back" data-t="${esc(v.text)}">‹ Karta <span lang="zh">${esc(v.text)}</span></button></div>`}
       <h2>Wymowa</h2>
-      <p class="vc-hz" lang="zh">${esc(v.text)}</p><p class="vc-py">${esc(v.pinyin)}</p>
+      <p class="vc-hz${v.sentence ? ' sent' : ''}" lang="zh">${esc(v.text)}</p><p class="vc-py">${esc(v.pinyin)}</p>
       <div class="vc-body">${voiceBodyHTML(v, res)}</div>
     </section>`;
 }

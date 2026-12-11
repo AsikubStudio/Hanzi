@@ -112,13 +112,14 @@ function loadTesseract() {
   }));
 }
 // Rozpoznaje polski tekst ze zdjęcia. onProgress(0–1, opis).
-export async function readPhoto(file, onProgress) {
+export async function readPhoto(file, onProgress, lang = 'pol') {
   let T;
   try { T = await loadTesseract(); } catch { throw new Error('Nie udało się wczytać rozpoznawania tekstu. Sprawdź internet.'); }
-  const res = await T.recognize(file, 'pol', {
+  const res = await T.recognize(file, lang, {
     logger: (m) => { if (typeof m.progress === 'number') onProgress?.(m.progress, m.status === 'recognizing text' ? 'Rozpoznaję tekst' : 'Wczytuję słownik (tylko za pierwszym razem)'); },
   });
-  const text = (res?.data?.text || '').replace(/-\n/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  let text = (res?.data?.text || '').replace(/-\n/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  if (lang !== 'pol') text = text.replace(/(?<=\p{Script=Han})\s+|\s+(?=\p{Script=Han})/gu, ''); // chiński: bez spacji między znakami
   if (!text) throw new Error('Nie widać tekstu na zdjęciu. Spróbuj z bliska i przy lepszym świetle.');
   return text.slice(0, 500);
 }

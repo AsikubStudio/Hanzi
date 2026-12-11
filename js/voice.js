@@ -115,7 +115,8 @@ export function score(frames, want, ref) {
   const span = voicedSpan(frames);
   if (!span) return { ok: false, empty: true, syl: [] };
   const [a, b] = span;
-  const seg = frames.slice(a, b + 1);
+  // Dłuższe wypowiedzi (zdania): przerwy między słowami wycięte, żeby sylaby dzieliły się po samym głosie.
+  const seg = want.length > 4 ? frames.slice(a, b + 1).filter((f) => f.f0) : frames.slice(a, b + 1);
   const voiced = seg.filter((f) => f.f0).map((f) => f.f0).sort((p, q) => p - q);
   const med = voiced[Math.floor(voiced.length / 2)];
   // Średnia mówiącego: zapamiętana, a jeśli jej nie ma, to mediana tego nagrania.
