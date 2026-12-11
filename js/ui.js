@@ -34,7 +34,7 @@ export const ICONS = {
   home: svg('<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>'),
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
-  sentences: svg('<path d="M4 6h16M4 11h11M4 16h7"/><path d="M15 15.5l2 2 4-4.5"/>'),
+  sentences: svg('<path d="M4 5h8M8 3v2M5.5 9c1.4 2.4 3.4 4 6 5M10.5 5c-.9 4-3 7.2-6.5 9"/><path d="M12.5 21l4-9.5 4 9.5M14 17.5h5"/>'),
   camera: svg('<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   books: svg('<path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1z"/><path d="M20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z"/>'),
   grammar: svg('<path d="M4 6h10M4 12h7M4 18h10"/><path d="M16 9l2 2 3-4"/><path d="M15 16h6"/>'),
@@ -938,7 +938,7 @@ function zxTipHTML(zh, i) {
   const st = { k: 'znasz', h: 'trudne', n: 'nowe' }[x.s];
   const open = info.inDb ? `<button class="btn" type="button" data-act="${info.word ? 'open-word' : 'open'}" data-w="${esc(x.t)}" data-h="${esc(x.t)}">Karta</button>` : '';
   const chars = !info.inDb && [...x.t].length > 1 ? `<p class="zx-tchars">${[...x.t].map((h) => { const c = BY_HANZI.get(h) || BY_WORD.get(h); return c ? `<button class="zx-tc" type="button" data-act="${BY_HANZI.has(h) ? 'open' : 'open-word'}" data-h="${esc(h)}" data-w="${esc(h)}"><span lang="zh">${esc(h)}</span> ${esc((c.pinyin || '').split(/[;,]/)[0])}</button>` : `<span class="zx-tc off"><span lang="zh">${esc(h)}</span></span>`; }).join('')}</p>` : '';
-  return `<div class="zx-tip"><p class="zx-th"><b lang="zh">${esc(x.t)}</b> <span>${esc(info.py)}</span><i class="zx-st ${x.s}">${st}</i>${speakBtn(x.t)}</p>
+  return `<div class="zx-tip"><button class="zx-tx" type="button" data-act="zx-tip-close" aria-label="Zamknij wyjaśnienie">✕</button><p class="zx-th"><b lang="zh">${esc(x.t)}</b> <span>${esc(info.py)}</span><i class="zx-st ${x.s}">${st}</i>${speakBtn(x.t)}</p>
     <p class="zx-tpl">${info.pl ? esc(info.pl.split(/[;,]/).slice(0, 3).join(', ')) : 'Tego słowa nie ma jeszcze w bazie.'}</p>${chars}
     <div class="zx-tb">${open}${info.inDb && x.s !== 'h' ? `<button class="btn" type="button" data-act="zx-hard" data-w="${esc(x.t)}">Do trudnych</button>` : ''}</div></div>`;
 }
@@ -970,7 +970,7 @@ export function sentencesView(ui, SX, list) {
       ${SX.err ? `<p class="zx-err" role="alert">${esc(SX.err)}</p>` : ''}
     </form>
     ${res}
-    <h2 class="t-more">Moje zdania${list.length ? ` · ${list.length}` : ''}</h2>
+    <div class="zx-lh"><h2 class="t-more">Moje zdania${list.length ? ` · ${list.length}` : ''}</h2>${list.length ? `<button class="chip${SX.py ? ' on' : ''}" type="button" data-act="zx-py" aria-pressed="${SX.py}">Pinyin</button>` : ''}</div>
     ${cards || '<div class="empty small"><p>Zapisane zdania pojawią się tutaj. Przy każdym zobaczysz, ile słów jest jeszcze nowych.</p></div>'}
   </section>`;
 }

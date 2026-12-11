@@ -1689,6 +1689,7 @@ const ACTIONS = {
     if (w && !w.p && SX.tipK) sayOnce(w.t);
     render({ keepScroll: true });
   },
+  'zx-tip-close': () => { SX.tip = -1; SX.tipK = null; render({ keepScroll: true }); },
   'zx-py': () => { SX.py = !SX.py; render({ keepScroll: true }); },
   'zx-save': () => { if (!SX.zh) return; addSent(SX.pl, SX.zh); SX.saved = true; render({ keepScroll: true }); toast('Zapisane w Twoich zdaniach.'); },
   'zx-del': (el) => { delSent(el.dataset.id); if (SX.tipK === el.dataset.id) { SX.tip = -1; SX.tipK = null; } render({ keepScroll: true }); },

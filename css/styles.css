@@ -2094,3 +2094,10 @@ body.in-story { overflow: hidden; }
 .zx-zh.py .zx-w.h { text-decoration: none; }
 .zx-zh.py .zx-w.h .zx-h { text-decoration: underline 2px; text-underline-offset: 5px; }
 .zx-g { display: inline-flex; align-items: flex-start; white-space: nowrap; }
+.zx-tip { position: relative; }
+.zx-tx { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; color: var(--ink-2); font-size: 1rem; cursor: pointer; }
+.zx-tx:hover { background: var(--line); color: var(--ink); }
+.zx-th { padding-right: 36px; }
+.zx-lh { display: flex; align-items: center; gap: 10px; }
+.zx-lh .t-more { flex: 1; }
+.zx-lh .chip { margin-top: 18px; }
