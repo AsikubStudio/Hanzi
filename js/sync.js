@@ -2,7 +2,7 @@
 // dokumenty leżą w `rooms/<kod>/profiles/<asia|kuba>`, a kod (12 znaków, ok. 60 bitów) działa jak hasło.
 // Dokument = { data: tekst JSON {name, avatar, state}, ts: liczba }. Zasady scalania opisane są w docs/ARCHITECTURE.md.
 import { FIREBASE } from './config.js';
-import { PROFILE_IDS, getRecord, putRecord, markBase, mergeState, getSyncCode, setSyncCode, onChange } from './store.js';
+import { PROFILE_IDS, getRecord, putRecord, markBase, mergeState, getSyncCode, setSyncCode, onChange, dayStamp } from './store.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LEN = 12;
@@ -113,6 +113,7 @@ export async function syncNow() {
   try {
     for (const id of PROFILE_IDS) await syncProfile(id);
     setStatus({ state: 'ok', at: Date.now(), msg: '' });
+    dailyBackup(); // w tle: błąd kopii nie psuje synchronizacji
     return true;
   } catch (e) {
     const offline = !navigator.onLine || e.name === 'AbortError' || e instanceof TypeError;
@@ -133,6 +134,81 @@ export function connect(code) {
 export function disconnect() {
   setSyncCode('');
   setStatus({ state: 'off', msg: '' });
+}
+
+// ——— Kopie zapasowe: raz dziennie migawka obu profili w rooms/<kod>/backups/<dzień>_<profil>, ostatnie 30 dni ———
+// Dokument = { data: JSON {name, avatar, state}, ts, meta: JSON {known, words, streak} }. Reguły: docs/FIREBASE.md.
+const BK_KEEP = 30;
+const bkBase = () => `https://firestore.googleapis.com/v1/projects/${projectId()}/databases/(default)/documents/rooms/${getSyncCode()}/backups`;
+const bkLast = () => { try { return localStorage.getItem(`bothanzi:bk:${getSyncCode()}`) || ''; } catch { return ''; } };
+const bkMark = (d) => { try { localStorage.setItem(`bothanzi:bk:${getSyncCode()}`, d); } catch { /* brak */ } };
+export function backupMeta(state) {
+  const known = Object.keys(state?.known || {}).length;
+  const words = (state?.hardWords || []).length;
+  const days = Object.keys(state?.activity || {}).filter((k) => state.activity[k] > 0).length;
+  return { known, words, days };
+}
+async function putBackup(docId, rec, onlyNew) {
+  const body = { fields: {
+    data: { stringValue: JSON.stringify({ name: rec.name, avatar: rec.avatar, state: rec.state }) },
+    ts: { integerValue: String(rec.ts || 0) },
+    meta: { stringValue: JSON.stringify(backupMeta(rec.state)) },
+  } };
+  const res = await call(`${bkBase()}/${docId}?key=${apiKey()}${onlyNew ? '&currentDocument.exists=false' : ''}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (res.ok) return true;
+  if (onlyNew && (res.status === 409 || res.status === 400)) return true; // ten dzień już ma kopię (z drugiego telefonu)
+  throw new Error(res.status === 403 ? 'Baza nie pozwala zapisać kopii: dodaj reguły kopii z docs/FIREBASE.md.' : `Błąd zapisu kopii (${res.status}).`);
+}
+let bkBusy = false;
+export async function dailyBackup(force = false) {
+  const day = dayStamp(0);
+  if (bkBusy || (!force && bkLast() === day) || !getSyncCode()) return false;
+  bkBusy = true;
+  try {
+    for (const id of PROFILE_IDS) { const r = getRecord(id); if (r.ts > 0) await putBackup(`${day}_${id}`, r, true); }
+    bkMark(day);
+    pruneBackups().catch(() => {});
+    return true;
+  } catch { return false; } finally { bkBusy = false; }
+}
+// Lista kopii (bez pełnych danych): [{ id, day, pid, ts, meta }], najnowsze najpierw.
+export async function listBackups() {
+  const res = await call(`${bkBase()}?key=${apiKey()}&pageSize=300&mask.fieldPaths=ts&mask.fieldPaths=meta`);
+  if (!res.ok) throw new Error(res.status === 403 ? 'Baza nie pozwala czytać kopii: dodaj reguły kopii z docs/FIREBASE.md.' : `Błąd (${res.status}).`);
+  const docs = (await res.json()).documents || [];
+  return docs.map((d) => {
+    const id = d.name.split('/').pop();
+    const m = id.match(/^(\d{4}-\d{2}-\d{2})(?:-r(\d+))?_(\w+)$/);
+    let meta = {}; try { meta = JSON.parse(d.fields?.meta?.stringValue || '{}'); } catch { /* brak */ }
+    return m ? { id, day: m[1], pre: Boolean(m[2]), pid: m[3], ts: Number(d.fields?.ts?.integerValue || 0), meta } : null;
+  }).filter(Boolean).sort((a, b) => (a.id < b.id ? 1 : -1));
+}
+async function pruneBackups() {
+  const limit = dayStamp(-BK_KEEP);
+  for (const b of await listBackups()) {
+    if (b.day < limit) await call(`${bkBase()}/${b.id}?key=${apiKey()}`, { method: 'DELETE' });
+  }
+}
+export async function fetchBackup(docId) {
+  const res = await call(`${bkBase()}/${docId}?key=${apiKey()}`);
+  if (!res.ok) throw new Error(`Nie udało się pobrać kopii (${res.status}).`);
+  const f = (await res.json()).fields || {};
+  const body = JSON.parse(f.data?.stringValue || '{}');
+  return { name: body.name, avatar: body.avatar ?? null, state: body.state || {}, ts: Number(f.ts?.integerValue || 0) };
+}
+// Przywrócenie: najpierw kopia obecnego stanu (dzień-rGGMM), potem kopia nadpisuje profil lokalnie i w chmurze (bez scalania).
+export async function restoreBackup(docId, pid) {
+  const b = await fetchBackup(docId);
+  const now = getRecord(pid);
+  const t = new Date();
+  await putBackup(`${dayStamp(0)}-r${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}_${pid}`, now, false);
+  const ts = Math.max(now.ts, b.ts, Date.now());
+  const rec = { name: b.name || now.name, avatar: b.avatar ?? now.avatar, state: b.state, ts };
+  await pushRemote(pid, rec);
+  putRecord(pid, { ...rec, base: ts });
+  return rec;
 }
 
 // ——— Uruchomienie: start, zmiany lokalne (z opóźnieniem), powrót do aplikacji, internet wrócił, odpytywanie co 90 s ———

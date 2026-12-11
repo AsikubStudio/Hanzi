@@ -25,9 +25,23 @@ service cloud.firestore {
         && request.resource.data.ts is int;
       allow list, delete: if false;
     }
+    // Kopie zapasowe: raz dziennie migawka każdego profilu (rrrr-mm-dd_profil), przed przywróceniem także rrrr-mm-dd-rGGMM_profil.
+    match /rooms/{room}/backups/{b} {
+      allow get, delete: if b.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(-r[0-9]{4})?_(asia|kuba)$');
+      allow list: if true;
+      allow create, update: if b.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(-r[0-9]{4})?_(asia|kuba)$')
+        && request.resource.data.keys().hasOnly(['data', 'ts', 'meta'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 400000
+        && request.resource.data.meta is string
+        && request.resource.data.meta.size() < 500
+        && request.resource.data.ts is int;
+    }
   }
 }
 ```
+
+Kopie zapasowe działają tylko z drugim blokiem (`backups`). Lista kopii jest dostępna wyłącznie dla kogoś, kto zna kod parowania (ścieżka zawiera kod).
 
 Uwaga: wklejaj reguły jako zwykły tekst (proste apostrofy `'`, bez „sprytnych” cudzysłowów i bez niewidocznych znaków na początku). Gdy edytor zgłasza „Parse error” w linii 1, zaznacz wszystko, usuń i wklej jeszcze raz albo przepisz pierwszą linię ręcznie.
 

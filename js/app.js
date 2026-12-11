@@ -3,7 +3,7 @@ import {
   state, isKnown, isHard, isVHard, setVHard, toggleKnown, toggleHard, isHardWord, toggleHardWord, sendChallenge, pendingChallenge, finishChallenge, takeNewResults, takePriority, addCharge, setGramBest, hardReady, markHardSeen, setEggs, clearBadgeFresh, sendHint, markHintShown, resolveHint, activeHint, takeHintResults, statSeen, statTone, statPair, statPerfect, statLongest, statWrite, statListen, petOn, togglePet, setNote, cel, setCel, MILESTONES, sendBrag, takeBrag, streak, dayStamp, dayStats, PROFILE_IDS, rescueInfo, sendRescue, takeRescue, addCustom, removeCustom, logReview, logTime, setTheme, setThemeMode, setShowTr, setLearnPref,
   currentId, selectProfile, leaveProfile, profileInfo, setProfileName, setProfileAvatar, hasLegacy, adoptLegacy, dropLegacy, onChange, getSyncCode,
 } from './store.js';
-import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus } from './sync.js';
+import { initSync, syncNow, connect, disconnect, newCode, normalizeCode, validCode, prettyCode, getStatus, onStatus, dailyBackup, listBackups, restoreBackup } from './sync.js';
 import { fileToAvatar } from './avatar.js';
 import { speak, canSpeak } from './speak.js';
 import { fromChar, knownCount, grade as gradeRaw, quizResult, importCandidates, importToHard, shuffle, dueDeck, hardDeck, hardCharDeck, hardTextDeck, vhardDeck, learnDeck, quizDeck, newestOf } from './srs.js';
@@ -29,9 +29,9 @@ import { BY_LESSON, lessonExercises } from './grammar.js';
 import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
 import './charx.js'; // pojedyncze znaki ze słów tematów i książek (karty znaków spoza bazy)
-import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen, addSent, delSent, sentsList } from './store.js';
+import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen, addSent, delSent, sentsList, getRecord } from './store.js';
 import {
-  sentencesView, familySheetView, originSheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  sentencesView, backupSheetView, familySheetView, originSheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -775,6 +775,16 @@ function drawSpeak(tmp = null) {
   if (Q.step === 'result' || Q.last?.item === c) $('#qz-next')?.focus({ preventScroll: true });
 }
 
+let BK = { list: [] };
+function drawBackups() { if (!sheetEl.hidden) openSheet(backupSheetView(BK, getRecord)); }
+async function openBackups() {
+  BK = { list: [], loading: true };
+  openSheet(backupSheetView(BK, getRecord));
+  try { BK.list = await listBackups(); } catch (e) { BK.err = e.message; }
+  BK.loading = false;
+  drawBackups();
+}
+
 function openFamily(h, say = false) {
   const html = familySheetView(h) || originSheetView(h);
   if (!html) return;
@@ -1500,6 +1510,17 @@ const ACTIONS = {
   'open-sync': () => openSheet(syncSheetView(getStatus(), getSyncCode())),
   'sync-new': () => { connect(newCode()); refreshSyncSheet(); },
   'sync-now': () => syncNow(),
+  // ——— Kopie zapasowe ———
+  'bk-open': () => openBackups(),
+  'bk-pick': (el) => { const x = BK.list.find((y) => y.id === el.dataset.id); if (!x) return; BK.confirm = x; drawBackups(); },
+  'bk-cancel': () => { BK.confirm = null; drawBackups(); },
+  'bk-now': async () => { BK.busy = true; drawBackups(); const ok = await dailyBackup(true); BK.busy = false; toast(ok ? 'Kopia zapisana.' : 'Nie udało się zapisać kopii (sprawdź reguły bazy w docs/FIREBASE.md).'); openBackups(); },
+  'bk-restore': async () => {
+    const c = BK.confirm; if (!c || BK.busy) return;
+    BK.busy = true; drawBackups();
+    try { await restoreBackup(c.id, c.pid); toast(`Przywrócono profil ${profileInfo(c.pid).name} z ${c.day}.`); closeSheet(); render(); }
+    catch (e) { BK.busy = false; BK.confirm = null; BK.err = e.message; drawBackups(); }
+  },
   // Rozłączenie wymaga 3 dotknięć w ciągu ~3 s: pękają kolejne ogniwa łańcucha, przy trzecim otwiera się kłódka.
   'sync-off': (el) => {
     const n = Number(el.dataset.n || 0) + 1;

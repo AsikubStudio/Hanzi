@@ -2106,3 +2106,14 @@ body.in-story { overflow: hidden; }
 .t-vulg .t-rule { border-left: 3px solid #e0645a; padding-left: 10px; }
 .vc-hz.sent { font-size: 1.7rem; line-height: 1.35; max-width: 100%; }
 .zx-dir { margin: 0 0 8px; }
+
+/* ——— Kopie zapasowe ——— */
+.bk-list { width: 100%; display: grid; gap: 10px; margin-top: 8px; text-align: left; }
+.bk-dh { font: 600 .8rem var(--sans); color: var(--ink-2); margin-bottom: 4px; }
+.bk-dh i { text-transform: none; font-style: normal; color: var(--gold); }
+.bk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); margin-top: 4px; }
+.bk-row span { display: grid; } .bk-row small { color: var(--ink-2); font-size: .76rem; }
+.bk-confirm { width: 100%; text-align: left; }
+.bk-diff { width: 100%; margin: 10px 0; border-collapse: collapse; font-size: .9rem; }
+.bk-diff th, .bk-diff td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.bk-diff th:first-child, .bk-diff td:first-child { text-align: left; color: var(--ink-2); }

@@ -2,7 +2,7 @@
 import { CHARS, LEVELS, BY_HANZI } from './data.js';
 import { state, isKnown, isHard, isVHard, streak, dayStamp, dayStats, overallStats, profileInfo, profileList, whoHas, knownCountOf, hasLegacy, legacyCount, currentId, streakOf, activeTodayOf, peerState, PROFILE_IDS, dayLitOf, savedDayOf, savedDay, rescueInfo, RESCUE_COST, RESCUE_PER_WEEK } from './store.js';
 import { canSpeak } from './speak.js';
-import { syncConfigured, prettyCode } from './sync.js';
+import { syncConfigured, prettyCode, backupMeta } from './sync.js';
 import { dueDeck, dueCount, DUE_CAP, knownCount, hardCount, hardCharDeck, hardTextDeck, vhardDeck, customAsItems, peersOf, importCount, importCandidates } from './srs.js';
 import { masteredByAll, noteOf, knownAt, hardAt, masteryOf, isMastered, MASTER_RUN, isHardWord, wordMastery, isWordMastered, sentToday, lastSent, pendingChallenge, charge, hardReady, HARD_COST, hintSentToday, stuckPeer, activeHint } from './store.js';
 import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardWordAt, wordSentence } from './wordlearn.js';
@@ -1496,6 +1496,7 @@ export function syncSheetView(status, code) {
       <div class="btn-col">
         <button class="btn" type="button" data-act="sync-copy">Skopiuj kod</button>
         <button class="btn primary" type="button" data-act="sync-now">Synchronizuj teraz</button>
+        <button class="btn" type="button" data-act="bk-open">Kopie zapasowe</button>
         <button class="btn sync-off" type="button" data-act="sync-off" data-n="0" aria-label="Rozłącz ten telefon (dotknij 3 razy)">
           <svg class="chain" viewBox="0 0 64 28" aria-hidden="true">
             <g class="lk lk1"><rect x="2" y="9" width="16" height="10" rx="5"/></g>
@@ -1511,6 +1512,39 @@ export function syncSheetView(status, code) {
       <h2>Synchronizacja</h2>
       ${body}
       ${syncConfigured() && code ? '' : '<div class="btn-col"><button class="btn" type="button" data-act="close-sheet">Zamknij</button></div>'}
+    </section>`;
+}
+
+// ——— Kopie zapasowe (automatyczne, raz dziennie, 30 dni) ———
+const DAY_FMT = (d) => { const s = new Date(`${d}T12:00:00`).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }); return s[0].toUpperCase() + s.slice(1); };
+const metaTxt = (m) => `${m.known ?? 0} ${znakow(m.known ?? 0)} · ${m.days ?? 0} ${(m.days ?? 0) === 1 ? 'dzień' : 'dni'} nauki`;
+export function backupSheetView(B, recOf) {
+  let body;
+  if (B.loading) body = '<p class="muted">Wczytuję listę kopii…</p>';
+  else if (B.err) body = `<p class="sync-status is-err">${esc(B.err)}</p>`;
+  else if (B.confirm) {
+    const c = B.confirm, now = backupMeta(recOf(c.pid).state), name = profileInfo(c.pid).name;
+    body = `<div class="bk-confirm"><p><b>${esc(name)}</b>: przywrócić stan z <b>${esc(DAY_FMT(c.day))}</b>?</p>
+      <table class="bk-diff"><tr><th></th><th>Teraz</th><th>Z kopii</th></tr>
+        <tr><td>Znane znaki</td><td>${now.known}</td><td>${c.meta.known ?? '?'}</td></tr>
+        <tr><td>Trudne słowa</td><td>${now.words}</td><td>${c.meta.words ?? '?'}</td></tr>
+        <tr><td>Dni nauki</td><td>${now.days}</td><td>${c.meta.days ?? '?'}</td></tr></table>
+      <p class="muted">Obecny stan zapisze się najpierw jako osobna kopia, więc to da się cofnąć. Drugi telefon pobierze przywrócony stan przy synchronizacji.</p>
+      <div class="btn-col"><button class="btn primary" type="button" data-act="bk-restore" ${B.busy ? 'disabled' : ''}>${B.busy ? 'Przywracam…' : 'Przywróć'}</button><button class="btn" type="button" data-act="bk-cancel">Anuluj</button></div></div>`;
+  } else {
+    const days = [...new Set(B.list.map((x) => x.day + (x.pre ? '-r' : '')))];
+    body = B.list.length ? `<div class="bk-list">${days.map((dk) => {
+      const items = B.list.filter((x) => x.day + (x.pre ? '-r' : '') === dk);
+      return `<div class="bk-day"><p class="bk-dh">${esc(DAY_FMT(items[0].day))}${items[0].pre ? ' · <i>przed przywróceniem</i>' : ''}</p>${items.map((x) => `<div class="bk-row"><span><b>${esc(profileInfo(x.pid)?.name || x.pid)}</b><small>${esc(metaTxt(x.meta))}</small></span><button class="chip" type="button" data-act="bk-pick" data-id="${esc(x.id)}">Przywróć</button></div>`).join('')}</div>`;
+    }).join('')}</div>` : '<p class="muted">Nie ma jeszcze żadnej kopii. Pierwsza powstanie przy najbliższej synchronizacji.</p>';
+  }
+  return `<div class="sheet-backdrop" data-act="close-sheet"></div>
+    <section class="sheet sheet-bk" role="dialog" aria-modal="true" aria-label="Kopie zapasowe">
+      <div class="grab" aria-hidden="true"></div>
+      <h2>Kopie zapasowe</h2>
+      <p class="muted">Raz dziennie aplikacja sama zapisuje w chmurze kopię obu profili. Trzyma ostatnie 30 dni.</p>
+      ${body}
+      ${B.confirm ? '' : `<div class="btn-col"><button class="btn" type="button" data-act="bk-now" ${B.busy ? 'disabled' : ''}>Zrób kopię teraz</button><button class="btn" type="button" data-act="open-sync">Wróć</button></div>`}
     </section>`;
 }
 
