@@ -9,6 +9,7 @@ import { unlockedWords, almostWords, unlockedAt, isUnlocked, hardWordList, hardW
 import { search } from './search.js';
 import { PARTS, FAMS, ORIG, USES } from './family.js';
 import { canRecord, template, TONE_TIPS } from './voice.js';
+import { splitZh, wordInfo, newCount, canTranslate } from './zdania.js';
 import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
 import { wordsWith, searchWords, BY_WORD } from './words.js';
 import { PASS } from './write.js';
@@ -33,6 +34,8 @@ export const ICONS = {
   home: svg('<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>'),
   known: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
   hard: svg('<path d="M6 21V4"/><path d="M6 5h11l-2.2 4L17 13H6"/>'),
+  sentences: svg('<path d="M4 6h16M4 11h11M4 16h7"/><path d="M15 15.5l2 2 4-4.5"/>'),
+  camera: svg('<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   books: svg('<path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1z"/><path d="M20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z"/>'),
   grammar: svg('<path d="M4 6h10M4 12h7M4 18h10"/><path d="M16 9l2 2 3-4"/><path d="M15 16h6"/>'),
   topics: svg('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
@@ -68,7 +71,7 @@ export function tabbarHTML(active) {
   return TABS.map(
     ([id, label]) =>
       `<a class="tab" href="#/${id}" ${id === active ? 'aria-current="page"' : ''}>${ICONS[id]}<span>${label}</span></a>`
-  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a><a class="tab tab-wide" href="#/grammar" ${active === 'grammar' ? 'aria-current="page"' : ''}>${ICONS.grammar}<span>Gramatyka</span></a><a class="tab tab-wide" href="#/books" ${active === 'books' ? 'aria-current="page"' : ''}>${ICONS.books}<span>Książki</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
+  ).join('') + `<a class="tab tab-wide" href="#/topics" ${active === 'topics' ? 'aria-current="page"' : ''}>${ICONS.topics}<span>Tematy</span></a><a class="tab tab-wide" href="#/grammar" ${active === 'grammar' ? 'aria-current="page"' : ''}>${ICONS.grammar}<span>Gramatyka</span></a><a class="tab tab-wide" href="#/books" ${active === 'books' ? 'aria-current="page"' : ''}>${ICONS.books}<span>Książki</span></a><a class="tab tab-wide" href="#/sentences" ${active === 'sentences' ? 'aria-current="page"' : ''}>${ICONS.sentences}<span>Zdania</span></a>`; // na szerokim ekranie pasek boczny pokazuje wszystkie sekcje
 }
 
 const RANKS = [
@@ -906,13 +909,64 @@ function hardWordsView(ui) {
 }
 
 // ——— Szuflada (☰): pełna lista sekcji; na dole zostają 3 zakładki szybkiego dostępu ———
-const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy'], ['grammar', 'Gramatyka'], ['books', 'Książki']];
+const DRAWER = [['home', 'Start'], ['known', 'Znane'], ['hard', 'Trudne'], null, ['topics', 'Tematy'], ['grammar', 'Gramatyka'], ['books', 'Książki'], ['sentences', 'Zdania']];
 export function drawerHTML(active, fresh = {}) {
   return `<div class="drawer-scrim" data-act="drawer-close"></div>
     <nav class="drawer-panel" aria-label="Wszystkie sekcje">
       <p class="drawer-h">BotHanzi</p>
       ${DRAWER.map((x) => (x ? `<a class="drawer-it${x[0] === active ? ' on' : ''}" href="#/${x[0]}" ${x[0] === active ? 'aria-current="page"' : ''}>${ICONS[x[0]]}<span>${x[1]}</span>${fresh[x[0]] ? '<small>nowe</small>' : ''}</a>` : '<i class="drawer-sep" aria-hidden="true"></i>')).join('')}
     </nav>`;
+}
+
+// ——— Zdania: polski → chiński, znane / trudne / nowe ———
+// Zdanie po chińsku w schemacie A: znane zwykłe, trudne różowe, nowe wyszarzone; każde słowo da się tapnąć.
+export function zhMarkHTML(zh, key, tip = -1) {
+  return splitZh(zh).map((x, i) => (x.p ? `<span class="zx-p">${esc(x.t)}</span>`
+    : `<button class="zx-w ${x.s}${i === tip ? ' on' : ''}" type="button" data-act="zx-tip" data-k="${esc(key)}" data-i="${i}" lang="zh">${esc(x.t)}</button>`)).join('');
+}
+function zxTipHTML(zh, i) {
+  const x = splitZh(zh)[i];
+  if (!x || x.p) return '';
+  const info = wordInfo(x.t);
+  const st = { k: 'znasz', h: 'trudne', n: 'nowe' }[x.s];
+  const open = info.inDb ? `<button class="btn" type="button" data-act="${info.word ? 'open-word' : 'open'}" data-w="${esc(x.t)}" data-h="${esc(x.t)}">Karta</button>` : '';
+  const chars = !info.inDb && [...x.t].length > 1 ? `<p class="zx-tchars">${[...x.t].map((h) => { const c = BY_HANZI.get(h) || BY_WORD.get(h); return c ? `<button class="zx-tc" type="button" data-act="${BY_HANZI.has(h) ? 'open' : 'open-word'}" data-h="${esc(h)}" data-w="${esc(h)}"><span lang="zh">${esc(h)}</span> ${esc((c.pinyin || '').split(/[;,]/)[0])}</button>` : `<span class="zx-tc off"><span lang="zh">${esc(h)}</span></span>`; }).join('')}</p>` : '';
+  return `<div class="zx-tip"><p class="zx-th"><b lang="zh">${esc(x.t)}</b> <span>${esc(info.py)}</span><i class="zx-st ${x.s}">${st}</i>${speakBtn(x.t)}</p>
+    <p class="zx-tpl">${info.pl ? esc(info.pl.split(/[;,]/).slice(0, 3).join(', ')) : 'Tego słowa nie ma jeszcze w bazie.'}</p>${chars}
+    <div class="zx-tb">${open}${info.inDb && x.s !== 'h' ? `<button class="btn" type="button" data-act="zx-hard" data-w="${esc(x.t)}">Do trudnych</button>` : ''}</div></div>`;
+}
+export function sentencesView(ui, SX, list) {
+  const res = SX.zh ? `<section class="zx-res" aria-live="polite">
+      <p class="zx-pl">${esc(SX.pl)}</p>
+      <p class="zx-zh">${zhMarkHTML(SX.zh, 'cur', SX.tipK === 'cur' ? SX.tip : -1)}</p>
+      ${SX.py ? `<p class="zx-py">${esc(splitZh(SX.zh).filter((x) => !x.p).map((x) => wordInfo(x.t).py).join(' '))}</p>` : ''}
+      <div class="zx-row"><button class="chip${SX.py ? ' on' : ''}" type="button" data-act="zx-py">Pinyin</button>${speakBtn(SX.zh)}<span class="zx-leg"><i class="k"></i>znasz <i class="h"></i>trudne <i class="n"></i>nowe</span></div>
+      ${SX.tipK === 'cur' ? zxTipHTML(SX.zh, SX.tip) : ''}
+      ${SX.saved ? '<p class="muted zx-ok">Zapisane w Twoich zdaniach.</p>' : '<button class="btn primary zx-save" type="button" data-act="zx-save">Zapisz zdanie</button>'}
+    </section>` : '';
+  const cards = list.map((x) => {
+    const n = newCount(x.zh);
+    const hd = splitZh(x.zh).filter((y) => !y.p && y.s === 'h').length;
+    return `<article class="zx-card"><p class="zx-zh sm">${zhMarkHTML(x.zh, x.id, SX.tipK === x.id ? SX.tip : -1)}</p><p class="zx-pl">${esc(x.pl)}</p>
+      ${SX.tipK === x.id ? zxTipHTML(x.zh, SX.tip) : ''}
+      <div class="zx-meta">${n ? `<span><b>${n}</b> ${n === 1 ? 'nowe słowo' : n < 5 ? 'nowe słowa' : 'nowych słów'}${hd ? ` · ${hd} w trudnych` : ''}</span>` : hd ? `<span>${hd} w trudnych, reszta znana</span>` : '<span>Wszystko znasz ✓</span>'}
+        <span class="zx-acts">${speakBtn(x.zh)}${n ? `<button class="chip" type="button" data-act="zx-learn" data-id="${esc(x.id)}">Dodaj do nauki</button>` : ''}<button class="chip zx-del" type="button" data-act="zx-del" data-id="${esc(x.id)}" aria-label="Usuń zdanie">✕</button></span></div></article>`;
+  }).join('');
+  return `<section class="page zx-page">
+    <h1 class="t-h">Zdania</h1>
+    <p class="muted zx-intro">Napisz albo sfotografuj polskie zdanie: przetłumaczę je na chiński i pokażę, które słowa już znasz.</p>
+    ${canTranslate() ? '' : '<p class="muted">Tłumacz nie jest skonfigurowany (docs/TLUMACZ.md).</p>'}
+    <form id="zx-form" class="zx-form">
+      <textarea name="pl" rows="2" maxlength="500" placeholder="Czy mogę zapłacić kartą?" aria-label="Zdanie po polsku">${esc(SX.input || '')}</textarea>
+      <div class="zx-fb"><label class="btn zx-cam" aria-label="Zdjęcie tekstu">${ICONS.camera}<span>Zdjęcie</span><input type="file" accept="image/*" capture="environment" data-act="zx-photo" hidden></label>
+        <button class="btn primary" type="submit" ${SX.busy ? 'disabled' : ''}>${SX.busy ? 'Tłumaczę…' : 'Przetłumacz'}</button></div>
+      ${SX.ocr ? `<p class="zx-ocr" role="status">${esc(SX.ocr.msg)} ${Math.round((SX.ocr.p || 0) * 100)}%<i style="width:${Math.round((SX.ocr.p || 0) * 100)}%"></i></p>` : ''}
+      ${SX.err ? `<p class="zx-err" role="alert">${esc(SX.err)}</p>` : ''}
+    </form>
+    ${res}
+    <h2 class="t-more">Moje zdania${list.length ? ` · ${list.length}` : ''}</h2>
+    ${cards || '<div class="empty small"><p>Zapisane zdania pojawią się tutaj. Przy każdym zobaczysz, ile słów jest jeszcze nowych.</p></div>'}
+  </section>`;
 }
 
 // ——— Tematy ———

@@ -20,16 +20,18 @@ import { mountStrokes, mountWordStrokes, mountPartsGlyph } from './strokes.js';
 import { PARTS } from './family.js';
 import { analyze, score, sandhi, record, playSamples, voiceRef, addVoiceRef } from './voice.js';
 import { wordTones } from './wordlearn.js';
-import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish } from './fx.js';
+import { showMilestone, showBrag, recordToast, showNewYear, showBirthday, fxOpen, showPet, showWeekly, showPunish, showNames } from './fx.js';
+import { CNAMES } from './names.js';
+import { translate, readPhoto, splitZh } from './zdania.js';
 import { sentenceDeck, gradeTranslation, iPlusDeck } from './sentquiz.js';
 import { BY_TOPIC, topicWords, entryOf, topicUnlocked } from './topics.js';
 import { BY_LESSON, lessonExercises } from './grammar.js';
 import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
 import './charx.js'; // pojedyncze znaki ze słów tematów i książek (karty znaków spoza bazy)
-import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen } from './store.js';
+import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen, addSent, delSent, sentsList } from './store.js';
 import {
-  familySheetView, originSheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
+  sentencesView, familySheetView, originSheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
 } from './ui.js';
 
@@ -67,7 +69,9 @@ const ui = {
   hardSearchOpen: false,
 };
 
-const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView, grammar: grammarView, books: booksView };
+// Zdania: stan formularza i wyniku tłumaczenia (nie zapisuje się; zapisane zdania są w state.sents).
+const SX = { input: '', pl: '', zh: '', busy: false, err: '', py: false, tip: -1, tipK: null, saved: false, ocr: null };
+const VIEWS = { home: homeView, known: knownView, hard: hardView, topics: topicsView, grammar: grammarView, books: booksView, sentences: (u) => sentencesView(u, SX, sentsList()) };
 
 // ——— Router ———
 function currentTab() {
@@ -98,6 +102,7 @@ function render({ keepScroll = false } = {}) {
   if (ui.tab === 'topics') markSeen('topics');
   if (ui.tab === 'grammar') markSeen('grammar');
   if (ui.tab === 'books') markSeen('books');
+  if (ui.tab === 'sentences') markSeen('sentences');
   if (keepScroll) window.scrollTo(0, y);
   watchUnlock();
   armIgnite();
@@ -113,6 +118,13 @@ function celebrate() {
   const now = new Date();
   if (me === 'asia' && !c.ny2027 && now >= new Date(2027, 0, 1)) { setCel({ ny2027: true }); return showNewYear(celebrateLater); }
   if (me === 'asia' && !c.bd2027 && now >= new Date(2027, 5, 2) && now < new Date(2027, 6, 1)) { setCel({ bd2027: true }); return showBirthday(celebrateLater); }
+  // Chińskie imiona: raz na profil, potem zostają w bazie słów (names.js).
+  if (!c.cnames && CNAMES[me]) {
+    setCel({ cnames: true });
+    const ids = PROFILE_IDS.filter((id) => CNAMES[id]);
+    const list = ids.map((id) => ({ who: profileInfo(id).name, ...CNAMES[id] }));
+    return showNames(list, ids.indexOf(me), celebrateLater, () => { const x = BY_WORD.get(CNAMES[me].w); if (x) { openSheet(wordSheetView(x)); sayOnce(x.w); } });
+  }
   const pu = takePunish();
   if (pu && PROFILE_IDS.includes(pu.from)) return showPunish(profileInfo(pu.from).name, avatarHTML(pu.from, 'md'), BY_TOPIC.get(pu.topic)?.name || 'temat tygodnia', pu.text, celebrateLater);
   const b = takeBrag();
@@ -190,7 +202,7 @@ const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || 
 function markSeen(k) { const s = seen(); if (s[k]) return; s[k] = 1; try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* ignoruj */ } }
 function openDrawer() {
   if (!currentId() || S || Q || CHAL) return;
-  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics, grammar: !seen().grammar, books: !seen().books });
+  drawerEl.innerHTML = drawerHTML(ui.tab, { topics: !seen().topics, grammar: !seen().grammar, books: !seen().books, sentences: !seen().sentences });
   drawerEl.hidden = false;
   requestAnimationFrame(() => drawerEl.classList.add('open'));
   drawerEl.querySelector('.drawer-it.on, .drawer-it')?.focus({ preventScroll: true });
@@ -1645,6 +1657,32 @@ const ACTIONS = {
   'solo-open': (el) => { SOLO.h = el.dataset.h; drawSolo(); },
   // ——— Rodziny dźwiękowe ———
   'fam-open': (el) => openFamily(el.dataset.h),
+  // ——— Zdania ———
+  'zx-tip': (el) => {
+    const k = el.dataset.k, i = Number(el.dataset.i);
+    if (SX.tipK === k && SX.tip === i) { SX.tip = -1; SX.tipK = null; } else { SX.tip = i; SX.tipK = k; }
+    const zh = k === 'cur' ? SX.zh : sentsList().find((x) => x.id === k)?.zh;
+    const w = zh && splitZh(zh)[i];
+    if (w && !w.p && SX.tipK) sayOnce(w.t);
+    render({ keepScroll: true });
+  },
+  'zx-py': () => { SX.py = !SX.py; render({ keepScroll: true }); },
+  'zx-save': () => { if (!SX.zh) return; addSent(SX.pl, SX.zh); SX.saved = true; render({ keepScroll: true }); toast('Zapisane w Twoich zdaniach.'); },
+  'zx-del': (el) => { delSent(el.dataset.id); if (SX.tipK === el.dataset.id) { SX.tip = -1; SX.tipK = null; } render({ keepScroll: true }); },
+  'zx-hard': (el) => { const w = el.dataset.w; if ([...w].length === 1 && BY_HANZI.has(w)) { if (!isHard(w)) toggleHard(w); } else if (!isHardWord(w)) toggleHardWord(w); render({ keepScroll: true }); toast('Dodane do trudnych.'); },
+  'zx-learn': (el) => {
+    const x = sentsList().find((y) => y.id === el.dataset.id);
+    if (!x) return;
+    let n = 0;
+    for (const w of splitZh(x.zh).filter((y) => !y.p && y.s === 'n')) {
+      if ([...w.t].length > 1 && BY_WORD.has(w.t)) { if (!isHardWord(w.t)) { toggleHardWord(w.t); n++; } continue; }
+      for (const h of w.t) {
+        if (BY_HANZI.has(h)) { if (!isKnown(h) && !isHard(h)) { toggleHard(h); n++; } } else if (BY_WORD.has(h) && !isHardWord(h)) { toggleHardWord(h); n++; }
+      }
+    }
+    render({ keepScroll: true });
+    toast(n ? `Dodane do trudnych: ${n}.` : 'Tych słów nie ma jeszcze w bazie, więc nie da się ich dodać.');
+  },
   'voice-open': (el) => { const v = voiceItem(el.dataset.t); if (!v) return toast('Dla tego słowa nie ma jeszcze wzorca tonów.'); VOICE = { v, ctx: 'sheet' }; openSheet(voiceSheetView(v)); },
   'voice-back': (el) => { const t = el.dataset.t; if (BY_HANZI.has(t)) openChar(t); else { const x = BY_WORD.get(t); if (x) openSheet(wordSheetView(x)); } },
   'voice-rec': () => voiceRecord(),
@@ -1879,6 +1917,18 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'zx-form') {
+    e.preventDefault();
+    const pl = String(new FormData(e.target).get('pl') || '').trim();
+    if (!pl) return toast('Wpisz zdanie po polsku.');
+    if (SX.busy) return;
+    Object.assign(SX, { input: pl, busy: true, err: '', tip: -1, tipK: null });
+    render({ keepScroll: true });
+    translate(pl).then((zh) => { Object.assign(SX, { pl, zh, saved: false }); })
+      .catch((err) => { SX.err = err.message; })
+      .finally(() => { SX.busy = false; if (ui.tab === 'sentences') render({ keepScroll: true }); });
+    return;
+  }
   if (e.target.id === 'bd-form') {
     e.preventDefault();
     const txt = $('#bd-text').value;
@@ -1945,6 +1995,26 @@ document.addEventListener('submit', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.dataset?.act === 'zx-photo') {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f || SX.ocr) return;
+    SX.err = ''; SX.ocr = { p: 0, msg: 'Wczytuję rozpoznawanie tekstu' };
+    render({ keepScroll: true });
+    let last = 0;
+    try {
+      const text = await readPhoto(f, (p, msg) => {
+        SX.ocr = { p, msg };
+        const now = Date.now();
+        if (now - last > 250 && ui.tab === 'sentences') { last = now; const el = $('.zx-ocr'); if (el) el.innerHTML = `${msg} ${Math.round(p * 100)}%<i style="width:${Math.round(p * 100)}%"></i>`; }
+      });
+      SX.input = text;
+      toast('Sprawdź rozpoznany tekst i kliknij „Przetłumacz”.');
+    } catch (err) { SX.err = err.message; }
+    SX.ocr = null;
+    if (ui.tab === 'sentences') render({ keepScroll: true });
+    return;
+  }
   if (e.target.id !== 'av-file' || !e.target.files?.[0]) return;
   const id = sheetEl.querySelector('#profile-form')?.dataset.id;
   if (!id) return;

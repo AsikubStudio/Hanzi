@@ -126,6 +126,25 @@ export function showBrag(fromName, avatarHTML, n, onClose) {
   o.root.querySelector('.fx-ok').addEventListener('click', (e) => { confettiAt(e.currentTarget); setTimeout(() => o.close(onClose), 500); });
 }
 
+// ——— Chińskie imiona (raz na profil): dwie czerwone pieczęcie, znaczenie znaków ———
+// names: [{ who, w, py, parts: [[znak, pinyin, znaczenie]] }], mine = indeks własnego imienia.
+export function showNames(names, mine, onClose, onWrite) {
+  loadFonts();
+  const seal = (n, i) => `<div class="fn-seal${i === mine ? ' me' : ''}" style="--d:${0.25 + i * 0.35}s"><div class="fn-stamp" lang="zh">${esc(n.w)}</div>
+      <span class="fn-who">${esc(n.who)}</span><b class="fn-py">${esc(n.py)}</b>
+      <span class="fn-mn">${n.parts.map(([c, , m]) => `<span lang="zh">${esc(c)}</span> ${esc(m)}`).join('<br>')}</span></div>`;
+  const o = overlay('fx-names', `<div class="fx-frame fx-pop fn-frame"><div class="fx-in">
+      <span class="fn-h">Wasze chińskie imiona</span>
+      <div class="fn-seals">${names.map(seal).join('')}</div>
+      <p class="fn-why">Brzmią podobnie do Waszych imion, a znaki mają dobre znaczenie. Znajdziesz je też w bazie słów.</p>
+      <div class="fx-btns fn-btns"><button class="fx-btn fn-ok" type="button">Super, zapisz</button><button class="fx-btn fn-write" type="button">Pokaż, jak napisać moje</button></div>
+    </div></div>`);
+  let fired = 0;
+  o.start((t) => { if (!calm() && t > 900 && fired < 3 && t > 900 + fired * 500) { burst(o, 40 + Math.random() * (o.W - 80), 60 + Math.random() * o.H * 0.25, 50, 2.6); fired++; } });
+  o.root.querySelector('.fn-ok').addEventListener('click', () => o.close(onClose));
+  o.root.querySelector('.fn-write').addEventListener('click', () => o.close(onWrite || onClose));
+}
+
 // ——— Rekordy: małe okienka u góry, znikają same ———
 let toastBox = null;
 export function recordToast(zh, title, sub) {

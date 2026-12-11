@@ -95,6 +95,8 @@ const EXTRA = [
   ['胸', 'xiōng', 'chest', 'klatka piersiowa'], ['屁股', 'pìgu', 'bottom', 'pupa'], ['膝盖', 'xīgài', 'knee', 'kolano'], ['手腕', 'shǒuwàn', 'wrist', 'nadgarstek'], ['指甲', 'zhǐjia', 'nail', 'paznokieć'],
   ['脚趾', 'jiǎozhǐ', 'toe', 'palec u nogi'], ['骨头', 'gǔtou', 'bone', 'kość'], ['肌肉', 'jīròu', 'muscle', 'mięśnie'], ['血', 'xuè', 'blood', 'krew'], ['心脏', 'xīnzàng', 'heart (organ)', 'serce (narząd)'],
   ['开心', 'kāixīn', 'happy', 'wesoły'], ['高鼻梁', 'gāo bíliáng', 'high nose bridge', 'wysoki nos'], ['小脸', 'xiǎo liǎn', 'small face', 'mała twarz'],
+  ['三十八块五', 'sānshíbā kuài wǔ', '38.50 yuan', '38,50 ¥'], ['一万五', 'yíwàn wǔ', '15,000', '15 000'], ['八点一刻', 'bā diǎn yí kè', 'quarter past eight', '8:15'], ['差五分九点', 'chà wǔ fēn jiǔ diǎn', 'five to nine', 'za pięć dziewiąta'],
+  ['几号', 'jǐ hào', 'what date?', 'którego?'], ['十二月十一号', 'shí\'èr yuè shíyī hào', 'December 11th', '11 grudnia'], ['二零二六年', 'èr líng èr liù nián', 'the year 2026', 'rok 2026'],
 ];
 for (const [w, pinyin, en, pl] of EXTRA) if (!BY_WORD.has(w)) BY_WORD.set(w, { w, pinyin, hsk: HSK_X[w] || 0, en, pl, topic: true });
 
@@ -126,6 +128,7 @@ export const TOPICS = [
     { kind: 'numbers', rule: 'Liczby składa się jak klocki: <b>十一</b> = 10 + 1, <b>二十</b> = 2 × 10, <b>二十一</b> = 2 × 10 + 1. Przed słowem z liczebnikiem „dwa” to <b>两</b>.', words: ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'] },
     { kind: 'list', words: ['百', '千', '万', '两', '半', '第一', '几', '多少'] },
     { kind: 'list', more: true, rule: 'W numerach telefonu 一 czyta się <b>幺</b> (yāo). <b>万</b> = 10 000, więc 十万 = 100 000, a 亿 = 100 milionów. 百分之 + liczba = procent: 百分之五十 = 50%. Liczba + 多 / 左右 = ponad / około: 二十多 = ponad dwadzieścia.', words: ['幺|jeden (w numerach)', '一万|dziesięć tysięcy', '十万|sto tysięcy', '亿|sto milionów', '百分之|procent', '一半|połowa', '双|para', '倍|razy (krotność)', '第二|drugi', '号码|numer', '左右|około', '几个|kilka'] },
+    { kind: 'list', more: true, rule: 'Liczby w życiu (więcej w Gramatyce → Liczby w życiu). Cena: <b>三十八块五</b> = 38,50 ¥ (块 = juan, ostatnia jednostka opuszczona). Godzina: liczba + <b>点</b>, 半 = wpół, 一刻 = kwadrans, 差 = za. Data od roku do dnia: 二零二六年十二月十一号.', words: ['多少钱|ile kosztuje?', '块|juan (potocznie)', '三十八块五|38,50 ¥', '一万五|15 000', '几点|która godzina?', '三点半|wpół do czwartej', '八点一刻|8:15', '差五分九点|za pięć dziewiąta', '几号|którego?', '十二月十一号|11 grudnia', '星期五|piątek', '二零二六年|rok 2026'] },
   ] },
   { id: 'rodzina', name: 'Rodzina', icon: '家', color: '#8a2f45', blocks: [
     { kind: 'family', rule: 'Starsze i młodsze rodzeństwo to osobne słowa: <b>哥哥</b> starszy brat, <b>弟弟</b> młodszy, <b>姐姐</b> starsza siostra, <b>妹妹</b> młodsza.', words: ['爷爷', '奶奶', '爸爸', '妈妈', '哥哥', '姐姐', '弟弟', '妹妹', '儿子', '女儿'] },

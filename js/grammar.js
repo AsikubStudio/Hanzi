@@ -23,7 +23,7 @@ export const parseSent = (s) => s.split('·').map((x) => { const [t, py = '', r 
 export const sentText = (segs) => segs.map((x) => x.t).join('');
 
 // Lekcja: { id, lv, icon, title, sub, rule, points: [tekst], ex: [{ s, pl, note? }], fill: [{ q, o: [..], a, pl }], fix: [{ bad, good, why }] }
-export const LEVELS = [['basic', 'Podstawy szyku'], ['aspect', 'Aspekty i czasy'], ['constr', 'Konstrukcje'], ['modal', 'Czasowniki modalne']];
+export const LEVELS = [['basic', 'Podstawy szyku'], ['aspect', 'Aspekty i czasy'], ['constr', 'Konstrukcje'], ['modal', 'Czasowniki modalne'], ['life', 'Liczby w życiu']];
 
 export const LESSONS = [
   // ——— Podstawy szyku ———
@@ -222,11 +222,60 @@ export const LESSONS = [
       { s: '你:nǐ:S·不用:búyòng:N·来:lái:V', pl: 'Nie musisz przychodzić.' }],
     fill: [{ q: '太晚了，我 ___ 回家了。', o: ['得', '会', '过'], a: '得', pl: 'Jest późno, muszę wracać do domu.' }],
     fix: [{ bad: '你不得来。', good: '你不用来。', why: '„Nie musisz” to 不用, a nie 不得.' }] },
+  // ——— Liczby w życiu: ceny, godziny, daty, telefony ———
+  { id: 'price', lv: 'life', icon: '块', title: 'Ceny: 多少钱 i 块', sub: 'ile kosztuje, 38,50 ¥ na głos',
+    rule: 'Cena na głos: <b>liczba + 块 (juan) + liczba dziesiątek groszy</b>. 块 to potoczne 元, a 毛 to potoczne 角 (0,10 ¥). Ostatnią jednostkę zwykle się opuszcza: <b>三十八块五</b> = 38,50 ¥. Pytanie: <b>多少钱?</b> = ile kosztuje?',
+    points: ['Przed 块 „dwa” to 两: 两块 = 2 ¥ (ale 十二块 = 12 ¥).', 'Na metkach i paragonach pisze się 元: ¥38.5 = 三十八元五角.', 'Taniej? 便宜一点儿吧! A „za drogo” to 太贵了.'],
+    ex: [{ s: '这个:zhège:S·多少钱:duōshao qián:Q', pl: 'Ile to kosztuje?' },
+      { s: '三十八块五:sānshíbā kuài wǔ:K', pl: '38,50 ¥.' },
+      { s: '一杯:yì bēi:K·奶茶:nǎichá:S·十五块:shíwǔ kuài:K', pl: 'Jedna herbata z mlekiem kosztuje 15 ¥.' }],
+    fill: [{ q: '这个苹果 ___ 钱？', o: ['多少', '几', '什么'], a: '多少', pl: 'Ile kosztuje to jabłko?' },
+      { q: '一共 ___ 块。', o: ['两', '二', '双'], a: '两', pl: 'Razem 2 ¥.' }],
+    fix: [{ bad: '这个是多少钱块？', good: '这个多少钱？', why: 'Pytamy samym 多少钱, bez 是 i bez 块.' }, { bad: '二块钱', good: '两块钱', why: 'Przed jednostką (块) mówimy 两, nie 二.' }] },
+  { id: 'clock', lv: 'life', icon: '点', title: 'Godziny: 点, 半, 刻, 差', sub: 'która godzina i o której',
+    rule: 'Godzina: <b>liczba + 点</b> (+ minuty + 分). <b>半</b> = wpół, <b>一刻</b> = kwadrans, <b>差</b> = za (brakuje): 差五分九点 = za pięć dziewiąta. Pytanie: <b>现在几点?</b> Godzina, o której coś robisz, stoi <b>przed</b> czasownikiem.',
+    points: ['2:00 to 两点, nie 二点.', 'Pora dnia przed godziną: 上午十点 (10 rano), 晚上八点 (8 wieczorem).', 'Szyk: 我八点上班 = pracę zaczynam o 8 (godzina przed czasownikiem, jak w lekcji o czasie i miejscu).'],
+    ex: [{ s: '现在:xiànzài:T·几点:jǐ diǎn:Q', pl: 'Która jest teraz godzina?' },
+      { s: '现在:xiànzài:T·三点半:sān diǎn bàn:K', pl: 'Jest wpół do czwartej.' },
+      { s: '我:wǒ:S·晚上八点:wǎnshang bā diǎn:T·吃饭:chīfàn:V', pl: 'Jem kolację o ósmej wieczorem.' }],
+    fill: [{ q: '现在 ___ 点？', o: ['几', '多少', '什么'], a: '几', pl: 'Która godzina?' },
+      { q: '我七点 ___ 起床。', o: ['半', '的', '了'], a: '半', pl: 'Wstaję o wpół do ósmej.' }],
+    fix: [{ bad: '我吃饭晚上八点。', good: '我晚上八点吃饭。', why: 'Godzina stoi przed czasownikiem, a nie na końcu zdania.' }, { bad: '现在二点。', good: '现在两点。', why: 'Druga godzina to 两点.' }] },
+  { id: 'date', lv: 'life', icon: '号', title: 'Daty: od roku do dnia', sub: '2026年12月11号, 星期五',
+    rule: 'Data idzie <b>od największej jednostki do najmniejszej</b>: rok 年 → miesiąc 月 → dzień 号 (w piśmie 日) → dzień tygodnia 星期. Rok czyta się cyfra po cyfrze: <b>二零二六年</b>. Miesiące to numery: 十二月 = grudzień.',
+    points: ['Dni tygodnia: 星期一 (poniedziałek) … 星期六, a niedziela to 星期天 albo 星期日. Potocznie też 周一, 礼拜一.', 'Pytania: 今天几号? (którego dziś?), 今天星期几? (jaki dziś dzień tygodnia?).', 'Urodziny: 我的生日是六月二号 = moje urodziny są 2 czerwca.'],
+    ex: [{ s: '今天:jīntiān:T·几号:jǐ hào:Q', pl: 'Którego jest dzisiaj?' },
+      { s: '今天:jīntiān:T·十二月十一号:shí\'èr yuè shíyī hào:K·星期五:xīngqīwǔ:K', pl: 'Dziś jest 11 grudnia, piątek.' },
+      { s: '我的:wǒ de:X·生日:shēngrì:S·是:shì:V·六月二号:liù yuè èr hào:K', pl: 'Moje urodziny są 2 czerwca.' }],
+    fill: [{ q: '今天星期 ___ ？', o: ['几', '多少', '哪'], a: '几', pl: 'Jaki dziś dzień tygodnia?' },
+      { q: '二零二七年一月一 ___', o: ['号', '点', '块'], a: '号', pl: '1 stycznia 2027.' }],
+    fix: [{ bad: '十一号十二月', good: '十二月十一号', why: 'Najpierw miesiąc, potem dzień: od największej jednostki.' }, { bad: '两千二十六年', good: '二零二六年', why: 'Rok czyta się cyfra po cyfrze.' }] },
+  { id: 'phone', lv: 'life', icon: '万', title: 'Numery i duże liczby', sub: '幺 w telefonie, 万 = 10 000',
+    rule: 'W numerach telefonu, pokoi i autobusów cyfry czyta się po kolei, a <b>1 to 幺 (yāo)</b>, żeby nie pomylić go z 七. Duże liczby liczy się w <b>万</b> (10 000): 两万 = 20 000, 十万 = 100 000. Pytanie o numer: <b>你的电话号码是多少?</b>',
+    points: ['Numer pokoju czy autobusu też cyframi: 三零幺 = pokój 301, 一零八路 = autobus 108.', '一万五 = 15 000 (jak 三十八块五: ostatnia jednostka opuszczona).', '“Dwa” przed 百, 千, 万 to zwykle 两: 两百, 两千, 两万.'],
+    ex: [{ s: '你的:nǐ de:X·电话号码:diànhuà hàomǎ:S·是:shì:V·多少:duōshao:Q', pl: 'Jaki jest twój numer telefonu?' },
+      { s: '幺三八:yāo sān bā:K·二零幺五:èr líng yāo wǔ:K', pl: '138 2015 (numer telefonu).' },
+      { s: '这个:zhège:S·一万五:yíwàn wǔ:K', pl: 'To kosztuje 15 000.' }],
+    fill: [{ q: '你的电话号码是 ___ ？', o: ['多少', '几', '什么'], a: '多少', pl: 'Jaki jest twój numer telefonu?' },
+      { q: '一 ___ = 10 000', o: ['万', '千', '百'], a: '万', pl: 'dziesięć tysięcy' }],
+    fix: [{ bad: '十千', good: '一万', why: '10 000 to osobna jednostka: 一万.' }, { bad: '我住一零一房间。', good: '我住幺零幺房间。', why: 'W numerach pokoi 1 czyta się 幺.' }] },
 ];
 
 // Dosłowne tłumaczenie: dla każdego przykładu słowo po słowie (w chińskim szyku) i polskie zdanie,
 // w którym {indeksy|słowa} wskazują, które chińskie słowa oddają (kolor = rola pierwszego z nich).
 const LIT = {
+"price#0": ["to|ile pieniędzy", "{1|Ile} {0|to} {1|kosztuje}?"],
+"price#1": ["38 juanów 5 (dziesiątek groszy)", "{0|38,50 ¥}."],
+"price#2": ["jeden kubek|herbata z mlekiem|15 juanów", "{0|Jedna} {1|herbata z mlekiem} kosztuje {2|15 ¥}."],
+"clock#0": ["teraz|ile godzin", "{1|Która} jest {0|teraz} {1|godzina}?"],
+"clock#1": ["teraz|trzecia godzina i pół", "{0|Jest} {1|wpół do czwartej}."],
+"clock#2": ["ja|wieczór ósma godzina|jeść posiłek", "{2|Jem kolację} {1|o ósmej wieczorem}."],
+"date#0": ["dziś|który numer", "{1|Którego} jest {0|dzisiaj}?"],
+"date#1": ["dziś|dwunasty miesiąc jedenasty numer|tydzień piąty", "{0|Dziś} jest {1|11 grudnia}, {2|piątek}."],
+"date#2": ["mój|urodziny|być|szósty miesiąc drugi numer", "{0|Moje} {1|urodziny} {2|są} {3|2 czerwca}."],
+"phone#0": ["twój|numer telefonu|być|ile", "{3|Jaki} {2|jest} {0|twój} {1|numer telefonu}?"],
+"phone#1": ["jeden trzy osiem|dwa zero jeden pięć", "{0,1|138 2015} (numer telefonu)."],
+"phone#2": ["to|10 000 i 5 (tysięcy)", "{0|To} kosztuje {1|15 000}."],
 "svo#0": [
 "ja|pić|herbata",
 "{1,0|Piję} {2|herbatę}."

@@ -45,7 +45,7 @@ const LAST_KEY = 'bothanzi:last';
 export const PROFILE_IDS = ['asia', 'kuba'];
 const NAMES = { asia: 'Asia', kuba: 'Kuba' };
 
-const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], notes: {}, brags: [], cel: null, badges: {}, recapSeen: {}, custom: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
+const defaults = () => ({ known: {}, hard: [], hardAt: {}, vhard: [], missRun: {}, okRun: {}, hardWords: [], hardWordsAt: {}, wordOkRun: {}, challenges: [], seenRes: [], priority: [], charge: 0, hardSeen: false, eggs: null, stats: {}, masteredAt: {}, hints: [], saved: [], notes: {}, brags: [], cel: null, badges: {}, recapSeen: {}, custom: [], sents: [], srs: {}, activity: {}, log: {}, theme: 'las', themeMode: null, showTr: false, learnPref: { size: '10', custom: 12 } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const emptyRec = (id) => ({ name: NAMES[id], avatar: null, state: defaults(), ts: 0, base: 0 });
 const hasProgress = (s) => Boolean(s && (Object.keys(s.known || {}).length || (s.custom || []).length || Object.keys(s.activity || {}).length || (s.hard || []).length));
@@ -222,6 +222,10 @@ export function mergeState(a, b, tsA, tsB) {
   out.notes = { ...(b.notes || {}), ...(a.notes || {}) };
   for (const k of Object.keys(out.notes)) { const x = a.notes?.[k], y = b.notes?.[k]; if (x && y) out.notes[k] = (y.at || 0) > (x.at || 0) ? y : x; }
   out.seenRes = [...new Set([...(a.seenRes || []), ...(b.seenRes || [])])].slice(-60);
+  // Zapisane zdania (zakładka Zdania): suma po id; usunięte zostają jako znacznik, żeby nie wróciły z drugiego telefonu.
+  const zm = new Map();
+  for (const x of [...(a.sents || []), ...(b.sents || [])]) { const o = zm.get(x.id); zm.set(x.id, o ? { ...o, ...x, del: o.del || x.del } : x); }
+  out.sents = [...zm.values()].sort((x, y) => x.at - y.at).slice(-300);
   out.vhard = [...new Set([...(a.vhard || []), ...(b.vhard || [])])].filter((h) => out.hard.includes(h));
   const ids = new Set();
   out.custom = [...(a.custom || []), ...(b.custom || [])].filter((c) => !ids.has(c.id) && ids.add(c.id));
@@ -822,4 +826,20 @@ export function setTheme(t) {
 export function setThemeMode(m) {
   state.themeMode = m;
   save();
+}
+
+// ——— Zdania (zakładka Zdania): polskie zdanie + chińskie tłumaczenie ———
+export const sentsList = () => (state.sents || []).filter((x) => !x.del).sort((a, b) => b.at - a.at);
+export function addSent(pl, zh) {
+  state.sents ||= [];
+  const dup = state.sents.find((x) => !x.del && x.zh === zh);
+  if (dup) return dup;
+  const x = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, pl, zh, at: Date.now() };
+  state.sents.push(x);
+  save();
+  return x;
+}
+export function delSent(id) {
+  const x = (state.sents || []).find((y) => y.id === id);
+  if (x) { x.del = true; x.pl = ''; x.zh = ''; save(); }
 }
