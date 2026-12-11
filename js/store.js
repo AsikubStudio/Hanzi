@@ -275,7 +275,12 @@ export function mergeState(a, b, tsA, tsB) {
   for (const x of [...(a.punish || []), ...(b.punish || [])]) { const o = pm.get(x.id); pm.set(x.id, o ? { ...o, ...x, shown: o.shown || x.shown } : x); }
   out.punish = [...pm.values()].sort((x, y) => x.at - y.at).slice(-20);
   const nm = new Map();
-  for (const x of [...(a.board || []), ...(b.board || [])]) { const o = nm.get(x.id); nm.set(x.id, !o ? x : (o.del || x.del) ? { ...((x.edAt || 0) > (o.edAt || 0) ? x : o), del: true, text: '' } : ((x.edAt || 0) > (o.edAt || 0) ? x : o)); }
+  for (const x of [...(a.board || []), ...(b.board || [])]) {
+    const o = nm.get(x.id);
+    const pick = !o ? x : (o.del || x.del) ? { ...((x.edAt || 0) > (o.edAt || 0) ? x : o), del: true, text: '' } : { ...((x.edAt || 0) > (o.edAt || 0) ? x : o) };
+    if (o) { const s = (x.stAt || 0) >= (o.stAt || 0) ? x : o; pick.st = s.st; pick.stAt = s.stAt; } // status: nowszy wygrywa niezależnie od treści
+    nm.set(x.id, pick);
+  }
   out.board = [...nm.values()].sort((x, y) => x.at - y.at).slice(-200);
   out.boardSeen = Math.max(a.boardSeen || 0, b.boardSeen || 0);
   out.badges = { ...(b.badges || {}), ...(a.badges || {}) };
@@ -507,6 +512,17 @@ export function boardSave(id, cat, text) {
   else state.board.push({ id: challengeId(), at: Date.now(), cat, text });
   save();
   return true;
+}
+// Status notatki (zrobione / oczekuje) może ustawić każde z Was, także na notatce drugiej osoby.
+export function boardStatus(by, id, st) {
+  const r = db.profiles[by];
+  const list = by === me ? state.board : r?.state?.board;
+  const n = (list || []).find((x) => x.id === id);
+  if (!n) return;
+  n.st = n.st === st ? '' : st;
+  n.stAt = Date.now();
+  if (by !== me) r.ts = Math.max(r.ts, r.base + 1);
+  save();
 }
 export function boardDel(id) {
   const n = (state.board || []).find((x) => x.id === id);

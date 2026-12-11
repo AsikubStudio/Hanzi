@@ -2117,3 +2117,12 @@ body.in-story { overflow: hidden; }
 .bk-diff { width: 100%; margin: 10px 0; border-collapse: collapse; font-size: .9rem; }
 .bk-diff th, .bk-diff td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
 .bk-diff th:first-child, .bk-diff td:first-child { text-align: left; color: var(--ink-2); }
+/* Status notatek: zrobione (zielona ramka, przygaszona), oczekuje (złota przerywana) */
+.bd-note.st-done { border: 1.5px solid var(--known); background: color-mix(in srgb, var(--known) 8%, var(--surface)); }
+.bd-note.st-done p { opacity: .7; }
+.bd-note.st-wait { border: 1.5px dashed var(--gold); background: color-mix(in srgb, var(--gold) 7%, var(--surface)); }
+.bd-st { font-size: .68rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; }
+.bd-st.done { background: color-mix(in srgb, var(--known) 22%, transparent); color: var(--known); }
+.bd-st.wait { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); }
+.bd-acts { flex-wrap: wrap; }
+.bd-acts button.st.on { color: var(--ink); text-decoration: underline 2px; text-underline-offset: 4px; }

@@ -2208,10 +2208,10 @@ export function boardSheetView(f = {}) {
         <div class="btn-row">${ed ? `<button class="btn" type="button" data-act="board-cancel">Anuluj</button>` : ''}<button class="btn primary" type="submit">${ed ? 'Zapisz zmiany' : 'Dodaj notatkę'}</button></div>
       </form>
       <div class="bd-filter"><button type="button" class="bd-f${!f.filter ? ' on' : ''}" data-act="board-filter" data-c="">Wszystkie</button>${NOTE_CATS.map(([k, n]) => `<button type="button" class="bd-f${f.filter === k ? ' on' : ''}" data-act="board-filter" data-c="${k}">${n}</button>`).join('')}</div>
-      <div class="bd-list">${list.length ? list.map((n) => `<article class="bd-note${n.by === me ? ' mine' : ''}">
-        <header>${avatarHTML(n.by, 'sm')}<b>${esc(profileInfo(n.by).name)}</b><span class="bd-cat c-${n.cat}">${esc(catName[n.cat] || 'Inne')}</span><time>${fmtNoteTime(n.at)}${n.edAt ? ' · edytowano' : ''}</time></header>
+      <div class="bd-list">${list.length ? list.map((n) => `<article class="bd-note${n.by === me ? ' mine' : ''}${n.st ? ` st-${n.st}` : ''}">
+        <header>${avatarHTML(n.by, 'sm')}<b>${esc(profileInfo(n.by).name)}</b><span class="bd-cat c-${n.cat}">${esc(catName[n.cat] || 'Inne')}</span>${n.st ? `<span class="bd-st ${n.st}">${n.st === 'done' ? '✓ Zrobione' : '⏳ Oczekuje'}</span>` : ''}<time>${fmtNoteTime(n.at)}${n.edAt ? ' · edytowano' : ''}</time></header>
         <p>${esc(n.text).replace(/\n/g, '<br>')}</p>
-        ${n.by === me ? `<div class="bd-acts"><button type="button" data-act="board-edit" data-id="${n.id}">Edytuj</button><button type="button" class="${f.confirm === n.id ? 'sure' : ''}" data-act="board-del" data-id="${n.id}">${f.confirm === n.id ? 'Na pewno usunąć?' : 'Usuń'}</button></div>` : ''}
+        <div class="bd-acts"><button type="button" class="st${n.st === 'done' ? ' on' : ''}" data-act="board-st" data-by="${n.by}" data-id="${n.id}" data-s="done">✓ Zrobione</button><button type="button" class="st${n.st === 'wait' ? ' on' : ''}" data-act="board-st" data-by="${n.by}" data-id="${n.id}" data-s="wait">⏳ Oczekuje</button>${n.by === me ? `<button type="button" data-act="board-edit" data-id="${n.id}">Edytuj</button><button type="button" class="${f.confirm === n.id ? 'sure' : ''}" data-act="board-del" data-id="${n.id}">${f.confirm === n.id ? 'Na pewno usunąć?' : 'Usuń'}</button>` : ''}</div>
       </article>`).join('') : '<p class="muted bd-empty">Jeszcze nie ma notatek.</p>'}</div>
     </section>`;
 }

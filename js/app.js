@@ -29,7 +29,7 @@ import { BY_LESSON, lessonExercises } from './grammar.js';
 import { BY_BOOK, plainZh } from './books.js';
 import { weeklyTopic, weeklyWords } from './topics.js';
 import './charx.js'; // pojedyncze znaki ze słów tematów i książek (karty znaków spoza bazy)
-import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen, addSent, delSent, sentsList, getRecord } from './store.js';
+import { setBookProgress, weekKey, prevWeekKey, weeklyTryOf, setWeeklyTry, weeklyResult, claimWeekly, sendPunish, takePunish, WEEKLY_BONUS, boardSave, boardDel, markBoardSeen, boardStatus, addSent, delSent, sentsList, getRecord } from './store.js';
 import {
   sentencesView, backupSheetView, familySheetView, originSheetView, famMembers, voiceSheetView, voiceBodyHTML, speakView, drawerHTML, topicsView, grammarView, gramWordSheet, boardSheetView, booksView, bookPyMode, soloSheetView, sentenceView, fmtTime, cardsWord, notesBtnHTML, notesInnerHTML, badgeSheetView, rescueSheetView, rescueNoteView, markIgnited, hintSheetView, hardChallengeCardHTML, challengeSheetView, challengeIntroView, challengeDoneView, WRITE_HINTS, importSheetView, knownWordsGridHTML, hardWordsGridHTML, wQuizCount, whCap, tabbarHTML, homeView, knownView, hardView, cardResultsHTML, tierBodyHTML, resultsHTML, knownGridHTML, hardGridHTML, hardCap, hardLabel, quizCount, learnSheetView, learnCount, learnTodo,
   sheetView, wordSheetView, formView, listenView, writeView, themeSheetView, avatarHTML, profilePickerView, profileSheetView, syncSheetView, dayDetail, setStatsOpen, sessionView, summaryView, quizAskView, quizResultView, quizSummaryView,
@@ -1794,6 +1794,7 @@ const ACTIONS = {
   'board-cat': (el) => { BOARD.cat = el.dataset.c; const t = $('#bd-text')?.value; refreshBoard(t); },
   'board-filter': (el) => { BOARD.filter = el.dataset.c || null; refreshBoard($('#bd-text')?.value); },
   'board-edit': (el) => { BOARD = { filter: BOARD.filter, edit: el.dataset.id }; openSheet(boardSheetView(BOARD)); $('#bd-text')?.focus(); },
+  'board-st': (el) => { boardStatus(el.dataset.by, el.dataset.id, el.dataset.s); openSheet(boardSheetView(BOARD)); },
   'board-cancel': () => { BOARD = { filter: BOARD.filter }; openSheet(boardSheetView(BOARD)); },
   'board-del': (el) => {
     const id = el.dataset.id;
