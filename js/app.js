@@ -425,8 +425,8 @@ function toast(msg) {
 
 // Ocena z komunikatem, gdy znak właśnie stał się „bardzo trudnym” (3 błędy z rzędu).
 // quiz = true: odpowiedź z quizu (pisemny, ze słuchu, pisanie) liczy się też do opanowania.
-function grade(key, ok, quiz = false) {
-  if (BY_HANZI.has(key)) { statSeen(key, ok); if (ok) resolveHint(key); } // podsumowania; dobra odpowiedź zamyka wskazówkę
+function grade(key, ok, quiz = false, kinds = []) {
+  if (BY_HANZI.has(key)) { statSeen(key, ok, kinds); if (ok) resolveHint(key); } // podsumowania; dobra odpowiedź zamyka wskazówkę
   if (gradeRaw(key, ok) === 'vhard') toast(`${key} jest teraz bardzo trudny`);
   if (!quiz) return;
   const word = key.startsWith('w:');
@@ -1061,7 +1061,7 @@ function answer(dir) {
     else { if (!isHard(c.hanzi)) toggleHard(c.hanzi); S.miss.push(c); }
     logReview();
   } else {
-    grade(c.key, dir === 'yes');
+    grade(c.key, dir === 'yes', false, ['flash']);
     logReview({ graded: true, ok: dir === 'yes' });
     if (dir === 'yes') S.hit++; else S.miss.push(c);
   }
@@ -1209,7 +1209,7 @@ function listenPick(i) {
   if (!ok && Q.q.options[i]?.hanzi) statPair(c.hanzi, Q.q.options[i].hanzi); // para mylona ze słuchu (znaki i słowa)
   statListen(ok);
   petCheck(ok);
-  grade(c.key, ok, true);
+  grade(c.key, ok, true, ['listen']);
   if (!Q.challenge) logReview({ graded: true, ok }); // wyzwanie od drugiej osoby nie liczy się do serii ani do dziennych kart
   if (ok) Q.full++; else Q.miss.push(c);
   Q.last = { item: c, pick: i, ok };
@@ -1298,7 +1298,7 @@ function writeGiveUp() {
 function writeVerdict(ok) {
   if (Q.mode !== 'write' || Q.step !== 'result') return;
   const c = Q.deck[Q.i];
-  grade(c.key, ok, true);
+  grade(c.key, ok, true, ['write']);
   if (!Q.challenge) logReview({ graded: true, ok }); // wyzwanie od drugiej osoby nie liczy się do serii ani do dziennych kart
   petCheck(ok);
   if (ok) Q.full++; else Q.miss.push(c);
@@ -1345,7 +1345,7 @@ function commitText() {
   // Podsumowania: trafienia tonów (słowo: każda sylaba osobno).
   if (r.item.word) r.tone.want.forEach((w, i) => statTone(r.tone.val[i] === w, r.tone.val[i], w));
   else statTone(r.tone.ok, r.tone.val, toneOf(r.item.pinyin));
-  grade(r.item.key, r.full, true);
+  grade(r.item.key, r.full, true, [!r.py.ok && 'py', !r.tone.ok && 'tone', !r.meaning.ok && 'mean'].filter(Boolean));
   if (!Q.challenge) logReview({ graded: true, ok: r.full });
   Q.pts += r.pts;
   if (r.full) Q.full++; else Q.miss.push(r.item);

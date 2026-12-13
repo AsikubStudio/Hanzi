@@ -75,8 +75,8 @@ async function pushRemote(id, rec) {
 // base = wersja, o której wiemy, że jest w chmurze. A: brak w chmurze → wyślij. B: chmura bez zmian → wyślij nasze zmiany.
 // C: chmura się zmieniła → bez zmian lokalnych bierzemy chmurę, inaczej scalamy i wysyłamy wynik.
 async function syncProfile(id) {
-  const local = getRecord(id);
   const remote = await fetchRemote(id);
+  const local = getRecord(id); // czytane PO pobraniu: zmiany zrobione w trakcie pobierania (np. nowa odznaka) nie mogą przepaść
   if (!remote) {
     if (local.ts > 0) { await pushRemote(id, local); markBase(id, local.ts); }
     return;
@@ -99,7 +99,11 @@ async function syncProfile(id) {
     base: 0,
   };
   await pushRemote(id, merged);
-  putRecord(id, { ...merged, base: ts });
+  const cur = getRecord(id);
+  if (cur.ts !== local.ts) { // coś zapisano w trakcie wysyłania: scal jeszcze raz, wyślemy przy następnej synchronizacji
+    const t2 = Math.max(Date.now(), ts + 1);
+    putRecord(id, { ...merged, state: mergeState(cur.state, merged.state, t2, ts), ts: t2, base: ts });
+  } else putRecord(id, { ...merged, base: ts });
 }
 
 let running = false;

@@ -667,10 +667,13 @@ function statFirst() {
   if (d.first == null) { const n = new Date(); d.first = n.getHours() * 60 + n.getMinutes(); pruneStats(); }
 }
 // Każda oceniona odpowiedź na znak: ile razy widziany i ile błędów (najtrudniejsze, znak tygodnia).
-export function statSeen(h, ok) {
+// kinds: rodzaj błędu (py, tone, mean, listen, write, flash) – do „Najtrudniejszych” w podsumowaniu.
+export function statSeen(h, ok, kinds = []) {
   const d = dayX();
   (d.seen ||= {})[h] = (d.seen[h] || 0) + 1;
-  if (!ok) (d.err ||= {})[h] = (d.err[h] || 0) + 1;
+  if (ok) return;
+  (d.err ||= {})[h] = (d.err[h] || 0) + 1;
+  for (const k of kinds) { const m = ((d.errk ||= {})[h] ||= {}); m[k] = (m[k] || 0) + 1; }
 }
 // Quiz ze słuchu: dobre odpowiedzi z rzędu (najdłuższy ciąg dnia do odznaki „Dobre ucho”).
 export function statListen(ok) {

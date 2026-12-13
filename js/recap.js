@@ -65,11 +65,12 @@ export function computeRecap(S, r) {
   const P = sumLog(S, prevRange(r));
   const st = r.days.map((d) => S.stats?.[d]).filter(Boolean);
   const firsts = r.days.map((d) => ({ d, m: S.stats?.[d]?.first })).filter((x) => x.m != null);
-  const err = {}, seen = {}, lp = {}, conf = {};
+  const err = {}, seen = {}, lp = {}, conf = {}, errk = {};
   const tone = { n: 0, ok: 0, by: {} };
   let perfect = 0, longest = 0, wb = null, ww = null, wgood = 0, lbest = 0, hm = 0;
   for (const s of st) {
     addMap(err, s.err); addMap(seen, s.seen); addMap(lp, s.lp);
+    for (const [h, m] of Object.entries(s.errk || {})) addMap(errk[h] ||= {}, m);
     if (s.tone) { tone.n += s.tone.n; tone.ok += s.tone.ok; addMap(conf, s.tone.conf); for (const [t, [n, ok]] of Object.entries(s.tone.by || {})) { const b = (tone.by[t] ||= [0, 0]); b[0] += n; b[1] += ok; } }
     perfect += s.perfect || 0; wgood += s.wgood || 0; hm += s.hm || 0; lbest = Math.max(lbest, s.lbest || 0);
     longest = Math.max(longest, s.longest || 0);
@@ -93,8 +94,8 @@ export function computeRecap(S, r) {
     } : null,
     newChars, mastered, wordsTotal: wordsEnd.length, wordsNew,
     acc: L.g ? L.ok / L.g : null, prevAcc: P.g ? P.ok / P.g : null,
-    hardest: top(err, 3), charOfWeek: top(seen, 1)[0] || null,
-    wb, ww, tone, toneConf: top(conf, 1)[0] || null, pair: top(lp, 1)[0] || null, pairs: top(lp, 5), toneConfs: top(conf, 3),
+    hardest: top(err, 3), errk, charOfWeek: top(seen, 1)[0] || null,
+    wb, ww, tone, toneConf: top(conf, 1)[0] || null, pair: top(lp, 1)[0] || null, pairs: top(lp, 5), lpAll: lp, toneConfs: top(conf, 3),
   };
 }
 
@@ -225,11 +226,37 @@ export function awardWeek(r) {
   x.comeback = comebackIn(r);
   state.badges ||= {};
   let changed = false;
-  for (const b of BADGES) if (!state.badges[b.id] && Boolean(b.month) === (r.kind === 'month') && b.test(x)) { state.badges[b.id] = { at: Date.now(), week: r.key, fresh: true }; changed = true; }
+  for (const b of BADGES) if (!state.badges[b.id] && Boolean(b.month) === (r.kind === 'month') && b.test(x)) { state.badges[b.id] = { at: Math.min(Date.now(), endTs(r)), week: r.key, fresh: true }; changed = true; }
   if (changed) save();
   return BADGES.filter((b) => state.badges[b.id]?.week === r.key);
 }
+// Jednorazowo: odznaki z minionych tygodni i miesięcy (do 10 tygodni wstecz – tyle trzymamy statystyk),
+// gdyby któraś przepadła przy synchronizacji. Odznaka z danymi tygodnia, w którym ją zdobyto.
+export function backfillBadges() {
+  if (state.badgeFix >= 1) return;
+  const now = new Date();
+  for (let k = 10; k >= 1; k--) awardWeek(weekOf(addDays(now, -7 * k)));
+  for (let k = 3; k >= 1; k--) awardWeek(monthOf(now.getFullYear(), now.getMonth() - k));
+  for (const b of Object.values(state.badges || {})) delete b.fresh;
+  state.badgeFix = 1;
+  save();
+}
 export const earnedBadges = () => BADGES.filter((b) => state.badges?.[b.id]).sort((a, b) => state.badges[a.id].at - state.badges[b.id].at);
+
+// Rodzaj błędu przy „Najtrudniejszych”: najczęstszy (remis → oba), ze słuchu z czym mylony.
+const ERR_KIND = { py: 'zły pinyin', tone: 'zły ton', mean: 'złe znaczenie', listen: 'ze słuchu', write: 'pisanie', flash: 'nie pamiętałem w powtórkach' };
+function errKindHTML(h, x) {
+  const m = Object.entries(x.errk?.[h] || {}).sort((a, b) => b[1] - a[1]);
+  if (!m.length) return '';
+  const max = m[0][1];
+  const parts = m.filter(([, n]) => n === max).slice(0, 2).map(([k]) => {
+    if (k !== 'listen') return ERR_KIND[k] || k;
+    const pair = Object.entries(x.lpAll || {}).filter(([p]) => p.split('/').includes(h)).sort((a, b) => b[1] - a[1])[0];
+    const other = pair && pair[0].split('/').find((c) => c !== h);
+    return other ? `ze słuchu, mylony z <span lang="zh">${esc(other)}</span>` : ERR_KIND.listen;
+  });
+  return `<small class="rc-ek">${m.length > 1 && max > 1 ? 'najczęściej: ' : ''}${parts.join(', ')}</small>`;
+}
 
 // ——— Slajdy ———
 function rangeTitle(r) {
@@ -300,7 +327,7 @@ export function buildSlides(r) {
   }
 
   if (x.hardest.length) {
-    add('rc8', `<span class="rc-k">Najtrudniejsze</span><div class="rc-top3">${x.hardest.map(([h, n]) => `<div><b lang="zh">${esc(h)}</b>${n} ${plural(n, 'błąd', 'błędy', 'błędów')}</div>`).join('')}</div>
+    add('rc8', `<span class="rc-k">Najtrudniejsze</span><div class="rc-top3">${x.hardest.map(([h, n]) => `<div><b lang="zh">${esc(h)}</b><span>${n} ${plural(n, 'błąd', 'błędy', 'błędów')}${errKindHTML(h, x)}</span></div>`).join('')}</div>
       <button class="rc-btn" type="button" data-act="recap-hard" data-h="${esc(x.hardest.map(([h]) => h).join(''))}">Dodaj wszystkie do trudnych</button>`);
   }
 

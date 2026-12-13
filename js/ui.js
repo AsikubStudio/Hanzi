@@ -10,7 +10,7 @@ import { search } from './search.js';
 import { PARTS, FAMS, ORIG, USES } from './family.js';
 import { canRecord, template, TONE_TIPS } from './voice.js';
 import { splitZh, wordInfo, newCount, canTranslate, charPys } from './zdania.js';
-import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE } from './recap.js';
+import { availableRecaps, recapSeen, awardWeek, earnedBadges, BADGE, backfillBadges } from './recap.js';
 import { wordsWith, searchWords, BY_WORD } from './words.js';
 import { PASS } from './write.js';
 import { readableSentences, iPlusSentences } from './sentquiz.js';
@@ -403,6 +403,7 @@ export function tierBodyHTML(n) {
 
 // ——— Odznaki w dolnej części obrazka na Starcie (tylko zdobyte) i karta podsumowania ———
 function heroBadgesHTML() {
+  backfillBadges();
   const list = earnedBadges();
   if (!list.length) return '';
   return `<div class="hero-badges" role="group" aria-label="Zdobyte odznaki">${list.map((b) => `<button class="hb-badge" type="button" data-act="badge-open" data-id="${b.id}" aria-label="Odznaka: ${b.name}">${b.svg}</button>`).join('')}</div>`;

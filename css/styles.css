@@ -2126,3 +2126,6 @@ body.in-story { overflow: hidden; }
 .bd-st.wait { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); }
 .bd-acts { flex-wrap: wrap; }
 .bd-acts button.st.on { color: var(--ink); text-decoration: underline 2px; text-underline-offset: 4px; }
+.rc-top3 div > span { display: flex; flex-direction: column; gap: 2px; }
+.rc-ek { font-size: .8rem; opacity: .78; }
+.rc-ek [lang=zh] { font-family: var(--hanzi); font-size: 1rem; }
