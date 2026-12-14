@@ -214,6 +214,11 @@ function closeDrawer() {
 }
 window.addEventListener('hashchange', closeDrawer);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+// Zdania: Enter tłumaczy (Shift+Enter = nowa linia).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !e.target.closest?.('#zx-form')) return;
+  e.preventDefault(); e.target.form?.requestSubmit();
+});
 {
   let g = null;
   document.addEventListener('touchstart', (e) => {
@@ -1976,11 +1981,13 @@ document.addEventListener('submit', (e) => {
     if (!txt) return toast(toPl ? 'Wklej tekst po chińsku.' : 'Wpisz zdanie po polsku.');
     if (toPl && !/\p{Script=Han}/u.test(txt)) return toast('W tym kierunku wpisz tekst po chińsku.');
     if (SX.busy) return;
-    Object.assign(SX, { input: txt, busy: true, err: '', tip: -1, tipK: null });
+    // Stary wynik i otwarte wyjaśnienie znikają od razu, żeby nie mylić ich z nowym tłumaczeniem.
+    Object.assign(SX, { input: txt, busy: true, err: '', tip: -1, tipK: null, zh: '', pl: '', saved: false });
+    document.activeElement?.blur?.();
     render({ keepScroll: true });
     translate(txt, toPl ? 'PL' : 'ZH').then((out) => { Object.assign(SX, toPl ? { pl: out, zh: txt, saved: false } : { pl: txt, zh: out, saved: false }); })
       .catch((err) => { SX.err = err.message; })
-      .finally(() => { SX.busy = false; if (ui.tab === 'sentences') render({ keepScroll: true }); });
+      .finally(() => { SX.busy = false; if (ui.tab === 'sentences') { render({ keepScroll: true }); $('.zx-res')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
     return;
   }
   if (e.target.id === 'bd-form') {

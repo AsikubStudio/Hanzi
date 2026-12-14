@@ -8,6 +8,7 @@ import { isKnown } from './store.js';
 
 // [słowo, pinyin, angielski, polski]
 const EXTRA = [
+  ['如何', 'rúhé', 'how', 'jak (pisane)'], ['任何', 'rènhé', 'any', 'jakikolwiek, każdy'], ['为何', 'wèihé', 'why', 'dlaczego (pisane)'], ['何时', 'héshí', 'when', 'kiedy (pisane)'],
   ['星期一', 'xīngqīyī', 'Monday', 'poniedziałek'], ['星期二', 'xīngqī\'èr', 'Tuesday', 'wtorek'], ['星期三', 'xīngqīsān', 'Wednesday', 'środa'],
   ['星期四', 'xīngqīsì', 'Thursday', 'czwartek'], ['星期五', 'xīngqīwǔ', 'Friday', 'piątek'], ['星期六', 'xīngqīliù', 'Saturday', 'sobota'],
   ['每天', 'měitiān', 'every day', 'codziennie'], ['夜里', 'yèli', 'at night', 'w nocy'],
@@ -345,7 +346,7 @@ export const TOPICS = [
   ] },
   { id: 'pytania', name: 'Pytania', icon: '吗', color: '#4a2f8a', blocks: [
     { kind: 'list', rule: 'Pytajnik stoi tam, gdzie będzie odpowiedź: 你是<b>谁</b>? → 我是 Kuba. Na „tak/nie” wystarczy <b>吗</b> na końcu zdania.', words: ['谁', '什么', '哪', '哪儿', '哪里', '几', '多少', '怎么', '怎么样', '为什么', '什么时候', '吗', '呢'] },
-    { kind: 'list', more: true, rule: '<b>多 + przymiotnik</b> = jak bardzo: 多大 ile lat / jak duży, 多远 jak daleko, 多久 jak długo. Pytanie tak/nie bez 吗: powtórz czasownik z 不 – 是不是?, 好不好?. 怎么了? = co się stało?', words: ['多大|ile lat', '多远|jak daleko', '多久|jak długo', '怎么了|co się stało?', '干什么|co robisz?', '是不是|czy tak?', '好不好|dobrze?, może być?', '对吧|prawda?', '真的吗|naprawdę?', '哪个|który', '为啥|czemu (potocznie)'] },
+    { kind: 'list', more: true, rule: '<b>多 + przymiotnik</b> = jak bardzo: 多大 ile lat / jak duży, 多远 jak daleko, 多久 jak długo. Pytanie tak/nie bez 吗: powtórz czasownik z 不 – 是不是?, 好不好?. 怎么了? = co się stało?', words: ['多大|ile lat', '多远|jak daleko', '多久|jak długo', '怎么了|co się stało?', '干什么|co robisz?', '是不是|czy tak?', '好不好|dobrze?, może być?', '对吧|prawda?', '真的吗|naprawdę?', '哪个|który', '为啥|czemu (potocznie)', '如何|jak (pisane)', '任何|jakikolwiek', '为何|dlaczego (pisane)', '何时|kiedy (pisane)'] },
   ] },
 ];
 export const BY_TOPIC = new Map(TOPICS.map((t) => [t.id, t]));

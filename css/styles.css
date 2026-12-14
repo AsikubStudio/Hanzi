@@ -2129,3 +2129,7 @@ body.in-story { overflow: hidden; }
 .rc-top3 div > span { display: flex; flex-direction: column; gap: 2px; }
 .rc-ek { font-size: .8rem; opacity: .78; }
 .rc-ek [lang=zh] { font-family: var(--hanzi); font-size: 1rem; }
+/* Znaki w zdaniu przykładowym otwierają kartę */
+.s-zh .s-c { all: unset; cursor: pointer; border-radius: 4px; }
+.s-zh .s-c.s-u { opacity: .38; border-bottom: 1.5px dotted currentColor; }
+.s-zh .s-c:hover, .s-zh .s-c:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }

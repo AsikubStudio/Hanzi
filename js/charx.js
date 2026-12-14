@@ -2,7 +2,8 @@
 // Dzięki nim każdy kafelek w „Znaki w tym słowie” otwiera kartę znaku. [znak, pinyin, angielski (Make Me a Hanzi), polski, poziom HSK 3.0 (0 = brak)]
 // Rejestrowane w BY_WORD (jak słowa z tematów), więc nie trafiają do list HSK.
 import { BY_WORD } from './words.js';
-export const CHARX = [["夜","yè","night, dark","noc",2],
+export const CHARX = [["何","hé","what, how, why","co, jak, który (pisane, książkowe)",3],
+["夜","yè","night, dark","noc",2],
 ["餐","cān","to eat, to dine","posiłek, jeść",6],
 ["厅","tīng","hall, central room","sala, hol",5],
 ["汁","zhī","juice, liquor, fluid","sok",7],

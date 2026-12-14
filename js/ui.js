@@ -1223,7 +1223,9 @@ export function sentenceHTML(target, st = [...target].length > 1 ? wordSentence(
   for (let i = 0; i + tl <= chars.length; i++) if (chars.slice(i, i + tl).join('') === target) for (let k = 0; k < tl; k++) hit[i + k] = true;
   const zh = chars.map((ch, i) => {
     if (hit[i]) return `<mark class="s-t">${esc(ch)}</mark>`;
-    if (BY_HANZI.has(ch) && !isKnown(ch)) { hasUnknown = true; return `<span class="s-u">${esc(ch)}</span>`; }
+    // Każdy znak z kartą da się kliknąć (szare = jeszcze nieznane).
+    if (BY_HANZI.has(ch)) { const u = !isKnown(ch); if (u) hasUnknown = true; return `<button class="s-c${u ? ' s-u' : ''}" type="button" data-act="open" data-h="${esc(ch)}">${esc(ch)}</button>`; }
+    if (BY_WORD.has(ch)) return `<button class="s-c" type="button" data-act="open-word" data-w="${esc(ch)}">${esc(ch)}</button>`;
     return esc(ch);
   }).join('');
   const on = state.showTr;
@@ -1233,7 +1235,7 @@ export function sentenceHTML(target, st = [...target].length > 1 ? wordSentence(
     <p class="s-zh" lang="zh">${zh}</p>
     <p class="s-py">${esc(st.py)}</p>
     <p class="s-pl">${esc(st.pl)}</p>
-    ${hasUnknown ? '<p class="s-note">Przyciemnione znaki jeszcze nie są znane.</p>' : ''}
+    ${hasUnknown ? '<p class="s-note">Przyciemnione znaki jeszcze nie są znane. Dotknij znaku, żeby otworzyć jego kartę.</p>' : ''}
   </div>`;
 }
 
