@@ -43,22 +43,56 @@ export function analyze(samples, sr) {
     f.f0 = fs / (bestLag + shift);
     f.clar = best;
   }
-  // Wygładzanie: mediana z 5 klatek i poprawka pojedynczych skoków o oktawę.
-  const f0 = frames.map((f) => f.f0);
-  for (let i = 0; i < f0.length; i++) {
-    if (!f0[i]) continue;
-    const nb = f0.slice(Math.max(0, i - 3), i + 4).filter(Boolean).sort((p, q) => p - q);
-    const med = nb[Math.floor(nb.length / 2)];
-    if (f0[i] > med * 1.7) frames[i].f0 = f0[i] / 2;
-    else if (f0[i] < med / 1.7) frames[i].f0 = f0[i] * 2;
+  const clean = cleanTrack(frames.map((f) => f.f0));
+  return frames.map(({ t, rms }, i) => ({ t, rms, f0: clean[i] }));
+}
+
+// Porządkowanie przebiegu F0 (bez DOM, testowalne):
+// 1) błędy oktawy względem mediany całej wypowiedzi (cały fragment, nie tylko pojedyncze klatki),
+// 2) ciągłość: z kandydatów f, f/2, 2f wybierany ten najbliższy poprzedniej klatce,
+// 3) wyrzucenie wysepek krótszych niż 40 ms, 4) mediana z 5 klatek, 5) krótkie dziury (≤ 60 ms) łatane liniowo.
+export function cleanTrack(raw) {
+  const f = raw.map((v) => v || 0);
+  const sorted = f.filter(Boolean).sort((p, q) => p - q);
+  if (sorted.length < 3) return f.map(() => 0);
+  const med = sorted[Math.floor(sorted.length / 2)];
+  const LIM = 1.75; // ≈ ±9,7 półtonu od mediany: dalej to prawie na pewno pomyłka o oktawę
+  for (let i = 0; i < f.length; i++) {
+    if (!f[i]) continue;
+    while (f[i] > med * LIM && f[i] / 2 >= MIN_F0) f[i] /= 2;
+    while (f[i] < med / LIM && f[i] * 2 <= MAX_F0) f[i] *= 2;
   }
-  const sm = frames.map((f, i) => {
-    if (!f.f0) return 0;
-    const nb = frames.slice(Math.max(0, i - 2), i + 3).map((g) => g.f0).filter(Boolean).sort((p, q) => p - q);
+  let prev = 0, gap = 99;
+  for (let i = 0; i < f.length; i++) {
+    if (!f[i]) { gap++; continue; }
+    if (prev && gap <= 8) {
+      const c = [f[i], f[i] / 2, f[i] * 2].filter((v) => v > med / LIM && v < med * LIM);
+      const best = c.reduce((a, b) => (Math.abs(Math.log2(b / prev)) < Math.abs(Math.log2(a / prev)) ? b : a), f[i]);
+      if (Math.abs(Math.log2(best / prev)) < Math.abs(Math.log2(f[i] / prev)) - 0.5) f[i] = best;
+    }
+    prev = f[i]; gap = 0;
+  }
+  for (let i = 0; i < f.length;) {
+    if (!f[i]) { i++; continue; }
+    let j = i; while (j < f.length && f[j]) j++;
+    if (j - i < 4) for (let k = i; k < j; k++) f[k] = 0;
+    i = j;
+  }
+  const sm = f.map((v, i) => {
+    if (!v) return 0;
+    const nb = f.slice(Math.max(0, i - 2), i + 3).filter(Boolean).sort((p, q) => p - q);
     return nb[Math.floor(nb.length / 2)];
   });
-  sm.forEach((v, i) => { frames[i].f0 = v; });
-  return frames.map(({ t, rms, f0: v }) => ({ t, rms, f0: v }));
+  for (let i = 0; i < sm.length; i++) {
+    if (sm[i] || !i || !sm[i - 1]) continue;
+    let j = i; while (j < sm.length && !sm[j]) j++;
+    if (j < sm.length && j - i <= 6) {
+      const a = Math.log2(sm[i - 1]), b = Math.log2(sm[j]);
+      for (let k = i; k < j; k++) sm[k] = 2 ** (a + ((b - a) * (k - i + 1)) / (j - i + 1));
+    }
+    i = j;
+  }
+  return sm;
 }
 
 const semi = (f, ref) => 12 * Math.log2(f / ref);

@@ -1250,7 +1250,10 @@ const TONE_MARK = { 1: 'ā', 2: 'á', 3: 'ǎ', 4: 'à', 5: '·' };
 // Wykres: kolumna na sylabę, różowe pasmo = wzorzec tonu, zielona linia = Twój głos (półtony względem Twojej średniej).
 export function voiceChartSVG(want, res) {
   const W = 320, H = 150, top = 12, bot = 26, n = want.length, cw = W / n;
-  const y = (v) => top + ((8 - Math.max(-8, Math.min(8, v))) / 16) * (H - top - bot);
+  // Skala dopasowana do głosu (min. ±8 półtonów, maks. ±14), żeby mocny ton nie „przyklejał się” płasko do krawędzi.
+  const all = (res?.syl || []).flatMap((s) => s.st.filter(Number.isFinite)).map(Math.abs).sort((a, b) => a - b);
+  const R = Math.min(14, Math.max(8, (all[Math.floor(all.length * 0.95)] || 0) + 1));
+  const y = (v) => top + ((R - Math.max(-R, Math.min(R, v))) / (2 * R)) * (H - top - bot);
   const cols = want.map((w, i) => {
     const pad = Math.min(10, cw * 0.15);
     const x0 = i * cw + pad, x1 = (i + 1) * cw - pad;
