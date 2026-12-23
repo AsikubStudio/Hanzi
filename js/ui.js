@@ -1257,7 +1257,7 @@ export function voiceChartSVG(want, res) {
   const cols = want.map((w, i) => {
     const pad = Math.min(10, cw * 0.15);
     const x0 = i * cw + pad, x1 = (i + 1) * cw - pad;
-    const tp = template(w, 24);
+    const tp = template(w, 24, { prev: want[i - 1], last: i === n - 1 });
     const path = (pts) => pts.map((v, k) => `${k ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / (pts.length - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
     const s = res?.syl?.[i];
     let mine = '';
@@ -1281,7 +1281,7 @@ export function voiceVerdictHTML(want, res) {
   const bad = res.syl.map((s, i) => ({ ...s, i })).filter((s) => !s.ok);
   const b = bad[0];
   if (want.length > 4) return `<p class="vc-msg bad"><b>Dobre tony: ${want.length - bad.length} z ${want.length}.</b> Zaznaczone ✗ popraw; pierwsza do poprawy to sylaba ${b.i + 1}. ${TONE_TIPS[b.want]}</p>`;
-  return `<p class="vc-msg bad"><b>${want.length > 1 ? `Sylaba ${b.i + 1}: ` : ''}brzmiało jak ${b.got === 5 ? 'bardzo krótki dźwięk' : `${b.got}. ton`}.</b> ${TONE_TIPS[b.want]}</p>`;
+  return `<p class="vc-msg bad"><b>${want.length > 1 ? `Sylaba ${b.i + 1}: ` : ''}brzmiało jak ${b.got === 5 ? 'bardzo krótki dźwięk' : `${b.got}. ton`}.</b> ${b.want === 3 && b.i < want.length - 1 ? 'Trzeci ton przed inną sylabą: tylko nisko, bez wznoszenia na końcu (pół-trzeci ton).' : TONE_TIPS[b.want]}</p>`;
 }
 export function voiceSheetView(v, res = null) {
   return `<div class="sheet-backdrop" data-act="close-sheet"></div>

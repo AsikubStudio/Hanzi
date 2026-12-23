@@ -108,16 +108,18 @@ export function voicedSpan(frames) {
 // Kształt jednej sylaby → ton 1–4 (5 = za krótko, żeby ocenić). st = półtony względem średniej wysokości mówiącego.
 export function classify(st, dur) {
   const v = st.filter((x) => Number.isFinite(x));
-  if (v.length < 4 || dur < 0.08) return { tone: 5, why: 'short' };
+  if (v.length < 3 || dur < 0.06) return { tone: 5, why: 'short' };
+  // W normalnym tempie sylaby są krótkie i ruch głosu mniejszy: progi łagodniejsze dla krótkich sylab.
+  const k = dur < 0.14 ? 0.6 : dur < 0.22 ? 0.75 : 1;
   const q = Math.max(1, Math.round(v.length * 0.2));
   const s = mean(v.slice(0, q)), e = mean(v.slice(-q));
   let mi = 0; v.forEach((x, i) => { if (x < v[mi]) mi = i; });
   const min = v[mi], max = Math.max(...v), pos = mi / (v.length - 1);
   const range = max - min, avg = mean(v);
-  if (range < 1.6) return { tone: avg < -2.5 ? 3 : 1, s, e, min, avg };
-  if (pos > 0.2 && pos < 0.8 && s - min > 1.2 && e - min > 1.2) return { tone: 3, s, e, min, avg };
-  if (e - s > 1.5) return { tone: pos > 0.35 && s - min > 1 ? 3 : 2, s, e, min, avg };
-  if (s - e > 1.8) return { tone: s < -0.5 && e < -3 ? 3 : 4, s, e, min, avg };
+  if (range < 1.6 * k) return { tone: avg < -2.5 ? 3 : 1, s, e, min, avg };
+  if (pos > 0.2 && pos < 0.8 && s - min > 1.2 * k && e - min > 1.2 * k) return { tone: 3, s, e, min, avg };
+  if (e - s > 1.5 * k) return { tone: pos > 0.35 && s - min > 1 * k ? 3 : 2, s, e, min, avg };
+  if (s - e > 1.8 * k) return { tone: s < -0.5 && e < -3 ? 3 : 4, s, e, min, avg };
   return { tone: avg < -2.5 ? 3 : 1, s, e, min, avg };
 }
 
@@ -134,8 +136,11 @@ export function sandhi(tones, chars = []) {
 
 // Kształty wzorcowe (skala Chao 1–5) jako krzywe półtonów: 5 ≈ +5, 3 ≈ 0, 1 ≈ −5.
 const CHAO = { 1: [5, 5], 2: [3, 5], 3: [2, 1, 4], 4: [5, 1], 5: [3, 2] };
-export function template(tone, n = 20) {
-  const p = CHAO[tone] || CHAO[5];
+// Ton neutralny zależy od poprzedniego: po 1. nisko (2), po 2. średnio (3), po 3. wysoko (4), po 4. bardzo nisko (1).
+const NEUTRAL = { 1: [2, 1.5], 2: [3, 2.5], 3: [4, 3.5], 4: [1.5, 1] };
+// ctx: { prev, last } – 3. ton w środku słowa to „pół-trzeci”: tylko nisko, bez wznoszenia (tak się mówi naturalnie).
+export function template(tone, n = 20, ctx = {}) {
+  const p = tone === 3 && ctx.last === false ? [2, 1, 1] : tone === 5 && NEUTRAL[ctx.prev] ? NEUTRAL[ctx.prev] : CHAO[tone] || CHAO[5];
   return Array.from({ length: n }, (_, i) => {
     const x = (i / (n - 1)) * (p.length - 1);
     const k = Math.min(p.length - 2, Math.floor(x));
@@ -156,16 +161,54 @@ export function score(frames, want, ref) {
   // Średnia mówiącego: zapamiętana, a jeśli jej nie ma, to mediana tego nagrania.
   const base = ref || med;
   const n = want.length;
-  const per = seg.length / n;
-  const syl = want.map((w, i) => {
-    const part = seg.slice(Math.round(i * per), Math.round((i + 1) * per));
+  const pts = splitPoints(seg, n);
+  const parts = want.map((w, i) => {
+    const part = seg.slice(pts[i], pts[i + 1]);
     const st = part.map((f) => (f.f0 ? semi(f.f0, base) : NaN));
-    const dur = part.length * 0.01;
-    const c = classify(st.filter(Number.isFinite), dur);
-    const ok = w === 5 || c.tone === w || (w === 3 && c.tone === 3);
+    const vv = st.filter(Number.isFinite);
+    return { w, st, vv, dur: part.filter((f) => f.f0).length * 0.01 };
+  });
+  const syl = parts.map(({ w, st, vv, dur }, i) => {
+    const c = classify(vv, dur);
+    let ok = w === 5 || c.tone === w;
+    // Pół-trzeci ton (3. ton przed inną sylabą): wystarczy, że jest nisko – niżej niż średnia słowa albo niż początek następnej sylaby – i nie wznosi się wyraźnie.
+    if (!ok && w === 3 && i < n - 1 && vv.length >= 2) {
+      const tail = vv.slice(Math.floor(vv.length / 3));
+      const low = mean(tail);
+      const nx = parts[i + 1].vv;
+      const nextStart = nx.length ? mean(nx.slice(0, Math.max(1, Math.ceil(nx.length / 3)))) : NaN;
+      const all = mean(parts.flatMap((p) => p.vv));
+      const rise = mean(vv.slice(-Math.max(1, Math.ceil(vv.length / 4)))) - Math.min(...vv);
+      if ((low < all - 0.5 || low < nextStart - 0.8 || low < -1.5) && rise < 3) { ok = true; c.tone = 3; }
+    }
+    // Ostatnie sylaby w szybkiej mowie: 2. ton często tylko lekko wznosi się, 4. tylko lekko opada.
+    if (!ok && dur < 0.2 && vv.length >= 3) {
+      const d = mean(vv.slice(-2)) - mean(vv.slice(0, 2));
+      if ((w === 2 && d > 0.8) || (w === 4 && d < -1)) { ok = true; c.tone = w; }
+    }
     return { want: w, got: c.tone, ok, st };
   });
   return { ok: syl.every((s) => s.ok), syl, med, base, t0: frames[a].t, t1: frames[b].t };
+}
+
+// Granice sylab: zamiast dzielić równo, szukamy w pobliżu podziału miejsca, gdzie głos cichnie albo znika (spółgłoska, przerwa).
+export function splitPoints(seg, n) {
+  const pts = [0];
+  if (n < 2 || seg.length < n * 4) { for (let i = 1; i <= n; i++) pts.push(Math.round((i * seg.length) / n)); return pts; }
+  const peak = Math.max(...seg.map((f) => f.rms)) || 1;
+  const per = seg.length / n;
+  for (let i = 1; i < n; i++) {
+    const p = Math.round(i * per), w = Math.max(2, Math.round(per * 0.4));
+    let best = p, bv = Infinity;
+    for (let k = Math.max(pts[i - 1] + 3, p - w); k <= Math.min(seg.length - 3, p + w); k++) {
+      const r = ((seg[k - 1]?.rms || 0) + seg[k].rms + (seg[k + 1]?.rms || 0)) / (3 * peak);
+      const v = (seg[k].f0 ? r : r * 0.3 - 0.2) + (0.12 * Math.abs(k - p)) / w;
+      if (v < bv) { bv = v; best = k; }
+    }
+    pts.push(best);
+  }
+  pts.push(seg.length);
+  return pts;
 }
 
 export const TONE_TIPS = {
