@@ -9,7 +9,7 @@ export function analyze(samples, sr) {
   const n = Math.floor(samples.length / k);
   const x = new Float32Array(n);
   for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += samples[i * k + j]; x[i] = s / k; }
-  const win = Math.round(fs * 0.04), hop = Math.round(fs * 0.01);
+  const win = Math.round(fs * 0.03), hop = Math.round(fs * 0.01);
   const lo = Math.floor(fs / MAX_F0), hi = Math.ceil(fs / MIN_F0);
   const frames = [];
   let peakRms = 0;
@@ -30,21 +30,56 @@ export function analyze(samples, sr) {
       for (let i = 0; i < win; i++) { const a = x[st + i], b = x[st + i + lag]; ac += a * b; m += a * a + b * b; }
       nsdf[lag] = m > 0 ? (2 * ac) / m : 0;
     }
-    // Pierwsze wyraźne maksimum (≥ 0.85 najwyższego) zamiast globalnego: chroni przed skokiem o oktawę w dół.
-    let top = 0;
-    for (let lag = lo + 1; lag <= hi; lag++) top = Math.max(top, nsdf[lag]);
+    // Kandydaci: wszystkie wyraźne maksima (do 5 najsilniejszych). Wybór między nimi robi śledzenie niżej.
+    const cands = [];
     for (let lag = lo + 1; lag <= hi; lag++) {
-      if (nsdf[lag] > nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1] && nsdf[lag] >= top * 0.85) { best = nsdf[lag]; bestLag = lag; break; }
+      if (nsdf[lag] > nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1] && nsdf[lag] >= 0.45) {
+        const a = nsdf[lag - 1], b = nsdf[lag], c = nsdf[lag + 1];
+        const d = a - 2 * b + c;
+        const shift = d ? 0.5 * (a - c) / d : 0;
+        cands.push({ f0: fs / (lag + shift), c: b });
+      }
     }
-    if (best < 0.55 || !bestLag) continue;
-    const a = nsdf[bestLag - 1], b = nsdf[bestLag], c = nsdf[bestLag + 1];
-    const d = a - 2 * b + c;
-    const shift = d ? 0.5 * (a - c) / d : 0;
-    f.f0 = fs / (bestLag + shift);
-    f.clar = best;
+    cands.sort((p, q) => q.c - p.c);
+    f.cands = cands.slice(0, 5);
   }
+  trackPitch(frames, peakRms);
   const clean = cleanTrack(frames.map((f) => f.f0));
   return frames.map(({ t, rms }, i) => ({ t, rms, f0: clean[i] }));
+}
+
+// Śledzenie wysokości (Viterbi): dla każdej klatki wybór kandydata albo „bez głosu” tak, żeby linia była
+// jak najbardziej wyraźna i jednocześnie ciągła. Skok o oktawę kosztuje dużo, więc pojedyncze pomyłki
+// harmonicznej (2× / ½×) przegrywają z płynnym przebiegiem.
+function trackPitch(frames, peakRms) {
+  const N = frames.length;
+  if (!N) return;
+  const states = frames.map((f) => [...(f.cands || []), null]);
+  const local = (f, s) => {
+    if (!s) return f.cands?.length ? 0.55 : 0;
+    // Kara tylko dla „podharmonicznej”: gdy jest równie wyraźny kandydat o dwa razy wyższym tonie.
+    const sub = f.cands.some((c) => c !== s && Math.abs(Math.log2(c.f0 / (2 * s.f0))) < 0.08 && c.c >= s.c - 0.04);
+    return (1 - s.c) + (sub ? 0.15 : 0);
+  };
+  const trans = (a, b) => (!a && !b ? 0 : !a || !b ? 0.35 : 3 * Math.abs(Math.log2(b.f0 / a.f0)));
+  let cost = states[0].map((s) => local(frames[0], s));
+  const back = [states[0].map(() => -1)];
+  for (let i = 1; i < N; i++) {
+    const prev = states[i - 1], cur = states[i];
+    const nc = [], nb = [];
+    for (let j = 0; j < cur.length; j++) {
+      let bv = Infinity, bk = 0;
+      for (let k = 0; k < prev.length; k++) { const v = cost[k] + trans(prev[k], cur[j]); if (v < bv) { bv = v; bk = k; } }
+      nc.push(bv + local(frames[i], cur[j])); nb.push(bk);
+    }
+    cost = nc; back.push(nb);
+  }
+  let j = cost.indexOf(Math.min(...cost));
+  for (let i = N - 1; i >= 0; i--) {
+    const s = states[i][j];
+    frames[i].f0 = s && s.c >= 0.5 ? s.f0 : 0;
+    j = back[i][j];
+  }
 }
 
 // Porządkowanie przebiegu F0 (bez DOM, testowalne):
